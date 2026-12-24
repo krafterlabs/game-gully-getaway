@@ -1,0 +1,7 @@
+---
+description: Architecture diagrams are draw.io, kept in docs/diagrams
+globs: **/*.md,**/*.drawio
+alwaysApply: false
+---
+
+Follow @.claude/rules/diagrams.md.

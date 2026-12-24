@@ -1,0 +1,7 @@
+---
+description: Where docs, decisions, trees and TODOs live
+globs: docs/**,README.md
+alwaysApply: false
+---
+
+Follow @.claude/rules/documentation.md.

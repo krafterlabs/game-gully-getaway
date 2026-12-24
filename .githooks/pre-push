@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stands in for branch protection, which GitHub Free does not offer on private repositories.
+set -eu
+
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main | refs/heads/master)
+      # Creating the default branch is the first push of a new repository.
+      case "$remote_sha" in
+        *[!0]*)
+          echo "Do not push to ${remote_ref#refs/heads/} directly. Push a branch and open a pull request." >&2
+          exit 1
+          ;;
+      esac
+      ;;
+  esac
+done
+
+exec sh "$(git rev-parse --show-toplevel)/scripts/ci.sh"

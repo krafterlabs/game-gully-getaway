@@ -1,0 +1,21 @@
+# OS and editors
+.DS_Store
+.idea/
+*.swp
+
+# Secrets
+.env*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+__pycache__/
+.venv/
+*.tsbuildinfo
+*.log

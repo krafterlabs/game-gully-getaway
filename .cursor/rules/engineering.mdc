@@ -1,0 +1,6 @@
+---
+description: Design, dependency and change rules for all code
+alwaysApply: true
+---
+
+Follow @.claude/rules/engineering.md.

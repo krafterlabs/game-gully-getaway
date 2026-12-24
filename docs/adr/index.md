@@ -1,0 +1,12 @@
+---
+title: Architecture decisions
+description: Index of decision records.
+updatedAt: 2026-12-23
+---
+
+# Architecture decisions
+
+Copy the template, number it, list it here. CI fails on an unlisted record.
+
+- [Template](0000-template.md)
+- [0001 Record decisions](0001-record-decisions.md)
