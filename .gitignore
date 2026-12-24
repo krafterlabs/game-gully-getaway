@@ -19,3 +19,11 @@ __pycache__/
 .venv/
 *.tsbuildinfo
 *.log
+
+# Godot
+.godot/
+game/android/
+build/
+*.idsig
+*.keystore
+*.jks
