@@ -1,0 +1,129 @@
+---
+title: Roadmap and to-dos
+description: What gets built next, in what order, and how each item is judged done.
+updatedAt: 2026-12-24
+---
+
+# Roadmap and to-dos
+
+Goal: a run worth 10 to 15 minutes on a low-end Android phone, in the smallest APK.
+
+Nothing here is built until the owner agrees the list. Each step is one issue, one branch and one pull request, merged only with the owner's approval.
+
+## Owner decisions
+
+- [ ] **D1. Public or private.** The source is public, so anyone can copy the game. Private hides it, but GitHub Free then stops enforcing branch protection and limits Actions minutes. Recommended: stay public while there is nothing to steal but the game itself.
+- [ ] **D2. Signing key.** Create a release key and keep it out of git. Without it, no update installs over the last one and scores are lost.
+- [ ] **D3. Protect master.** Import `.github/ruleset-master.json` (from pull request 8). The admin bypass still lets the owner, or a session using the owner's account, merge.
+- [ ] **D4. Delete release `v0.2.0`** and its tag.
+- [ ] **D5. Test phone.** Name the low-end phone that frame rate is judged on.
+- [ ] **D6. Survival.** Agree to one continue per run (paid in coins) and stage checkpoints. See step 3.
+
+## Step 1. Fix what is broken in 0.3.0
+
+Found by a second agent's review of the code. Each needs a test that fails first.
+
+- [ ] Auto hop jumps too late and hits barricades and cones (`track.gd` `hop_due`)
+- [ ] Jump height changes with frame rate; the car can clear a cone at 60 fps, not at 20
+- [ ] After rain or a restart the sun returns to the old brightness (`world.gd` `set_rain`)
+- [ ] A second finger cannot swipe while the first rests on the screen
+- [ ] A cancelled touch can jump; a 30 to 36 px swipe does nothing
+- [ ] The car's starting shield turns into a 15 s shield, with an empty bar
+- [ ] Fines and penalties take coins from the bank, not only from this run
+- [ ] Red light gives no credit for a brake already started, or in the air
+- [ ] "Play again" can be tapped while still invisible
+- [ ] Pulling down notifications may not pause (test on the phone)
+- [ ] Android's edge-back gesture may eat side swipes (test on the phone)
+
+## Step 2. UI, then feel
+
+### Screens (first priority)
+
+- [ ] Home: vehicle, Play, leaderboard, settings; nothing else
+- [ ] Vehicle card: bars for speed, turning, jump and grip, one plus and one minus
+- [ ] How to play: three swipes and the hit rules, shown once and from settings
+- [ ] Settings in two groups: sound (music, effects) and game (language, how to play, terms, version)
+- [ ] Android back works on every screen
+- [ ] Done when: a new player is driving in 2 taps; screenshots at 4 screen sizes show no clipped text
+
+### Speed and fairness
+
+- [ ] Cap the real speed, vehicle and nitro included, at 28 m/s
+- [ ] At least 0.9 s to react to anything, on every vehicle
+- [ ] A test that every row can be reached from the one before, per vehicle, in rain too
+- [ ] Game logic at a fixed 60 Hz, with interpolation so it stays smooth
+- [ ] Draw every material once at load, so nothing stutters on first sight
+- [ ] Hit boxes fitted to each model
+- [ ] Done when: tests give the same result at 20 and 60 fps; 95% of frames under 18 ms on the test phone
+
+## Step 3. A 15-minute run
+
+- [ ] Stage table: 12 stages of about 70 s, each naming its district, traffic mix, event and new element
+- [ ] A calm stretch with coins after each stage
+- [ ] Checkpoint at each stage and one continue per run (D6)
+- [ ] Shields earned by clean driving
+- [ ] Crossings: zebra and rail gate, warned early, hold down to stop, traffic clears, police wait
+- [ ] Fines for jumping a light or crossing, from run coins only; with no coins, the police come closer
+- [ ] Three missions at a time that every vehicle can finish
+- [ ] Tunnels between districts
+- [ ] Portals to a 15 s bonus road
+- [ ] Events: rain, convoy, checkpoint, road work, festival; never two at once
+- [ ] Done when: the stage table shows something new at least every 90 s, and a tester reaches 10 minutes within five tries
+
+### Day and night
+
+- [ ] One full cycle every 3.5 minutes: day 80 s, dusk 30 s, night 70 s, dawn 30 s
+- [ ] Sky, sun, fog and shade blend continuously; no jumps
+- [ ] Headlights, tail lights, street lamps, windows and signs switch on at dusk, off at dawn
+- [ ] Fake light beams and glowing surfaces, not real lights, to hold frame rate
+- [ ] Events follow the clock: school traffic by day, festival at dusk, trucks and checkpoints at night
+- [ ] Night stays readable: obstacles keep a lit edge
+- [ ] Pause and continue keep the time of day
+- [ ] Done when: screenshots at four times of day; frame rate holds on the test phone
+
+## Step 4. Leaderboard
+
+- [ ] Local top 10, overall and per vehicle, with distance, coins, stage and date
+- [ ] One interface for storing scores, so a server can replace it
+- [ ] Survives an update (needs D2)
+- [ ] Later, not now: server board with the internet permission, a privacy notice and score checks on the server
+
+## Step 5. Look, motion and sound
+
+- [ ] Vehicle models: rounder shapes, better paint, moving drivers
+- [ ] One look per district
+- [ ] Crash: debris, smoke, camera hit, vehicle settles on its side
+- [ ] Jump, landing, lane lean and barricade break animations
+- [ ] Longer view ahead without pop-in
+- [ ] Engine sound per vehicle, layered city and night sound, better coin and crash sounds
+- [ ] Done when: before and after screenshots; frame rate holds
+
+## Step 6. Size and hardening
+
+- [ ] A tracked `release/` folder: export settings, engine build options, asset compression
+- [ ] Export only what the game loads
+- [ ] Trimmed engine built in CI and cached; without Vulkan it needs a small source patch
+- [ ] Record the APK size for each release and fail CI if it grows unnoticed
+- [ ] Encrypt scripts and assets (needs the trimmed engine, a key kept as a CI secret, and APK expansion on Android; check by unzipping the APK). This only slows a copier: the key is inside the app
+- [ ] Strip symbols; keep no secrets in the game
+- [ ] Refresh README screenshots
+
+## Vehicles
+
+| Vehicle | Plus | Minus |
+| --- | --- | --- |
+| Auto | near misses pay double | slowest to reach top speed |
+| E-rickshaw | power-ups last longer | slow |
+| Car | starts shielded, smashes one barricade | cannot jump barricades |
+| Bike | narrow, +1 per coin | skids |
+
+## Not doing
+
+Animals, ads, purchases, online play.
+
+## Sources
+
+- [Godot: compiling with a PCK encryption key](https://docs.godotengine.org/en/4.7/engine_details/development/compiling/compiling_with_script_encryption_key.html)
+- [Godot: renderers and light limits](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)
+- [Studying gameplay progression on runners](https://gamedeveloper.com/design/studying-gameplay-progression-on-runners): rest stretches between hard ones
+- [Subway Surfers gameplay analysis](https://gameworldobserver.com/2016/06/24/subway-surfers-gameplay-analysis): missions bring players back
