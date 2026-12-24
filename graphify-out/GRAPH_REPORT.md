@@ -1,10 +1,10 @@
 # Graph Report - game-pothole-escaper  (2026-12-24)
 
 ## Corpus Check
-- 41 files · ~16,731 words
+- 41 files · ~17,753 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 170 file(s) not represented in the graph (top: .import 73, .glb 36, .uid 15)
-- WARNING: 170 of 249 files seen (68%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 172 file(s) not represented in the graph (top: .import 73, .glb 36, .uid 16)
+- WARNING: 172 of 252 files seen (68%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
 - 266 nodes · 423 edges · 26 communities (12 shown, 14 thin omitted)
@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `59cbc222`
+- Built from commit: `d4c7c7a9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -67,7 +67,7 @@ Nodes (44): arch(), ball(), barricade(), bike(), billboard(), bolt_shape(), boun
 
 ### Community 1 - "README.md"
 Cohesion: 0.07
-Nodes (22): Git, Contributing, Branches, Commits, Development strategy, Releases and versioning, Review and merge, Gaddha Rush privacy policy (draft) (+14 more)
+Nodes (22): Git, Contributing, Branches, Commits, Development strategy, Releases and versioning, Review and merge, Terms, privacy and refunds (+14 more)
 
 ### Community 2 - "make_media.py"
 Cohesion: 0.22

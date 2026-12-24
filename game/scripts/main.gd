@@ -37,6 +37,14 @@ var vehicle := "Auto"
 var chosen := "Auto"
 var owned: Array = ["Auto"]
 var shop := Shop.new()
+var no_ads := false
+var gold := false
+var shields := 0
+var use_shield := true
+# tokens of coin packs already paid out, so one purchase never pays twice
+var granted: Array = []
+# which menu is open: home, shop, settings, legal or board
+var page := "home"
 # half way through each zone, so it does not fight with the zone announcement
 var next_bonus := BONUS_EVERY / 2
 var lane := 1
@@ -67,6 +75,7 @@ var _swiped := false
 func _ready() -> void:
 	I18n.install()
 	_load()
+	ads.disabled = no_ads
 	for node in [world, track, ads, audio, shop, hud]:
 		add_child(node)
 	audio.set_muted(audio.muted)
@@ -86,14 +95,19 @@ func _ready() -> void:
 	hud.pause_pressed.connect(pause)
 	hud.resume_pressed.connect(resume)
 	hud.sound_pressed.connect(toggle_sound)
-	hud.board_pressed.connect(show_board)
+	hud.page_pressed.connect(open_page)
+	hud.back_pressed.connect(back)
 	hud.unlock_pressed.connect(unlock_with_coins)
 	hud.buy_pressed.connect(func() -> void: shop.buy(Vehicles.ALL[vehicle]["product"]))
+	hud.product_pressed.connect(shop.buy)
+	hud.shield_pressed.connect(buy_shield)
+	hud.shield_toggled.connect(toggle_shield)
+	hud.restore_pressed.connect(shop.restore)
+	hud.coin_revive_pressed.connect(revive_with_coins)
 	shop.bought.connect(_on_bought)
-	shop.prices_changed.connect(_refresh_home)
+	shop.prices_changed.connect(_refresh)
 	hud.vehicle_pressed.connect(next_vehicle)
 	hud.language_pressed.connect(next_language)
-	hud.board_closed.connect(close_board)
 	hud.privacy_pressed.connect(ads.show_privacy_choices)
 	hud.tapped.connect(audio.play.bind("click"))
 	ads.banner_changed.connect(hud.set_banner_loaded)
@@ -115,13 +129,18 @@ func _load() -> void:
 		audio.muted = cfg.get_value("player", "muted", false)
 		vehicle = cfg.get_value("player", "vehicle", vehicle)
 		owned = cfg.get_value("player", "owned", owned)
+		no_ads = cfg.get_value("player", "no_ads", no_ads)
+		gold = cfg.get_value("player", "gold", gold)
+		shields = cfg.get_value("player", "shields", shields)
+		use_shield = cfg.get_value("player", "use_shield", use_shield)
+		granted = cfg.get_value("player", "granted", granted)
 		locale = cfg.get_value("player", "locale", locale)
 	if not Vehicles.ALL.has(vehicle) or vehicle not in owned:
 		vehicle = "Auto"
 	chosen = vehicle
 	TranslationServer.set_locale(locale if locale in I18n.LOCALES else "en")
 
-func _save() -> void:
+func _save() -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "best", best)
 	cfg.set_value("player", "coins", total_coins)
@@ -130,8 +149,15 @@ func _save() -> void:
 	cfg.set_value("player", "vehicle", chosen)
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
+	cfg.set_value("player", "no_ads", no_ads)
+	cfg.set_value("player", "gold", gold)
+	cfg.set_value("player", "shields", shields)
+	cfg.set_value("player", "use_shield", use_shield)
+	cfg.set_value("player", "granted", granted)
 	if cfg.save(SAVE_PATH) != OK:
 		push_warning("could not save progress")
+		return false
+	return true
 
 func _set_vehicle(name: String) -> void:
 	vehicle = name
@@ -139,8 +165,22 @@ func _set_vehicle(name: String) -> void:
 		car.queue_free()
 	car = Vehicles.ALL[name]["scene"].instantiate()
 	add_child(car)
+	if gold:
+		_paint_gold()
 	if state == State.HOME:
 		car.position.z = HOME_Z
+
+func _paint_gold() -> void:
+	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			var paint := part.mesh.surface_get_material(i) as ShaderMaterial
+			# only body paint has a clear coat
+			if paint and paint.get_shader_parameter("clearcoat"):
+				var shine: ShaderMaterial = paint.duplicate()
+				shine.set_shader_parameter("albedo", Color("e8b21e"))
+				shine.set_shader_parameter("metallic", 0.85)
+				shine.set_shader_parameter("roughness", 0.28)
+				part.set_surface_override_material(i, shine)
 
 func next_vehicle(step: int) -> void:
 	if state != State.HOME:
@@ -150,7 +190,7 @@ func next_vehicle(step: int) -> void:
 	if vehicle in owned:
 		chosen = vehicle
 		_save()
-	_refresh_home()
+	_refresh()
 
 func unlock(name: String) -> void:
 	if name in owned:
@@ -167,26 +207,86 @@ func unlock_with_coins() -> void:
 	total_coins -= price
 	unlock(vehicle)
 	audio.play("record")
-	_refresh_home()
+	_refresh()
 
-func _on_bought(product_id: String) -> void:
-	for name: String in Vehicles.ALL:
-		if Vehicles.ALL[name]["product"] == product_id:
-			unlock(name)
-	_refresh_home()
-
-func _refresh_home() -> void:
-	if state != State.HOME:
+func buy_shield() -> void:
+	if total_coins < Rules.SHIELD_PRICE:
 		return
-	var stats: Dictionary = Vehicles.ALL[vehicle]
-	hud.offer_privacy = ads.privacy_choice_offered()
-	hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
-		"coins": stats["coins"], "goal": stats["goal"], "money": shop.prices.get(stats["product"], "")})
+	total_coins -= Rules.SHIELD_PRICE
+	shields += 1
+	_save()
+	audio.play("power")
+	_refresh()
+
+func toggle_shield() -> void:
+	use_shield = not use_shield
+	_save()
+	_refresh()
+
+func _on_bought(product_id: String, token: String, acknowledged: bool) -> void:
+	if Rules.PACKS.has(product_id):
+		if token not in granted:
+			var pack: Dictionary = Rules.PACKS[product_id]
+			total_coins += pack["coins"]
+			shields += pack["shields"]
+			no_ads = no_ads or pack["no_ads"]
+			gold = gold or pack["gold"]
+			granted = (granted + [token]).slice(-50)
+	elif product_id == Rules.REMOVE_ADS:
+		no_ads = true
+	else:
+		for name: String in Vehicles.ALL:
+			if Vehicles.ALL[name]["product"] == product_id:
+				unlock(name)
+	if no_ads:
+		ads.disable()
+	# finish only what is safely on disk; anything else comes back on the next start
+	if _save():
+		shop.finish(product_id, token, acknowledged)
+	if state == State.HOME:
+		_set_vehicle(vehicle)
+	_refresh()
+
+func open_page(name: String) -> void:
+	if state == State.HOME or (state == State.CRASHED and name == "board"):
+		page = name
+		_refresh()
+
+# Back from a menu page to where it was opened from.
+func back() -> void:
+	var from := "settings" if page == "legal" else "home"
+	page = from
+	if state == State.CRASHED:
+		_show_crash()
+	else:
+		_refresh()
+
+# Redraws whichever menu is open.
+func _refresh() -> void:
+	if state == State.PAUSED:
+		hud.show_pause()
+	if state != State.HOME and not (state == State.CRASHED and page == "board"):
+		return
+	hud.no_ads = no_ads
+	match page:
+		"board":
+			hud.show_board(board, last_rank)
+		"shop":
+			hud.show_shop(total_coins, shields, shop.prices, no_ads)
+		"settings":
+			hud.show_settings(TranslationServer.get_locale().left(2), ads.privacy_choice_offered())
+		"legal":
+			hud.show_legal()
+		_:
+			var stats: Dictionary = Vehicles.ALL[vehicle]
+			hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
+				"coins": stats["coins"], "goal": stats["goal"], "money": shop.prices.get(stats["product"], ""),
+				"shields": shields if vehicle != "Car" else 0, "use_shield": use_shield})
 
 func next_language() -> void:
 	TranslationServer.set_locale(I18n.next(TranslationServer.get_locale().left(2)))
 	_save()
-	_refresh_home()
+	_refresh()
 
 func _reset() -> void:
 	track.clear()
@@ -216,24 +316,15 @@ func go_home() -> void:
 	audio.stop("engine")
 	audio.stop("music")
 	car.position.z = HOME_Z
-	_refresh_home()
+	page = "home"
+	_refresh()
 	ads.show_banner()
-
-func show_board() -> void:
-	if state == State.HOME or state == State.CRASHED:
-		hud.show_board(board, last_rank)
-
-func close_board() -> void:
-	if state == State.CRASHED:
-		_show_crash()
-	else:
-		_refresh_home()
 
 func play() -> void:
 	if state == State.AD or vehicle not in owned:
 		return
 	# also due when the player went Home first
-	if Rules.interstitial_due(finished_runs) and _ad_shown_at != finished_runs:
+	if not no_ads and Rules.interstitial_due(finished_runs) and _ad_shown_at != finished_runs:
 		_ad_shown_at = finished_runs
 		state = State.AD
 		AudioServer.set_bus_mute(0, true)
@@ -249,6 +340,10 @@ func _start_run() -> void:
 	_reset()
 	if vehicle == "Car":
 		boosts.start("shield")
+	elif use_shield and shields > 0:
+		shields -= 1
+		boosts.start("shield")
+		_save()
 	_run()
 	_start_sounds()
 
@@ -284,6 +379,7 @@ func toggle_sound() -> void:
 	audio.set_muted(not audio.muted)
 	hud.set_sound(not audio.muted)
 	_save()
+	_refresh()
 
 func move(step: int) -> void:
 	if state != State.RUNNING:
@@ -323,6 +419,8 @@ func _notification(what: int) -> void:
 		# Android back: pause a run, leave a menu, quit from home
 		if state == State.RUNNING:
 			pause()
+		elif page != "home":
+			back()
 		elif state == State.HOME:
 			get_tree().quit()
 		elif state != State.AD:
@@ -503,11 +601,19 @@ func crash(kind := "truck") -> void:
 	_show_crash()
 
 func _show_crash() -> void:
-	hud.show_crash(int(distance), best, last_rank, not revived and ads.rewarded_ready())
+	page = "home"
+	hud.no_ads = no_ads
+	hud.show_crash(int(distance), best, last_rank, {
+		"ad": not revived and not no_ads and ads.rewarded_ready(),
+		"free": not revived and no_ads,
+		"coins": not revived and total_coins >= Rules.CONTINUE_PRICE})
 	ads.show_banner()
 
 func ask_revive() -> void:
 	if state != State.CRASHED or revived:
+		return
+	if no_ads:
+		_continue_run()
 		return
 	state = State.AD
 	AudioServer.set_bus_mute(0, true)
@@ -519,6 +625,16 @@ func _after_ad(earned: bool) -> void:
 		state = State.CRASHED
 		_show_crash()
 		return
+	_continue_run()
+
+func revive_with_coins() -> void:
+	if state != State.CRASHED or revived or total_coins < Rules.CONTINUE_PRICE:
+		return
+	total_coins -= Rules.CONTINUE_PRICE
+	_save()
+	_continue_run()
+
+func _continue_run() -> void:
 	revived = true
 	track.clear_near(30.0)
 	safe_left = 1.5

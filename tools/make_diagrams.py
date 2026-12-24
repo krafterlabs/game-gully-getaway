@@ -24,15 +24,16 @@ write("architecture-domain-model", "Domain model", {
     [("run", "row", "meets"), ("run", "boost", "holds"), ("run", "board", "ranked on"), ("row", "obst", "contains"), ("event", "row", "shapes")])
 write("architecture-high-level-design", "High-level design", {
     "player": ("Player", 40, 70), "game": ("Game on the phone", 320, 70), "save": ("Save file<br>user://save.cfg", 600, 70),
-    "admob": ("Google AdMob<br>and consent (UMP)", 320, 210), "ci": ("GitHub Actions<br>test and build APK", 40, 330),
+    "admob": ("Google AdMob<br>and consent (UMP)", 320, 210), "billing": ("Google Play Billing", 600, 210), "ci": ("GitHub Actions<br>test and build APK", 40, 330),
     "play": ("Google Play<br>(manual upload)", 320, 330)},
-    [("player", "game", "swipes, taps"), ("game", "save", "scores, settings"), ("game", "admob", "HTTPS"), ("ci", "play", "owner uploads a signed build")])
+    [("player", "game", "swipes, taps"), ("game", "save", "scores, settings"), ("game", "admob", "HTTPS"), ("game", "billing", "purchases"), ("ci", "play", "owner uploads a signed build")])
 write("architecture-low-level-design", "Low-level design (game/scripts)", {
     "main": ("main<br>states, input, scoring", 320, 60), "hud": ("hud + i18n<br>screens", 40, 180), "audio": ("audio", 240, 180),
     "ads": ("ads<br>AdMob only here", 440, 180), "track": ("track<br>obstacles, traffic, coins", 640, 180),
     "world": ("world<br>city, sky, weather", 840, 180), "rules": ("rules, boosts, scores<br>pure, tested", 440, 320),
-    "look": ("look + bend shader<br>PBR and road curve", 840, 320)},
-    [("main", "hud", ""), ("main", "audio", ""), ("main", "ads", ""), ("main", "track", ""), ("main", "world", ""),
+    "look": ("look + bend shader<br>PBR and road curve", 840, 320),
+    "shop": ("shop<br>Play Billing only here", 40, 320)},
+    [("main", "hud", ""), ("main", "shop", ""), ("main", "audio", ""), ("main", "ads", ""), ("main", "track", ""), ("main", "world", ""),
      ("track", "rules", ""), ("world", "look", ""), ("track", "look", "")])
 write("architecture-sequences", "Revive with a rewarded ad", {
     "p": ("Player", 40, 60), "m": ("main", 300, 60), "a": ("ads", 560, 60), "g": ("AdMob", 820, 60),

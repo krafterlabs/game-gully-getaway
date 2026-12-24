@@ -11,6 +11,17 @@ const ZONES: Array[String] = ["Mumbai", "Delhi", "Basti"]
 const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "animals", "signal", "diversion"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
+const SHIELD_PRICE := 150
+const CONTINUE_PRICE := 200
+const REMOVE_ADS := "remove_ads"
+# Play product id -> what it gives. Money prices are set in Play Console.
+const PACKS := {
+	"coins_1": {"coins": 1000, "shields": 0, "no_ads": false, "gold": false},
+	"coins_2": {"coins": 5500, "shields": 3, "no_ads": false, "gold": false},
+	"coins_3": {"coins": 16000, "shields": 10, "no_ads": false, "gold": false},
+	"coins_4": {"coins": 75000, "shields": 50, "no_ads": true, "gold": false},
+	"coins_5": {"coins": 450000, "shields": 200, "no_ads": true, "gold": true},
+}
 
 # half: half length along the road. top: hop higher than this to clear it.
 const OBSTACLES := {

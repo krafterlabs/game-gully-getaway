@@ -39,6 +39,10 @@ case "$kind" in
       echo "Test ad IDs are still in place. Put your own in game/ads.cfg and game/project.godot." >&2
       exit 1
     fi
+    if grep -qE '\[(LEGAL NAME|CONTACT EMAIL)\]' game/legal.txt; then
+      echo "Fill in your legal name and contact email in game/legal.txt and docs/legal/." >&2
+      exit 1
+    fi
     "$godot" --headless --path game ${install_template:-} --export-release "Android Play" ../build/gaddha-rush.aab
     ;;
   *) echo "usage: sh scripts/build-android.sh debug|release" >&2; exit 1 ;;

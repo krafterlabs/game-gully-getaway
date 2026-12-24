@@ -69,7 +69,7 @@ func _test_game() -> void:
 	game.unlock_with_coins()
 	check("E-rickshaw" in game.owned and game.total_coins == 50, "coins unlock a vehicle")
 	game.next_vehicle(1)
-	game._on_bought("vehicle_car")
+	game._on_bought("vehicle_car", "t0", false)
 	check("Car" in game.owned and game.chosen == "Car", "a purchase unlocks its vehicle")
 	game.play()
 	check(game.boosts.has("shield"), "the car starts with a shield")
@@ -127,4 +127,32 @@ func _test_game() -> void:
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0, "play again resets")
 	game.go_home()
+	game.go_home()
+	game.total_coins = 0
+	game._on_bought("coins_2", "t1", false)
+	game._on_bought("coins_2", "t1", false)
+	check(game.total_coins == 5500 and game.shields == 3, "one purchase pays once")
+	game.play()
+	check(game.state == game.State.RUNNING, "play after buying")
+	game.go_home()
+	game.next_vehicle(-3)
+	game.play()
+	check(game.boosts.has("shield") and game.shields == 2, "a bought shield is used at the start")
+	game.distance = 100.0
+	game.crash()
+	var funds: int = game.total_coins
+	game.revive_with_coins()
+	check(game.state == game.State.RUNNING and game.total_coins == funds - Rules.CONTINUE_PRICE, "coins buy a continue")
+	game.go_home()
+	game._on_bought(Rules.REMOVE_ADS, "t2", false)
+	check(game.ads.disabled, "remove ads turns ads off")
+	game.finished_runs = Rules.INTERSTITIAL_EVERY
+	game.play()
+	check(game.state == game.State.RUNNING, "no full-screen ad after paying")
+	game.go_home()
+	for name in ["shop", "settings", "legal"]:
+		game.open_page(name)
+		await process_frame
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(game.page == "settings", "back goes up one page")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))

@@ -11,6 +11,8 @@ var _interstitial: InterstitialAd
 var _banner: AdView
 var _banner_wanted := false
 var _started := false
+# set when the player has paid to remove ads
+var disabled := false
 
 # Desktop and tests have no AdMob; debug builds there grant the reward so the flow can be played.
 func _has_sdk() -> bool:
@@ -23,7 +25,7 @@ func _ready() -> void:
 		return
 	for key in cfg.get_section_keys("android"):
 		_ids[key] = cfg.get_value("android", key)
-	if _has_sdk():
+	if _has_sdk() and not disabled:
 		_ask_consent()
 
 # Europe and the UK require consent before ads are requested.
@@ -113,7 +115,13 @@ func show_interstitial(on_done: Callable) -> void:
 	ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_error: AdError) -> void: close.call()
 	ad.show()
 
+func disable() -> void:
+	disabled = true
+	hide_banner()
+
 func show_banner() -> void:
+	if disabled:
+		return
 	_banner_wanted = true
 	if not _started:
 		return

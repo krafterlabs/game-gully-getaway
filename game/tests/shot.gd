@@ -53,9 +53,16 @@ func _initialize() -> void:
 	game.owned.erase("Bike")
 	game.total_coins = 100
 	game.shop.prices["vehicle_bike"] = "₹99.00"
-	game._refresh_home()
+	game._refresh()
 	for i in 5:
 		await process_frame
 	await shot("locked")
+	for id in ["coins_1", "coins_2", "coins_3", "coins_4", "coins_5", "remove_ads"]:
+		game.shop.prices[id] = {"coins_1": "₹49", "coins_2": "₹199", "coins_3": "₹499", "coins_4": "₹1,999", "coins_5": "₹9,999", "remove_ads": "₹149"}[id]
+	for name in ["shop", "settings", "legal"]:
+		game.open_page(name)
+		for i in 5:
+			await process_frame
+		await shot(name)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
 	quit()
