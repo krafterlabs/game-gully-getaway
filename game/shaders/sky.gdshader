@@ -21,6 +21,17 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+float fbm(vec2 p) {
+	float sum = 0.0;
+	float weight = 0.5;
+	for (int i = 0; i < 4; i++) {
+		sum += noise(p) * weight;
+		p = p * 2.03 + 11.0;
+		weight *= 0.5;
+	}
+	return sum / 0.9375;
+}
+
 void sky() {
 	float up = clamp(EYEDIR.y, 0.0, 1.0);
 	vec3 colour = mix(horizon, top, pow(up, 0.55));
@@ -36,11 +47,25 @@ void sky() {
 	colour = mix(colour, glow * 1.6, disc);
 
 	vec2 ground = EYEDIR.xz / (EYEDIR.y + 0.16);
-	vec2 drift = ground * 1.3 + vec2(TIME * 0.008, 0.0);
-	float puff = noise(drift) * 0.6 + noise(drift * 2.3 + 7.0) * 0.28 + noise(drift * 5.1) * 0.12;
-	float cover = smoothstep(1.0 - cloud, 1.0 - cloud + 0.25, puff) * smoothstep(0.02, 0.18, EYEDIR.y);
-	vec3 lit = mix(horizon * 1.15, vec3(1.0), 0.55 * (1.0 - night)) * mix(1.0, 0.45, night);
-	colour = mix(colour, lit + glow * pow(facing, 12.0) * 0.25, cover * 0.85);
+	float cover = 0.0;
+	// the reflection pass needs only the colours, not the clouds
+	if (!AT_CUBEMAP_PASS && EYEDIR.y > 0.0) {
+		vec2 sunward = normalize(vec2(orb.x, orb.z)) * 0.09;
+		float fade = smoothstep(0.02, 0.16, EYEDIR.y);
+		// high streaks first, then heaped cloud in front of them
+		float streak = fbm(ground * vec2(0.7, 2.6) + vec2(TIME * 0.004, 5.0));
+		colour = mix(colour, mix(horizon, vec3(1.0), 0.5 * (1.0 - night)), smoothstep(0.5, 0.85, streak) * 0.45 * fade * (1.0 - night * 0.7));
+		vec2 drift = ground * 1.1 + vec2(TIME * 0.01, 0.0);
+		float puff = fbm(drift);
+		cover = smoothstep(1.0 - cloud, 1.0 - cloud + 0.2, puff) * fade;
+		// thinner toward the sun means lit; thicker means a shaded belly
+		float lit_side = clamp((puff - fbm(drift + sunward)) * 5.0 + 0.55, 0.0, 1.0);
+		vec3 shade = mix(horizon, top, 0.35) * mix(0.92, 0.7, night);
+		vec3 bright = mix(vec3(1.12, 1.1, 1.06), glow * 1.2, 0.35) * mix(1.0, 0.4, night);
+		vec3 body = mix(shade, bright, lit_side);
+		body += glow * pow(facing, 10.0) * (1.0 - smoothstep(0.0, 0.5, cover)) * 0.8;
+		colour = mix(colour, body, cover * 0.95);
+	}
 
 	if (night > 0.01) {
 		vec2 cell = floor(ground * 90.0);

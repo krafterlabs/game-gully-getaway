@@ -164,12 +164,12 @@ func _test_game() -> void:
 	game.boosts.clear()
 	game.run_coins = 30
 	game.start_event("signal")
-	game.brake()
-	game.brake_left = 0.0
+	game.lane = game.track.green_lane
 	game._on_signal()
-	check(game.run_coins == 40, "braking early at a red light still counts")
+	check(game.run_coins == 40, "taking the green lane pays")
+	game.lane = (game.track.green_lane + 1) % 3
 	game._on_signal()
-	check(game.run_coins == 20, "jumping a red light is fined")
+	check(game.run_coins == 20, "any other lane is fined")
 	var cached: int = game.Look._done.size()
 	for slice in game.world._slices:
 		game.world._fill(slice)
@@ -234,12 +234,6 @@ func _test_game() -> void:
 	game.boosts.left["nitro"] = 0.001
 	game._process(0.05)
 	check(game.safe_left > 0.5, "grace after nitro")
-	game.track.clear()
-	game.start_event("signal")
-	game.track.signals_ahead[0].position.z = 2.0
-	game.brake_left = 0.0
-	game.brake()
-	check(not game.stopped_for_signal, "braking after the light does not count")
 	var second := InputEventScreenDrag.new()
 	second.index = 1
 	second.position = Vector2(600, 600)
@@ -337,6 +331,10 @@ func _test_chase(game: Node) -> void:
 				holes[district] += int(kind == "pothole")
 				wheels[district] += int(kind in Rules.TRAFFIC)
 	check(holes["Basti"] > holes[""] and wheels["Basti"] < wheels[""] / 2, "the basti has more potholes and less traffic")
+	var lanes := 0
+	for i in 100:
+		lanes += int(game.world.is_gully(i * Rules.ZONE_LENGTH / 100.0))
+	check(lanes > 10 and lanes < 50 and not game.world.is_gully(10.0), "part of each district is gully")
 	var goals := {}
 	var tiers := {}
 	var reached: Array = game.Missions.check({"metres": 700, "coins": 5}, tiers, goals)
@@ -383,13 +381,12 @@ func _test_moves(game: Node) -> void:
 	# the car starts with a shield, which would hide a crash
 	game.boosts.clear()
 	game.next_event = 1e9
-	game.brake_left = 0.0
 	game.jump()
 	check(not game.grounded, "jumps")
 	for i in 6:
 		game._drive(0.02)
-	game.brake()
-	check(game.jump_velocity < 0.0 and game.brake_left <= 0.0, "swipe down in the air slams, not brakes")
+	game.slam()
+	check(game.jump_velocity < 0.0, "swipe down in the air slams")
 	game.jump()
 	var bounced := false
 	for i in 8:

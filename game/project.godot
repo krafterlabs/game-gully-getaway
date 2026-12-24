@@ -44,6 +44,10 @@ lights_and_shadows/directional_shadow/size.mobile=1024
 
 [shader_globals]
 
+road_travel={
+"type": "float",
+"value": 0.0
+}
 night={
 "type": "float",
 "value": 0.0

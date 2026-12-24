@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - A logo, a new interface with icons and switches, and a first-run swipe guide.
 - Traffic that drives your way or comes at you.
 - Bars showing how long each power-up and road event has left.
+- Patched, cracked and dusty road whose colour changes along the way; old gully stretches; a taller skyline.
 - Day turns to night every three and a half minutes; lamps, windows and headlights follow.
 - A new sky, leaves that move in the wind, flowering trees and more buildings.
 - One continue per run, three missions, tunnels between districts and zebra crossings at red lights.
@@ -21,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - Barricades can be jumped by all but the car. Hitting one damages you; a second ends the run. Potholes and cones only slow you.
 - Rows block one or two lanes. Speed rises more gently, and events come less often.
 - A crash skids instead of flipping.
+- The game alone sets the speed: braking is gone, and a red light asks for the green lane instead.
 - Lighter renderer, capped at 60 frames a second, and one smaller APK per processor type.
 - Places and number plates are made up.
 - The basti has more potholes and less traffic.

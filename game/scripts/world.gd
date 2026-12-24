@@ -26,8 +26,8 @@ const TOWERS: Array[PackedScene] = [preload("res://models/slab_tower.glb"), prel
 	preload("res://models/stepped_tower.glb")]
 # the city behind the street drifts by slower than the road, which reads as distance
 const FAR_PACE := 0.6
-const FAR_STEP := 16.0
-const FAR_ROWS := 12
+const FAR_STEP := 12.0
+const FAR_ROWS := 16
 const ARCH := preload("res://models/arch.glb")
 const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
 const SKY := preload("res://shaders/sky.gdshader")
@@ -138,6 +138,7 @@ func _surface(name: String, width: float, x: float, y: float, tile: float) -> vo
 	if name == "asphalt":
 		# the photo is pale concrete grey; obstacles read better against dark road
 		material.set_shader_parameter("albedo", Color(0.45, 0.47, 0.53))
+		material.set_shader_parameter("wear", 1.0)
 	material.set_shader_parameter("roughness", 1.0)
 	material.set_shader_parameter("uv_scale", Vector2(width / tile, LENGTH / tile))
 	_ground[material] = tile
@@ -185,11 +186,12 @@ func _prop(scene: PackedScene, at: Vector3, turn: float, parent: Node3D) -> Node
 func _build_skylines() -> void:
 	for row in FAR_ROWS:
 		for side in [-1.0, 1.0]:
-			for rank in 2:
-				var x: float = side * ((17.0 if rank == 0 else 30.0) + _rng.randf_range(0.0, 7.0))
-				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / 2
+			for rank in 3:
+				var x: float = side * ([16.0, 26.0, 40.0][rank] + _rng.randf_range(0.0, 6.0))
+				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / 3
 				var node := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, z), _rng.randi_range(0, 3) * PI / 2, self)
-				node.scale = Vector3.ONE * (_rng.randf_range(0.65, 0.95) if rank == 0 else _rng.randf_range(0.95, 1.35))
+				var girth := _rng.randf_range(0.65, 0.9) if rank == 0 else _rng.randf_range(0.85, 1.15)
+				node.scale = Vector3(girth, girth * _rng.randf_range(0.9, 1.2) * (1.0 + rank * 0.2), girth)
 				# too far off for its shadow to reach the road
 				for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -226,6 +228,8 @@ func _fill(slice: Node3D) -> void:
 		slice.remove_child(child)
 		child.queue_free()
 	var index: int = slice.get_meta("index")
+	# how far into the run this slice will be when it is reached
+	var narrow := is_gully(_travelled - slice.position.z)
 	var white := _material(Color("e9e6dc"), 0.55)
 	var dark := _material(Color("222328"), 0.7)
 	for side in [-1.0, 1.0]:
@@ -236,7 +240,9 @@ func _fill(slice: Node3D) -> void:
 				white if k % 2 == 0 else dark, slice)
 		var homes: Array = HOMES[zone]
 		_prop(homes[_rng.randi_range(0, homes.size() - 1)],
-			Vector3(side * _rng.randf_range(8.8, 9.8), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
+			Vector3(side * (_rng.randf_range(6.6, 6.9) if narrow else _rng.randf_range(8.8, 9.8)), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
+		if narrow:
+			continue
 		match (index + (1 if side > 0 else 0)) % 6:
 			0, 3:
 				# palms by the water, flowering trees among the rest
@@ -253,6 +259,23 @@ func _fill(slice: Node3D) -> void:
 				_prop(MILESTONE, Vector3(side * 4.3, 0.1, 2.4), 0, slice)
 			5:
 				_sign(Vector3(side * 6.0, 0.1, 0), SIGNS[zone][_rng.randi_range(0, 2)], slice)
+
+	if narrow:
+		_festoon(slice)
+
+# Washing lines and paper bunting strung across a gully.
+func _festoon(slice: Node3D) -> void:
+	var cord := _material(Color("22232a"), 0.8)
+	var colours := [Color("e8407a"), Color("ffbe0b"), Color("2a9d8f"), Color("f4f1e8")]
+	var at := _rng.randf_range(-2.0, 2.0)
+	_box(Vector3(12.6, 0.03, 0.03), Vector3(0, 5.6, at), cord, slice, 16)
+	for i in 15:
+		_box(Vector3(0.3, 0.4, 0.02), Vector3(-5.6 + i * 0.8, 5.38, at), _material(colours[_rng.randi_range(0, 3)], 0.8), slice)
+
+# In the middle of every district the road runs through old lanes.
+static func is_gully(distance: float) -> bool:
+	var into := fposmod(distance, Rules.ZONE_LENGTH)
+	return into > Rules.ZONE_LENGTH * 0.45 and into < Rules.ZONE_LENGTH * 0.75
 
 func _sign(at: Vector3, text: String, parent: Node3D) -> void:
 	var board := _prop(BILLBOARD, at, -PI / 2, parent)
@@ -354,6 +377,7 @@ func scroll(step: float) -> void:
 	_travelled += step
 	var curve := CURVE * sin(_travelled / 130.0)
 	RenderingServer.global_shader_parameter_set("road_curve", curve)
+	RenderingServer.global_shader_parameter_set("road_travel", _travelled)
 	for material: ShaderMaterial in _ground:
 		var now: float = material.get_shader_parameter("scroll") if material.get_shader_parameter("scroll") != null else 0.0
 		material.set_shader_parameter("scroll", fposmod(now - step / _ground[material], 1.0))

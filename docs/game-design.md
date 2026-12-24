@@ -15,7 +15,7 @@ You are running from a police car through Neel Bay, Qila Bazaar and a basti. All
 | Swipe left or right | one lane over |
 | Swipe off the road | stumble: speed drops and the police close in |
 | Swipe up or tap | jump; asked just before landing, it happens on landing |
-| Swipe down | brake on the road, slam down in the air |
+| Swipe down | slam down from the air; the game alone sets the speed |
 
 ## Traffic
 

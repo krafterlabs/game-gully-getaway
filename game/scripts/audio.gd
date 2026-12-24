@@ -1,7 +1,7 @@
 extends Node
 
 const NAMES: Array[String] = ["engine", "music", "city", "rain", "coin", "jump", "land", "swerve", "crash", "splash",
-	"horn", "click", "record", "siren", "brake", "power", "shield", "bell"]
+	"horn", "click", "record", "siren", "power", "shield", "bell"]
 const LOOPS: Array[String] = ["engine", "music", "city", "rain"]
 const VOLUME := {"engine": -15.0, "music": -11.0, "city": -20.0, "rain": -12.0, "horn": -10.0, "swerve": -9.0, "click": -8.0, "siren": -12.0}
 

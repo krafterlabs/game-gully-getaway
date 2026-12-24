@@ -19,7 +19,6 @@ const I18n := preload("res://scripts/i18n.gd")
 const DISPLAY := preload("res://fonts/display.tres")
 const BODY := preload("res://fonts/body.tres")
 # truck paint: marigold, signal red, leaf green for "go", on warm white and tar
-const LOGO := preload("res://art/icon.png")
 const INK := Color("1d1f2e")
 const PAPER := Color("fff8ec")
 const MARIGOLD := Color("ffc21c")
@@ -122,7 +121,7 @@ func _build_coach() -> void:
 	row.add_theme_constant_override("separation", 20)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_run.add_child(row)
-	for move: Array in [["sides", "Change lane"], ["up", "Jump"], ["down", "Brake"]]:
+	for move: Array in [["sides", "Change lane"], ["up", "Jump"]]:
 		var card := _panel(row, Color(INK, 0.82), 28, 18)
 		card.custom_minimum_size = Vector2(200, 0)
 		var rows := VBoxContainer.new()
@@ -148,7 +147,7 @@ func toast(text: String) -> void:
 func set_timers(boosts: Dictionary, event: String, part: float, damaged := false) -> void:
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop",
 		"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-		"signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
+		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed"}
 	var running := {}
 	for kind: String in boosts:
 		_full[kind] = maxf(_full.get(kind, 0.0), boosts[kind])
@@ -375,12 +374,6 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_icon_button("trophy", "Top runs", _page("board"), top).name = "Runs"
 	_icon_button("gear", "Settings", _page("settings"), top).name = "Gear"
 
-	var emblem := TextureRect.new()
-	emblem.texture = LOGO
-	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	emblem.custom_minimum_size = Vector2(110, 110)
-	_screen.add_child(emblem)
 	# the name, painted like the back of a truck
 	var logo := VBoxContainer.new()
 	logo.add_theme_constant_override("separation", -46)
@@ -420,7 +413,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 
 func _bars(parent: Node, bars: Array) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 2)
 	parent.add_child(grid)
@@ -504,7 +497,7 @@ func show_help() -> void:
 	_clear(true)
 	var rows := _sheet("How to play")
 	for move: Array in [["sides", "Swipe left or right to change lane"], ["up", "Swipe up or tap to jump"],
-			["down", "Swipe down to brake, or to stop at a red light"], ["flag", "Potholes and cones slow you. Two barricades or one vehicle end the run"]]:
+			["flag", "At a red light, be in the green lane"], ["flag", "Potholes and cones slow you. Two barricades or one vehicle end the run"]]:
 		var row := _row(rows)
 		_picture(row, move[0], 56, INK)
 		var words := _note(row, move[1], 28, INK)

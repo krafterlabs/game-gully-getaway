@@ -31,6 +31,7 @@ var rng := RandomNumberGenerator.new()
 var obstacles: Array[Node3D] = []
 var items: Array[Node3D] = []
 var signals_ahead: Array[Node3D] = []
+var green_lane := 1
 var next_row := FIRST_ROW
 var rows := 0
 var clock := 0.0
@@ -90,6 +91,18 @@ func start_event(event: String) -> void:
 			mark.mesh = stripe
 			mark.position = Vector3(-3.0 + i, 0.02, 1.6)
 			gantry.add_child(mark)
+		# the one lane the police wave through
+		green_lane = rng.randi_range(0, 2)
+		var green := StandardMaterial3D.new()
+		green.albedo_color = Color("1fbf5b")
+		var carpet := BoxMesh.new()
+		carpet.size = Vector3(1.6, 0.014, 14.0)
+		carpet.subdivide_depth = 12
+		carpet.material = Look.shaded(green)
+		var way := MeshInstance3D.new()
+		way.mesh = carpet
+		way.position = Vector3(lane_x(green_lane), 0.02, 10.0)
+		gantry.add_child(way)
 
 func spawn_row(z: float, event: String, district := "") -> void:
 	rows += 1

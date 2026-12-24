@@ -19,9 +19,8 @@ const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
+	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed"}
 const EVENT_SECONDS := 11.0
-const BRAKE_SECONDS := 2.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED }
 # a jump asked for just before landing still happens
@@ -92,9 +91,7 @@ var last_rank := -1
 var event := ""
 var event_left := 0.0
 var next_event := 300.0
-var brake_left := 0.0
 var safe_left := 0.0
-var stopped_for_signal := false
 var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
 var _swiped := false
@@ -304,9 +301,7 @@ func _reset() -> void:
 	_done = {}
 	if _smoke:
 		_smoke.emitting = false
-	brake_left = 0.0
 	safe_left = 0.0
-	stopped_for_signal = false
 	next_bonus = BONUS_EVERY / 2
 	car.position = Vector3.ZERO
 	car.rotation = Vector3.ZERO
@@ -433,22 +428,11 @@ func jump() -> void:
 	grounded = false
 	audio.play("jump")
 
-# Swipe down: brake on the ground, slam down from the air.
-func brake() -> void:
-	if state == State.RUNNING and _light_ahead():
-		stopped_for_signal = true
+# Swipe down from the air to get back to the road early. Speed is the game's business, not the player's.
+func slam() -> void:
 	if state == State.RUNNING and not grounded:
 		jump_velocity = -SLAM_SPEED
 		_jump_wanted = 0.0
-		return
-	if state == State.RUNNING and brake_left <= 0.0:
-		brake_left = BRAKE_SECONDS
-		audio.play("brake")
-
-
-# any brake after the light shows up counts, however early
-func _light_ahead() -> bool:
-	return track.signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0)
 
 func _notification(what: int) -> void:
 	# the notification shade only takes focus, it does not pause the app
@@ -475,7 +459,7 @@ func _unhandled_input(input: InputEvent) -> void:
 	elif input.is_action_pressed("ui_up"):
 		jump()
 	elif input.is_action_pressed("ui_down"):
-		brake()
+		slam()
 	elif input.is_action_pressed("ui_cancel"):
 		pause()
 	elif input is InputEventScreenTouch:
@@ -496,7 +480,7 @@ func _unhandled_input(input: InputEvent) -> void:
 			elif swipe.y < 0:
 				jump()
 			else:
-				brake()
+				slam()
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -514,14 +498,11 @@ func _process(delta: float) -> void:
 	if boosting and not boosts.has("nitro"):
 		safe_left = 1.0
 	safe_left -= delta
-	brake_left -= delta
 	streak_left -= delta
 	if streak_left <= 0.0:
 		streak = 0
 	chase.tick(delta)
 	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
-	if brake_left > 0.0:
-		speed *= 0.3
 	if boosts.has("nitro"):
 		speed *= 1.35
 	distance += speed * delta
@@ -720,14 +701,12 @@ func _on_boost(kind: String) -> void:
 	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
 
 func _on_signal() -> void:
-	# a brake that was already on when the light appeared counts too
-	var obeyed := stopped_for_signal or brake_left > 0.0
-	stopped_for_signal = false
+	var obeyed := lane == track.green_lane
 	if obeyed:
 		_add_coins(10)
 	else:
 		_fine(20)
-	hud.toast("Good stop! +10 coins" if obeyed else "Challan! -20 coins")
+	hud.toast("Right lane! +10 coins" if obeyed else "Challan! -20 coins")
 	audio.play("coin" if obeyed else "siren")
 
 func _on_hit(node: Node3D) -> void:

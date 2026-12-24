@@ -24,7 +24,7 @@ A free 2.5D endless runner for Android: you are running from a police car throug
 | --- | --- |
 | Swipe left or right | change lane |
 | Swipe up or tap | jump |
-| Swipe down | brake, or slam down when in the air |
+| Swipe down | slam down from the air |
 
 **Get away:** keep running clean and the police fall behind.
 
