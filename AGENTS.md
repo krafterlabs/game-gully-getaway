@@ -15,7 +15,12 @@ Written once in `.claude/rules/`, with a pointer of the same name in `.cursor/ru
 - `work-tracking.md`: every change has a ticket
 - `pull-requests.md`: What, Why, Impact, Release notes
 - `writing.md`: crisp writing
+- `game.md`: Godot game conventions
 
 ## Before you finish
 
 Run `sh scripts/ci.sh`.
+
+## Code map
+
+`graphify-out/GRAPH_REPORT.md` maps the Python tools, shell scripts and docs. Graphify cannot parse GDScript, so `game/` is not in it: read [docs/architecture.md](docs/architecture.md) for that. Refresh with `graphify update .`.

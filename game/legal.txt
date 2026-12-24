@@ -1,0 +1,34 @@
+TERMS AND PRIVACY
+Gaddha Rush • Last updated 24 December 2026
+Published by [LEGAL NAME] • Contact: [CONTACT EMAIL]
+
+THE SHORT VERSION
+• The game is free. It has no ads and sells nothing.
+• Coins are a score inside the game. They have no cash value.
+• Your progress is kept only on this phone. If you uninstall the game, clear its data or change phone, it is gone and cannot be restored.
+• The game does not collect or send any personal data.
+
+PRIVACY
+We run no servers and no accounts, and the game does not use the internet. Scores, settings and unlocked vehicles stay on your phone.
+
+If you turn Voice on, announcements are read by your phone's own speech engine under its provider's terms.
+
+To delete the game's data, uninstall it or clear its storage. For any privacy request or complaint, write to the contact above; we answer within 30 days.
+
+FAIR PLAY
+Do not modify the game, cheat or copy its art, sound or code. We may change or end the game.
+
+The game is provided as it is. To the extent the law allows, we are not liable for indirect loss.
+
+Never play while walking, driving or riding.
+
+These terms are governed by the laws of India. Courts at your place of residence keep any jurisdiction consumer law gives them.
+
+MADE BY
+Gaddha Rush is made by Krafter Labs, with Godot Engine.
+
+Godot Engine, Copyright (c) 2014-present Godot Engine contributors, Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur. MIT License.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+Fonts: Baloo, SIL Open Font License. Textures: Poly Haven, CC0.

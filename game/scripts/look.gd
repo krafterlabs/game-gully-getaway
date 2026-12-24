@@ -1,0 +1,108 @@
+# Turns plain materials into the bending PBR shader. Model material names start with a surface class.
+extends RefCounted
+
+const SHADER := preload("res://shaders/bend.gdshader")
+const DETAIL := preload("res://art/rough_normal.png")
+# class -> [normal strength, texture tiles per metre]
+const BUMPS := {"plaster": [0.6, 0.45], "bark": [1.4, 1.6], "leaf": [0.9, 1.8], "plain": [0.25, 1.2]}
+
+static var _done := {}
+
+static func shaded(source: StandardMaterial3D, ao: Texture2D = null) -> ShaderMaterial:
+	if _done.has(source):
+		return _done[source]
+	var kind := source.resource_name.get_slice("_", 0)
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	material.set_shader_parameter("albedo", source.albedo_color)
+	material.set_shader_parameter("roughness", source.roughness)
+	material.set_shader_parameter("metallic", source.metallic)
+	if ao:
+		material.set_shader_parameter("ao_tex", ao)
+	if source.albedo_texture:
+		material.set_shader_parameter("albedo_tex", source.albedo_texture)
+	if source.emission_enabled:
+		material.set_shader_parameter("emission", source.emission)
+		material.set_shader_parameter("emission_energy", source.emission_energy_multiplier)
+	if kind in BUMPS:
+		material.set_shader_parameter("normal_tex", DETAIL)
+		material.set_shader_parameter("normal_strength", BUMPS[kind][0])
+		material.set_shader_parameter("uv_scale", Vector2.ONE * BUMPS[kind][1])
+		material.set_shader_parameter("object_uv", true)
+	elif kind == "paint":
+		material.set_shader_parameter("clearcoat", 0.7)
+	_done[source] = material
+	return material
+
+const GLOW_RANGE := 4.0
+
+static var _merged := {}
+
+static func _baked(ao: Texture2D, glossy: bool) -> ShaderMaterial:
+	var key := [ao, glossy]
+	if not _merged.has(key):
+		var material := ShaderMaterial.new()
+		material.shader = SHADER
+		material.set_shader_parameter("baked", true)
+		if glossy:
+			material.set_shader_parameter("clearcoat", 0.7)
+		if ao:
+			material.set_shader_parameter("ao_tex", ao)
+		_merged[key] = material
+	return _merged[key]
+
+# Every flat material becomes vertex data, so a model is at most two draw calls:
+# one matte surface and one clear-coated paint surface.
+static func _merge(mesh: ArrayMesh, ao: Texture2D) -> void:
+	var groups := {}
+	for i in mesh.get_surface_count():
+		var source := mesh.surface_get_material(i) as StandardMaterial3D
+		var arrays := mesh.surface_get_arrays(i)
+		var glossy := source.resource_name.begins_with("paint")
+		if not groups.has(glossy):
+			groups[glossy] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(),
+				PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+		var group: Array = groups[glossy]
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		var colour := source.albedo_color
+		colour.a = source.emission_energy_multiplier / GLOW_RANGE if source.emission_enabled else 0.0
+		for index: int in arrays[Mesh.ARRAY_INDEX]:
+			group[5].append(index + group[0].size())
+		group[0].append_array(arrays[Mesh.ARRAY_VERTEX])
+		group[1].append_array(arrays[Mesh.ARRAY_NORMAL])
+		group[2].append_array(arrays[Mesh.ARRAY_TEX_UV])
+		var flat := PackedVector2Array()
+		flat.resize(count)
+		flat.fill(Vector2(source.roughness, source.metallic))
+		group[3].append_array(flat)
+		var same := PackedColorArray()
+		same.resize(count)
+		same.fill(colour)
+		group[4].append_array(same)
+	mesh.clear_surfaces()
+	for glossy: bool in groups:
+		var group: Array = groups[glossy]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = group[0]
+		arrays[Mesh.ARRAY_NORMAL] = group[1]
+		arrays[Mesh.ARRAY_TEX_UV] = group[2]
+		arrays[Mesh.ARRAY_TEX_UV2] = group[3]
+		arrays[Mesh.ARRAY_COLOR] = group[4]
+		arrays[Mesh.ARRAY_INDEX] = group[5]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _baked(ao, glossy))
+
+# Meshes are shared by every instance, so doing this once per scene is enough.
+static func apply(scene: PackedScene) -> void:
+	var baked := "res://models/ao/%s.png" % scene.resource_path.get_file().get_basename()
+	var ao: Texture2D = load(baked) if ResourceLoader.exists(baked) else null
+	var node := scene.instantiate()
+	for mesh_node: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_node.mesh as ArrayMesh
+		# a second apply finds shader materials and leaves the mesh alone
+		if mesh.surface_get_material(0) is StandardMaterial3D:
+			_merge(mesh, ao)
+			# the bend moves vertices sideways; without the margin they get culled
+			mesh.custom_aabb = mesh.get_aabb().grow(14.0)
+	node.free()

@@ -1,0 +1,323 @@
+# Run: godot --headless --path game -s tests/test.gd
+extends SceneTree
+
+const Rules := preload("res://scripts/rules.gd")
+var failures := 0
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL: ", what)
+
+func _initialize() -> void:
+	_test_rules()
+	_test_models()
+	_test_traffic()
+	for script in ["main", "track", "world", "hud"]:
+		var loaded: GDScript = load("res://scripts/%s.gd" % script)
+		check(loaded != null and loaded.can_instantiate(), "%s.gd compiles" % script)
+	if not failures:
+		await _test_game()
+	print("failures: ", failures)
+	quit(1 if failures else 0)
+
+# The baked lighting and the wheel nodes come out of tools/make_models.py; a rebuild must keep both.
+func _test_models() -> void:
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	for name: String in vehicles.ALL:
+		var scene: PackedScene = vehicles.ALL[name]["scene"]
+		check(ResourceLoader.exists("res://models/ao/%s.png" % scene.resource_path.get_file().get_basename()), "%s has baked AO" % name)
+		var body: Node3D = scene.instantiate()
+		var wheels := body.find_children("wheel*", "Node3D", true, false)
+		check(wheels.size() >= 2, "%s has wheel nodes" % name)
+		vehicles.roll_wheels(body, 0.1)
+		check(wheels.all(func(w: Node3D) -> bool: return w.rotation.x != 0.0), "%s wheels turn" % name)
+		body.free()
+		load("res://scripts/look.gd").apply(scene)
+		var drawn: Node3D = scene.instantiate()
+		# one matte surface, plus clear-coated paint if the model has any
+		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
+		drawn.free()
+
+# Random traffic: every vehicle that pulls out ends in a real lane and never closes the last gap.
+func _test_traffic() -> void:
+	var track: Node3D = load("res://scripts/track.gd").new()
+	root.add_child(track)
+	track.rng.seed = 3
+	var pulled := 0
+	for i in 600:
+		track.spawn_row(-80.0, "")
+		var lanes := {}
+		for node: Node3D in track.obstacles:
+			var x: float = node.get_meta("to") if node.has_meta("to") else node.position.x
+			check(absf(x) <= Rules.LANE_WIDTH + 0.01, "obstacle ends on the road")
+			lanes[roundi(x / Rules.LANE_WIDTH)] = true
+			if absf(node.position.x) > 4.0:
+				pulled += 1
+		check(lanes.size() < Rules.LANES, "a lane stays open")
+		track.clear()
+	check(pulled > 20, "vehicles pull out from the kerb")
+	track.queue_free()
+
+func _test_rules() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	for event in [""] + Rules.EVENTS:
+		for i in 3000:
+			var row := Rules.make_row(rng, event)
+			if row.size() >= Rules.LANES or row.values().any(func(k: String) -> bool: return not Rules.OBSTACLES.has(k)):
+				check(false, "bad row in event '%s': %s" % [event, row])
+				break
+	check(Rules.speed_at(1e9) == Rules.MAX_SPEED, "speed is capped")
+	check(Rules.hits("pothole", 0.0) and not Rules.hits("pothole", 1.0), "pothole can be hopped")
+	check(Rules.hits("barricade", 1.5) and Rules.hits("cow", 1.5), "blockers cannot be hopped")
+	check(not Rules.hits("bouncer", 0.0, 2.5), "a bouncing barrier in the air can be driven under")
+	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
+	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
+	check(Rules.deck_height(0.0) == 0.0 and Rules.deck_height(Rules.RAMP_LENGTH) == Rules.DECK_HEIGHT, "the ramp climbs to the deck")
+	var chase: RefCounted = load("res://scripts/chase.gd").new()
+	chase.start()
+	check(chase.in_sight() and chase.pace() == 1.0, "police seen at the start")
+	chase.tick(chase.INTRO)
+	check(not chase.in_sight(), "and left behind")
+	check(not chase.stumble() and chase.in_sight() and chase.pace() < 1.0, "a stumble brings them close and costs speed")
+	check(not chase.stumble(), "a double flick is one mistake")
+	chase.tick(chase.FORGIVE + 0.1)
+	check(chase.stumble(), "a second mistake while close is caught")
+	chase.start()
+	chase.stumble()
+	chase.tick(chase.CLOSE_FOR)
+	check(not chase.stumble(), "a later mistake is forgiven again")
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	check(vehicles.level(0) == 0 and vehicles.level(1500) == 1 and vehicles.level(999999) == 3, "mastery levels")
+	for name: String in vehicles.ALL:
+		var top: Dictionary = vehicles.stats(name, 999999)
+		check(top["upgrades"].size() == vehicles.LEVEL_AT.size() and top["grip"] <= 1.0, name + " upgrades")
+		check(top["hop"] >= vehicles.ALL[name]["hop"] and top["pace"] > vehicles.ALL[name]["pace"], name + " only gets better")
+	var boosts: RefCounted = load("res://scripts/boosts.gd").new()
+	boosts.start("magnet")
+	boosts.tick(Rules.BOOSTS["magnet"] - 0.1)
+	check(boosts.has("magnet"), "booster lasts")
+	boosts.tick(0.2)
+	check(not boosts.has("magnet"), "booster ends")
+	var Scores: GDScript = load("res://scripts/scores.gd")
+	var board := []
+	check(Scores.add(board, 50, 1, "d") == 0 and Scores.add(board, 80, 0, "d") == 0 and Scores.add(board, 60, 0, "d") == 1, "board ranks runs")
+	for i in 20:
+		Scores.add(board, 100 + i, 0, "d")
+	check(board.size() == Scores.KEEP and Scores.add(board, 1, 0, "d") == -1, "board keeps ten")
+	var I18n: GDScript = load("res://scripts/i18n.gd")
+	for key: String in I18n.TEXT:
+		check(I18n.TEXT[key].size() == I18n.LOCALES.size() - 1, "missing translation: " + key)
+		for text: String in I18n.TEXT[key]:
+			check(text.count("%d") == key.count("%d"), "placeholder mismatch: " + key)
+
+func _test_game() -> void:
+	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	var game: Node = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	check(game.state == game.State.HOME, "starts at home")
+	game.next_vehicle(1)
+	check(game.vehicle == "E-rickshaw", "vehicle can be changed")
+	game.play()
+	check(game.state == game.State.HOME, "a locked vehicle cannot be driven")
+	game.unlock_with_coins()
+	check("E-rickshaw" not in game.owned, "no unlock without enough coins")
+	game.total_coins = 350
+	game.unlock_with_coins()
+	check("E-rickshaw" in game.owned and game.total_coins == 50, "coins unlock a vehicle")
+	game.total_coins = 2000
+	game.next_vehicle(1)
+	game.unlock_with_coins()
+	game.play()
+	check(game.boosts.has("shield"), "the car starts with a shield")
+	game.boosts.clear()
+	game.distance = 3600.0
+	game._check_rewards()
+	check("Bike" in game.owned and game.run_coins == 50, "distance unlocks and pays a bonus")
+	game.move(-5)
+	check(game.lane == 0, "lane is clamped")
+	game.pause()
+	check(game.state == game.State.PAUSED, "pauses")
+	game.resume()
+	for name: String in Rules.EVENTS:
+		game.start_event(name)
+		for i in 5:
+			game.track.spawn_row(-40.0 - i * 10.0, name)
+		await process_frame
+	for i in 3000:
+		game.track.clear()
+		game.track.spawn_row(-40.0, "")
+		var taken := {}
+		for node in game.track.obstacles:
+			taken[node.get_meta("to", node.position.x)] = true
+		if taken.size() >= Rules.LANES:
+			check(false, "traffic blocked every lane")
+			break
+	game.track.clear()
+	game.boosts.start("shield")
+	var cone: Node3D = game.track._place("cone", game.car.position, game.track.obstacles)
+	game._on_hit(cone)
+	check(game.state == game.State.RUNNING and not game.boosts.has("shield"), "shield absorbs one hit")
+	game.safe_left = 0.0
+	game.boosts.clear()
+	game.run_coins = 30
+	game.start_event("signal")
+	game.brake()
+	game.brake_left = 0.0
+	game._on_signal()
+	check(game.run_coins == 40, "braking early at a red light still counts")
+	game._on_signal()
+	check(game.run_coins == 20, "jumping a red light is fined")
+	var cached: int = game.Look._done.size()
+	for slice in game.world._slices:
+		game.world._fill(slice)
+	check(game.Look._done.size() == cached, "rebuilding scenery must not leak materials")
+	_test_moves(game)
+	_test_chase(game)
+	game.distance = 100.0
+	game.crash()
+	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
+	game._process(game.CRASH_TIME)
+	check(is_zero_approx(game.car.position.y) and game._camera.h_offset == 0.0, "the wreck and the shake settle")
+	game.play()
+	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
+	game.go_home()
+	for name in ["settings", "board"]:
+		game.open_page(name)
+		await process_frame
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(game.page == "settings", "back goes up one page")
+	game.open_page("legal")
+	await process_frame
+	game.back()
+	game.back()
+	check(game.page == "home", "settings leads home")
+	var gear: Button = game.hud.find_child("Gear", true, false)
+	check(gear != null, "settings is reachable from home")
+	for name in ["music", "sound", "voice"]:
+		var was: bool = game.hud.switches[name]
+		game.toggle(name)
+		check(game.hud.switches[name] != was, name + " switches")
+	check(not game.audio.music_on and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "music has its own bus")
+	game.toggle("sound")
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")) and not game.audio.music_on, "effects without music")
+	game.hud.toast("Monsoon!")
+	game.play()
+	game.distance = 9000.0
+	game.pause()
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(game.state == game.State.RUNNING, "back on pause resumes")
+	game.pause()
+	game.go_home()
+	check(game.best == 9000, "a run left from pause is kept")
+	game._save()
+	var reloaded: Node = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(not reloaded.audio.music_on and reloaded.audio.sound_on and reloaded.voice, "switches are remembered")
+	reloaded.free()
+	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nbest=\"")
+	reloaded = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(reloaded.best == 9000, "a damaged save falls back to the backup")
+	reloaded.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg.bak"))
+	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nmuted=true\n")
+	reloaded = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(not reloaded.audio.music_on and not reloaded.audio.sound_on, "a muted 0.1 save stays muted")
+	reloaded.free()
+	game.boosts.start("nitro")
+	game.play()
+	game.boosts.start("nitro")
+	game.boosts.left["nitro"] = 0.001
+	game._process(0.05)
+	check(game.safe_left > 0.5, "grace after nitro")
+	game.track.clear()
+	game.start_event("signal")
+	game.track.signals_ahead[0].position.z = 2.0
+	game.brake_left = 0.0
+	game.brake()
+	check(not game.stopped_for_signal, "braking after the light does not count")
+	var second := InputEventScreenDrag.new()
+	second.index = 1
+	second.position = Vector2(600, 600)
+	var lane: int = game.lane
+	game._unhandled_input(second)
+	check(game.lane == lane, "a second finger does not steer")
+	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+# Swiping off the road, the police and mastery.
+func _test_chase(game: Node) -> void:
+	game.go_home()
+	game.play()
+	game.boosts.clear()
+	game.next_event = 1e9
+	game.move(1)
+	game.move(1)
+	check(game.lane == 2 and game.state == game.State.RUNNING and game.chase.pace() < 1.0, "swiping off the road stumbles")
+	for i in 60:
+		game._process(0.02)
+		game.track.clear()
+	check(game.police.visible and game.police.position.z < game.POLICE_FAR_Z, "the police close in")
+	game.move(1)
+	check(game.state == game.State.CRASHED and game.caught, "twice gets you busted")
+	for i in 100:
+		game._process(0.02)
+	check(absf(game.police.position.z - 1.0) < 0.1, "they pull up alongside")
+	check(game.mileage.get(game.vehicle, 0) > 0, "the run counts toward mastery")
+	for name: String in ["Auto", "E-rickshaw", "Bike"]:
+		var body: Node3D = game.Vehicles.ALL[name]["scene"].instantiate()
+		check(body.find_child("head", true, false) != null, name + " driver can look back")
+		body.free()
+	game.play()
+	check(not game.caught and game.police.visible, "a new run starts with them behind again")
+
+# Jump, slam and the car carrier.
+func _test_moves(game: Node) -> void:
+	game.go_home()
+	game.play()
+	# the car starts with a shield, which would hide a crash
+	game.boosts.clear()
+	game.next_event = 1e9
+	game.brake_left = 0.0
+	game.jump()
+	check(not game.grounded, "jumps")
+	for i in 6:
+		game._drive(0.02)
+	game.brake()
+	check(game.jump_velocity < 0.0 and game.brake_left <= 0.0, "swipe down in the air slams, not brakes")
+	game.jump()
+	var bounced := false
+	for i in 8:
+		game._drive(0.02)
+		bounced = bounced or game.jump_velocity > 0.0
+	check(bounced, "a jump asked for just before landing happens on landing")
+	for i in 60:
+		game._drive(0.02)
+	check(game.grounded and game.height == 0.0, "lands")
+	# drive at a carrier at two frame rates and in both directions
+	for step: float in [1.0 / 60.0, 1.0 / 20.0]:
+		game.track.clear()
+		game.safe_left = 0.0
+		var truck: Node3D = game.track._place("carrier", Vector3(game.car.position.x, 0, -12), game.track.obstacles)
+		var climbed := 0.0
+		while truck.position.z < 6.0 and game.state == game.State.RUNNING:
+			game._drive(step)
+			climbed = maxf(climbed, game.height)
+			game.track.advance(step, Rules.MAX_SPEED, game.car.position, false)
+		check(game.state == game.State.RUNNING and climbed > Rules.DECK_HEIGHT - 0.05, "rides up the carrier at %d fps" % roundi(1.0 / step))
+		for i in 60:
+			game._drive(0.02)
+		check(game.grounded and game.height == 0.0, "drops back to the road")
+	# from the side, at road level, it is a wall
+	game.track.clear()
+	game.safe_left = 0.0
+	game.track._place("carrier", Vector3(game.car.position.x, 0, 0), game.track.obstacles)
+	game._drive(0.02)
+	game.track.advance(0.02, Rules.START_SPEED, game.car.position, false)
+	check(game.state == game.State.CRASHED, "hitting a carrier from the side crashes")
+	game.play()

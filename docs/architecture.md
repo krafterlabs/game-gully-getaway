@@ -1,12 +1,12 @@
 ---
 title: Architecture
 description: Domain model, high-level and low-level views, key sequences and folder layout.
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # Architecture
 
-Replace the example names in each diagram with the real ones.
+One Godot app on the phone. It has no network access, ads or purchases.
 
 ## Domain model
 
@@ -26,6 +26,17 @@ Edit: [`architecture-high-level-design.drawio`](diagrams/architecture-high-level
 
 Edit: [`architecture-low-level-design.drawio`](diagrams/architecture-low-level-design.drawio)
 
+See [game design](game-design.md) for the chase and vehicle rules.
+
+## Graphics
+
+- `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.
+- `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.
+- Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Mobile renderer has none.
+- Wheels are separate `wheel*` nodes pivoting at the axle, turned by `vehicles.gd`.
+- Road, pavement and ground are CC0 photos from Poly Haven (`tools/fetch_textures.py`); the sky is a plain gradient.
+- Towers behind the street scroll at a slower pace. The road bend stops at 110 m so they stay put.
+
 ## Sequences
 
 ![Sequences](diagrams/architecture-sequences.svg)
@@ -41,7 +52,12 @@ Keep it current.
 ├── .claude/rules/   agent rules
 ├── .cursor/rules/   pointers to the same rules
 ├── .githooks/       pre-push checks
-├── .github/         CI, PR checks, code owners
-├── docs/            architecture, decisions, TODO
-└── scripts/         checks and settings
+├── .github/         CI, Android build, PR checks
+├── docs/            architecture, decisions, release, TODO
+├── game/            the Godot project
+│   ├── art/ audio/ fonts/ models/ shaders/
+│   ├── scripts/       GDScript
+│   └── tests/         headless tests and screenshots
+├── scripts/         checks, setup and Android build
+└── tools/           model, media and diagram generators
 ```

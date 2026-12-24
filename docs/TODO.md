@@ -1,11 +1,14 @@
 ---
 title: TODO
 description: Open work that is not yet an issue.
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # TODO
 
 - [ ] Apply the settings in `repository-settings.md`
 - [ ] Choose a license
-- [ ] Replace the example diagrams in `architecture.md`
+- [ ] Test on real Android phones: frame rate, touch, voice announcements, small and large screens
+- [ ] Have native speakers check the translations in `game/scripts/i18n.gd`
+- [ ] Add a legal name and contact to the terms
+- [ ] Online scoreboard (needs a backend)

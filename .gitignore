@@ -19,3 +19,18 @@ __pycache__/
 .venv/
 *.tsbuildinfo
 *.log
+
+# Godot
+.godot/
+game/android/
+# written by scripts/build-android.sh
+game/build.txt
+build/
+*.idsig
+*.keystore
+*.jks
+
+# Graphify
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/manifest.json
