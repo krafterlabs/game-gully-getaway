@@ -64,7 +64,7 @@ func _build_run_hud() -> void:
 	_milestone.add_theme_constant_override("separation", 0)
 	_root.add_child(_milestone)
 	var cap := _plate(MILE_YELLOW, TAR, 4, 60, 0, _milestone)
-	_label(cap, "गड्ढा रश", 24, TAR)
+	_label(cap, "गली गेटअवे", 24, TAR)
 	var stone := _plate(PAINT_WHITE, TAR, 4, 0, 12, _milestone)
 	stone.custom_minimum_size = Vector2(220, 0)
 	var rows := VBoxContainer.new()
@@ -232,7 +232,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	top.alignment = BoxContainer.ALIGNMENT_END
 	_screen.add_child(top)
 	_gear(top)
-	var rows := _sign_board("Gaddha Rush", "")
+	var rows := _sign_board("Gully Getaway", "")
 	_label(rows, tr("Best %d m") % best + "  •  " + tr("%d coins") % coins, 30, PAINT_WHITE, BODY)
 	if best == 0:
 		_note(rows, "Swipe to steer, up to hop, down to brake.", 24)
@@ -254,7 +254,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	if vehicle["owned"]:
 		var progress: String = tr("Level %d") % (vehicle["level"] + 1)
 		if vehicle["next"]:
-			progress += "  •  " + tr(vehicle["gain"]) + " " + tr("in %d m") % (vehicle["next"] - vehicle["metres"])
+			progress += "  •  " + tr(vehicle["gain"]) + " " + (tr("in %d m") % (vehicle["next"] - vehicle["metres"])).replace(" m", "\u00a0m")
 		_label(about, progress, 20, PAINT_WHITE, BODY).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(">", func() -> void: vehicle_pressed.emit(1), picker, false).size_flags_horizontal = Control.SIZE_FILL
 	if vehicle["owned"]:

@@ -30,5 +30,5 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `perf`
 ## Releases and versioning
 
 - [SemVer](https://semver.org) tags `vMAJOR.MINOR.PATCH`: breaking, feature, fix. Before 1.0, breaking bumps MINOR.
-- Release from the default branch: `gh release create vX.Y.Z --generate-notes`.
-- Copy each PR's "Release notes" line into the release when users need it.
+- Every version has a section in [`CHANGELOG.md`](../CHANGELOG.md); `ci` fails without one.
+- Release by running the `release` workflow on the default branch. It publishes `config/version` with that section as the notes.

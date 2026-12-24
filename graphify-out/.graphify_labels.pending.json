@@ -4,13 +4,14 @@
   "2": "make_media.py",
   "3": "ci.yml",
   "4": "pr.yml",
-  "5": "android.yml",
+  "5": "with",
   "6": "NNNN. Short title",
   "7": "modelkit.py",
   "8": "updates",
   "9": "Architecture documents",
   "10": "pull_request_template.md",
   "11": "fetch_textures.py",
+  "12": "release.yml",
   "13": "00-base.sh",
   "14": "diagrams.md",
   "15": "documentation.md",
@@ -25,5 +26,7 @@
   "24": "apply-repo-settings.sh",
   "25": "CLAUDE.md",
   "26": "scenery_models.py",
-  "27": "with"
+  "27": "Architecture",
+  "28": "10-changelog.sh",
+  "29": "steps"
 }

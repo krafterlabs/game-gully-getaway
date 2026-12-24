@@ -1,0 +1,42 @@
+name: release
+
+# Run by hand from the Actions tab: publishes the version in game/project.godot.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Godot and export templates
+        run: sh scripts/setup-godot.sh
+      - name: Test
+        run: |
+          godot --headless --path game --import
+          godot --headless --path game -s tests/test.gd
+      - name: Build APK
+        run: sh scripts/build-android.sh apk
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/release.sh

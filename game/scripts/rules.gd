@@ -29,6 +29,8 @@ const OBSTACLES := {
 	# a car carrier with its ramp down: drive up it and ride the deck
 	"carrier": {"half": 4.5, "top": 9.0},
 }
+# small things trip the player up; anything else ends the run
+const SOFT: Array[String] = ["cone", "pothole"]
 const RAMP_LENGTH := 4.0
 const DECK_HEIGHT := 1.6
 # how far below the deck a vehicle may be and still be carried up rather than crash

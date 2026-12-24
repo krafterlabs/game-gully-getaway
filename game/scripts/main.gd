@@ -29,7 +29,7 @@ const JUMP_BUFFER := 0.15
 const SLAM_SPEED := 14.0
 const CRASH_TIME := 0.9
 # where the police car rides: just in view behind, or left far back
-const POLICE_CLOSE_Z := 5.7
+const POLICE_CLOSE_Z := 5.0
 const POLICE_FAR_Z := 16.0
 const POLICE := preload("res://models/police.glb")
 
@@ -365,7 +365,7 @@ func move(step: int) -> void:
 func _stats() -> Dictionary:
 	return Vehicles.stats(vehicle, mileage.get(vehicle, 0))
 
-# Swiping off the road clips the kerb: speed drops and the police close in.
+# Clipping the kerb or something small: speed drops and the police close in.
 func _stumble(side: int) -> void:
 	if boosts.has("nitro") or chase.stumble_left > Chase.STUMBLE_FOR - Chase.FORGIVE:
 		return
@@ -677,6 +677,10 @@ func _on_hit(node: Node3D) -> void:
 			safe_left = 1.0
 			audio.play("shield")
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
+		return
+	if node.get_meta("kind") in Rules.SOFT:
+		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
+		_stumble(0)
 		return
 	crash(node.get_meta("kind"))
 

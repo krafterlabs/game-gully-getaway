@@ -169,7 +169,7 @@ def splash():
     image = Image.new("RGB", (720, 720), (11, 110, 79))
     draw = ImageDraw.Draw(image)
     font = GAME / "fonts" / "baloo-latin-800.woff2"
-    for text, size, y, colour in (("Gaddha Rush", 90, 320, (255, 248, 232)), ("Krafter Labs", 46, 430, (255, 194, 28))):
+    for text, size, y, colour in (("Gully Getaway", 76, 320, (255, 248, 232)), ("Krafter Labs", 46, 430, (255, 194, 28))):
         draw.text((360, y), text, font=ImageFont.truetype(str(font), size), fill=colour, anchor="mm")
     draw.rounded_rectangle((48, 220, 672, 500), radius=34, outline=(255, 248, 232), width=8)
     image.save(GAME / "art" / "splash.png")
