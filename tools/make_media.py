@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(__file__).resolve().parent.parent / "game"
 RATE = 22050
 rng = np.random.default_rng(3)
@@ -158,48 +159,91 @@ def art():
         '<circle cx="35" cy="176" r="28" fill="#1b1d22"/><circle cx="145" cy="176" r="28" fill="#1b1d22"/></g></svg>')
 
 
-def emblem(size, background=True, car=True):
-    """The logo: an auto rickshaw head-on under police lights. Drawn large and shrunk, so edges stay smooth."""
-    big = 1024
-    image = Image.new("RGBA", (big, big), (255, 194, 28, 255) if background else (0, 0, 0, 0))
+def backdrop(big=1024):
+    """A night chase: police red and blue glows, a sunburst and the road rushing away."""
+    import math
+    from PIL import ImageFilter
+    image = Image.new("RGBA", (big, big), (24, 20, 60, 255))
+    glows = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(glows)
+    draw.ellipse((-260, 20, 560, 840), fill=(235, 40, 50, 235))
+    draw.ellipse((470, 20, 1290, 840), fill=(30, 100, 255, 235))
+    draw.ellipse((210, 190, 814, 794), fill=(255, 176, 30, 255))
+    image.alpha_composite(glows.filter(ImageFilter.GaussianBlur(110)))
+    rays = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(rays)
+    for k in range(18):
+        a = k * math.tau / 18
+        draw.polygon([(512, 500)] + [(512 + 900 * math.cos(a + d), 500 + 900 * math.sin(a + d)) for d in (-0.07, 0.07)], fill=(255, 236, 190, 34))
+    image.alpha_composite(rays)
     draw = ImageDraw.Draw(image)
-    ink, green, cream = (29, 31, 46), (22, 154, 71), (255, 248, 236)
-    if background:
-        draw.polygon([(392, 0), (632, 0), (1024, 1024), (0, 1024)], fill=(58, 61, 78))
-        for y, h, w in ((40, 90, 14), (210, 130, 20)):
-            draw.rectangle((512 - w, y, 512 + w, y + h), fill=cream)
+    draw.polygon([(430, 690), (594, 690), (1080, 1024), (-56, 1024)], fill=(34, 34, 46, 255))
+    for y, h, w in ((720, 34, 8), (790, 60, 14), (900, 100, 24)):
+        draw.polygon([(512 - w / 2, y), (512 + w / 2, y), (512 + w, y + h), (512 - w, y + h)], fill=(255, 240, 200, 255))
+    return image
+
+
+def hero(size):
+    """The rendered auto (tools/make_logo.py), trimmed, leaning into the turn, with a white keyline."""
+    from PIL import ImageFilter
+    art = Image.open(ROOT / "tools" / "art_src" / "hero.png").convert("RGBA")
+    art = art.crop(art.getbbox()).rotate(8, Image.BICUBIC, expand=True)
+    art.thumbnail((size, size), Image.LANCZOS)
+    edge = max(3, size // 90)
+    canvas = Image.new("RGBA", (art.width + edge * 4, art.height + edge * 4), (0, 0, 0, 0))
+    canvas.paste(art, (edge * 2, edge * 2), art)
+    line = canvas.getchannel("A").filter(ImageFilter.MaxFilter(edge * 2 + 1))
+    outline = Image.new("RGBA", canvas.size, (255, 248, 236, 255))
+    outline.putalpha(line)
+    outline.alpha_composite(canvas)
+    return outline
+
+
+def emblem(size, background=True, car=True):
+    big = 1024
+    image = backdrop() if background else Image.new("RGBA", (big, big), (0, 0, 0, 0))
     if car:
-        draw.pieslice((262, 190, 502, 430), 180, 360, fill=(224, 57, 47), outline=ink, width=18)
-        draw.pieslice((522, 190, 762, 430), 180, 360, fill=(43, 92, 255), outline=ink, width=18)
-        for x in (232, 676):
-            draw.rounded_rectangle((x, 710, x + 116, 850), radius=44, fill=ink)
-        draw.rounded_rectangle((226, 420, 798, 780), radius=110, fill=green, outline=ink, width=26)
-        draw.rounded_rectangle((200, 300, 824, 480), radius=90, fill=(255, 214, 60), outline=ink, width=26)
-        draw.rounded_rectangle((306, 450, 718, 610), radius=44, fill=(170, 220, 255), outline=ink, width=22)
-        for x in (330, 694):
-            draw.ellipse((x - 56, 640, x + 56, 752), fill=cream, outline=ink, width=18)
-        draw.rounded_rectangle((440, 668, 584, 730), radius=20, fill=cream, outline=ink, width=14)
+        art = hero(840)
+        image.alpha_composite(art, ((big - art.width) // 2, (big - art.height) // 2 + 30))
     return image.resize((size, size), Image.LANCZOS)
 
 
-def splash():
-    """The screen shown while the engine loads: logo, name and maker."""
-    image = Image.new("RGB", (720, 720), (29, 31, 46))
-    mask = Image.new("L", (300, 300), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 299, 299), radius=66, fill=255)
-    image.paste(emblem(300).convert("RGB"), (210, 90), mask)
+def wordmark(width):
+    """GULLY / GETAWAY in heavy leaning letters with a dark edge and a drop shadow."""
+    font = ImageFont.truetype(str(GAME / "fonts" / "baloo-latin-800.woff2"), 170)
+    image = Image.new("RGBA", (900, 380), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    font = GAME / "fonts" / "baloo-latin-800.woff2"
-    for text, size, y, colour in (("Gully Getaway", 82, 480, (255, 248, 236)), ("Krafter Labs", 40, 580, (255, 194, 28))):
-        draw.text((360, y), text, font=ImageFont.truetype(str(font), size), fill=colour, anchor="mm")
-    image.save(GAME / "art" / "splash.png")
-    badge = emblem(192)
-    badge.putalpha(mask.resize((192, 192), Image.LANCZOS))
-    badge.save(GAME / "art" / "icon.png")
-    # Android crops an adaptive icon to its middle two thirds, so the car is drawn smaller
+    for text, y, colour in (("GULLY", 105, (255, 248, 236)), ("GETAWAY", 260, (255, 194, 28))):
+        for dy, fill, stroke in ((14, (12, 10, 34), 16), (0, colour, 12)):
+            draw.text((450, y + dy), text, font=font, fill=fill, anchor="mm", stroke_width=stroke, stroke_fill=(12, 10, 34))
+    image = image.transform(image.size, Image.AFFINE, (1, 0.14, -26, 0, 1, 0), Image.BICUBIC)
+    image.thumbnail((width, width), Image.LANCZOS)
+    return image
+
+
+def splash():
+    """The screen shown while the engine loads: hero, name and maker."""
+    image = Image.new("RGBA", (720, 720), (24, 20, 60, 255))
+    glow = backdrop().resize((720, 720), Image.LANCZOS)
+    fade = Image.new("L", (720, 720), 0)
+    from PIL import ImageFilter
+    ImageDraw.Draw(fade).ellipse((90, 40, 630, 580), fill=200)
+    image.paste(glow, (0, 0), fade.filter(ImageFilter.GaussianBlur(80)))
+    art = hero(370)
+    image.alpha_composite(art, ((720 - art.width) // 2, 40))
+    words = wordmark(600)
+    image.alpha_composite(words, ((720 - words.width) // 2, 400))
+    ImageDraw.Draw(image).text((360, 680), "KRAFTER LABS", font=ImageFont.truetype(str(GAME / "fonts" / "baloo-latin-800.woff2"), 30), fill=(190, 188, 214), anchor="mm")
+    image.convert("RGB").save(GAME / "art" / "splash.png")
+    mask = Image.new("L", (512, 512), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 511, 511), radius=112, fill=255)
+    badge = emblem(512)
+    badge.putalpha(mask)
+    badge.resize((192, 192), Image.LANCZOS).save(GAME / "art" / "icon.png")
+    # Android crops an adaptive icon to its middle two thirds, so the auto is drawn smaller
     front = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
-    car = emblem(360, background=False)
-    front.paste(car, (36, 36), car)
+    car = emblem(340, background=False)
+    front.paste(car, (46, 46), car)
     front.save(GAME / "art" / "icon_fg.png")
     emblem(432, car=False).save(GAME / "art" / "icon_bg.png")
 

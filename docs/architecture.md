@@ -30,6 +30,7 @@ See [game design](game-design.md) for the chase and vehicle rules.
 
 ## Graphics
 
+- `tools/make_logo.py` renders the logo hero into `tools/art_src/`; `tools/make_media.py` composes the icons and splash from it.
 - `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.
 - `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.
 - Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Compatibility renderer, chosen for speed, has none.

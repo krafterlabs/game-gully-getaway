@@ -78,6 +78,18 @@ func start_event(event: String) -> void:
 		lamp.light_energy = 4.0
 		lamp.position.y = 3.9
 		gantry.add_child(lamp)
+		# the zebra crossing the light protects
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color("ece9df")
+		var stripe := BoxMesh.new()
+		stripe.size = Vector3(0.5, 0.012, 2.2)
+		stripe.subdivide_depth = 2
+		stripe.material = Look.shaded(paint)
+		for i in 7:
+			var mark := MeshInstance3D.new()
+			mark.mesh = stripe
+			mark.position = Vector3(-3.0 + i, 0.02, 1.6)
+			gantry.add_child(mark)
 
 func spawn_row(z: float, event: String, district := "") -> void:
 	rows += 1

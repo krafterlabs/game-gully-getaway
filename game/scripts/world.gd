@@ -38,6 +38,7 @@ const BEND_REACH := 110.0
 
 var zone := 0
 var _raining := false
+var _tunnel: Node3D
 # darkness and sunset colour, from Rules.light_at
 var _light := Vector2.ZERO
 var _slices: Array[Node3D] = []
@@ -196,6 +197,28 @@ func _build_skylines() -> void:
 	_landmark = _prop(ARCH, Vector3(0, 0, -112), 0, self)
 	_landmark.scale = Vector3.ONE * 1.6
 
+const TUNNEL_LENGTH := 36.0
+
+# The way from one district into the next is through a lit tunnel.
+func set_tunnel(distance: float) -> void:
+	if not _tunnel:
+		_tunnel = Node3D.new()
+		add_child(_tunnel)
+		var concrete := _material(Color("6c6f78"), 0.9)
+		var lamp := _material(Color("ffd98a"), 0.5)
+		for side in [-1.0, 1.0]:
+			_box(Vector3(0.8, 5.0, TUNNEL_LENGTH), Vector3(side * 6.4, 2.5, 0), concrete, _tunnel, 24)
+		# ribs with a light strip, open between them so the run stays readable
+		for i in 7:
+			var z := -TUNNEL_LENGTH / 2 + i * TUNNEL_LENGTH / 6
+			_box(Vector3(13.6, 0.7, 1.2), Vector3(0, 5.3, z), concrete, _tunnel)
+			for side in [-1.0, 1.0]:
+				_box(Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp, _tunnel)
+	# the nearest district border that has not been left behind
+	var border := ceilf((distance - TUNNEL_LENGTH) / Rules.ZONE_LENGTH) * Rules.ZONE_LENGTH
+	_tunnel.position.z = distance - maxf(border, Rules.ZONE_LENGTH)
+	_tunnel.visible = _tunnel.position.z > -120.0
+
 # One slice of road: lane dashes, painted kerb, and things beside it.
 func _fill(slice: Node3D) -> void:
 	for child in slice.get_children():
@@ -322,6 +345,8 @@ func reset() -> void:
 	set_rain(false)
 	_travelled = 0.0
 	set_zone(0)
+	if _tunnel:
+		_tunnel.visible = false
 	for slice in _slices:
 		_fill(slice)
 

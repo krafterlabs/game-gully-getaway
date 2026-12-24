@@ -6,6 +6,7 @@ signal home_pressed
 signal resume_pressed
 signal pause_pressed
 signal tapped
+signal revive_pressed
 signal unlock_pressed
 signal vehicle_pressed(step: int)
 signal language_pressed
@@ -378,7 +379,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	emblem.texture = LOGO
 	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	emblem.custom_minimum_size = Vector2(150, 150)
+	emblem.custom_minimum_size = Vector2(110, 110)
 	_screen.add_child(emblem)
 	# the name, painted like the back of a truck
 	var logo := VBoxContainer.new()
@@ -402,7 +403,9 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	card.add_child(about)
 	_label(about, vehicle["name"], 46, INK)
 	if vehicle["owned"]:
-		_note(about, vehicle["perk"], 26, INK)
+		_note(about, "+ " + tr(vehicle["perk"]), 24, GO)
+		_note(about, "− " + tr(vehicle["minus"]), 24, RED)
+		_bars(about, vehicle["bars"])
 		_mastery(about, vehicle)
 	else:
 		_note(about, tr("or drive %d m in one run") % vehicle["goal"], 26)
@@ -414,6 +417,19 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	else:
 		var price := _button(tr("Unlock: %d coins") % vehicle["coins"], func() -> void: unlock_pressed.emit(), _screen, MARIGOLD, "lock", 44, 140)
 		price.disabled = coins < vehicle["coins"]
+
+func _bars(parent: Node, bars: Array) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 2)
+	parent.add_child(grid)
+	for bar: Array in bars:
+		_label(grid, bar[0], 20, MUTED, BODY).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_bar(grid, bar[1])
+		var made: ProgressBar = grid.get_child(grid.get_child_count() - 1)
+		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 # Level dots and a bar toward the next upgrade.
 func _mastery(parent: Node, vehicle: Dictionary) -> void:
@@ -480,8 +496,20 @@ func show_settings(locale: String, build: String) -> void:
 		_line(rows, "globe", "Language"), MARIGOLD, "", 32, 76)
 	language.size_flags_horizontal = Control.SIZE_SHRINK_END
 	language.custom_minimum_size.x = 220
+	_button("How to play", _page("help"), rows, Color("e7e2d6"), "flag", 32, 84)
 	_button("Terms and privacy", _page("legal"), rows, Color("e7e2d6"), "page", 32, 84)
 	_note(rows, tr("Version %s") % build + "\nKrafter Labs", 22)
+
+func show_help() -> void:
+	_clear(true)
+	var rows := _sheet("How to play")
+	for move: Array in [["sides", "Swipe left or right to change lane"], ["up", "Swipe up or tap to jump"],
+			["down", "Swipe down to brake, or to stop at a red light"], ["flag", "Potholes and cones slow you. Two barricades or one vehicle end the run"]]:
+		var row := _row(rows)
+		_picture(row, move[0], 56, INK)
+		var words := _note(row, move[1], 28, INK)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func show_legal() -> void:
 	_clear(true)
@@ -497,7 +525,7 @@ func show_legal() -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.mouse_filter = Control.MOUSE_FILTER_PASS
 
-func show_crash(distance: int, best: int, coins: int, rank: int, caught := false, upgrade := "") -> void:
+func show_crash(distance: int, best: int, coins: int, rank: int, caught := false, upgrade := "", revive_cost := 0) -> void:
 	_clear(true)
 	var card := _panel(_screen, PAPER, 40, 28)
 	var rows := VBoxContainer.new()
@@ -512,6 +540,10 @@ func show_crash(distance: int, best: int, coins: int, rank: int, caught := false
 	if upgrade:
 		_note(rows, tr("Level up: %s") % tr(upgrade), 30, GO)
 	var again := _button("Play again", func() -> void: play_pressed.emit(), _screen, GO, "retry", 52, 130)
+	var more: Button
+	if revive_cost:
+		more = _button(tr("Continue: %d coins") % revive_cost, func() -> void: revive_pressed.emit(), _screen, MARIGOLD, "play")
+		more.disabled = true
 	var home := _button("Home", func() -> void: home_pressed.emit(), _screen, PAPER, "home")
 	# nothing can be tapped while it cannot be seen
 	again.disabled = true
@@ -522,19 +554,30 @@ func show_crash(distance: int, best: int, coins: int, rank: int, caught := false
 	fade.tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(0.6)
 	fade.tween_callback(func() -> void:
 		again.disabled = false
+		if more:
+			more.disabled = false
 		home.disabled = false)
 
-func show_pause() -> void:
+func show_pause(missions: Array = []) -> void:
 	_clear(true)
 	var rows := _sheet("Paused", false)
 	_button("Keep driving", func() -> void: resume_pressed.emit(), rows, GO, "play", 48, 130)
+	for mission: Array in missions:
+		_note(rows, mission[0], 26, INK)
+		_bar(rows, mission[1])
 	for entry: Array in [["music", "Music"], ["sound", "Sound"]]:
 		_switch(_line(rows, entry[0], entry[1]), entry[0], entry[1])
 	_button("Home", func() -> void: home_pressed.emit(), rows, Color("e7e2d6"), "home")
 
-func show_board(board: Array, highlight: int) -> void:
+func show_board(board: Array, highlight: int, bests: Dictionary = {}) -> void:
 	_clear(true)
 	var rows := _sheet("Top runs")
+	for name: String in bests:
+		var line := _row(rows)
+		var who := _label(line, name, 28, INK)
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_label(line, tr("%d m") % bests[name], 28, GO)
 	if board.is_empty():
 		_note(rows, "No runs yet. Drive one!", 32)
 	for i in board.size():

@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - A logo, a new interface with icons and switches, and a first-run swipe guide.
 - Traffic that drives your way or comes at you.
 - Bars showing how long each power-up and road event has left.
+- Day turns to night every three and a half minutes; lamps, windows and headlights follow.
+- A new sky, leaves that move in the wind, flowering trees and more buildings.
+- One continue per run, three missions, tunnels between districts and zebra crossings at red lights.
+- How to play, vehicle strengths and weaknesses, and best distance for each vehicle.
 
 ### Changed
 
@@ -19,6 +23,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - A crash skids instead of flipping.
 - Lighter renderer, capped at 60 frames a second, and one smaller APK per processor type.
 - Places and number plates are made up.
+- The basti has more potholes and less traffic.
+
+### Fixed
+
+- Auto hop, jump height on slow phones, brightness after rain, two-finger swipes, fines and accidental taps after a crash.
 
 ### Removed
 

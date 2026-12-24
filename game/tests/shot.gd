@@ -76,6 +76,11 @@ func _initialize() -> void:
 	for i in 5:
 		await process_frame
 	await shot("pause")
+	game.distance = game.Rules.ZONE_LENGTH - 25.0
+	game.resume()
+	for i in 3:
+		await process_frame
+	await shot("tunnel")
 	game.resume()
 	game.go_home()
 	game.next_vehicle(3)
@@ -103,7 +108,7 @@ func _initialize() -> void:
 	for i in 5:
 		await process_frame
 	await shot("locked")
-	for name in ["settings", "legal", "board"]:
+	for name in ["settings", "legal", "board", "help"]:
 		game.open_page(name)
 		for i in 5:
 			await process_frame

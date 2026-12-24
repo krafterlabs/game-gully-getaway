@@ -33,6 +33,10 @@ const SWIPE := 36.0
 # where the police car rides: just in view behind, or left far back
 const POLICE_CLOSE_Z := 5.0
 const POLICE_FAR_Z := 16.0
+const REVIVE_COST := 100
+# a quiet stretch of coins greets each new district
+const CALM := 60.0
+const Missions := preload("res://scripts/missions.gd")
 const POLICE := preload("res://models/police.glb")
 
 var state := State.HOME
@@ -48,6 +52,16 @@ var police: Node3D
 var caught := false
 # a barricade has been driven through: one more wrecks the vehicle
 var damaged := false
+# mission kind -> how often it has been finished (saved), and this run's counts
+var tiers := {}
+var progress := {}
+var _done := {}
+var revived := false
+# what the board looked like before this crash, so a continued run is only counted once
+var _before := {}
+# best distance in each vehicle
+var vehicle_best := {}
+var _debris: CPUParticles3D
 var _smoke: CPUParticles3D
 var _skid := 0.0
 var _level_before := 0
@@ -117,6 +131,7 @@ func _ready() -> void:
 	hud.page_pressed.connect(open_page)
 	hud.back_pressed.connect(back)
 	hud.unlock_pressed.connect(unlock_with_coins)
+	hud.revive_pressed.connect(revive)
 	hud.vehicle_pressed.connect(next_vehicle)
 	hud.language_pressed.connect(next_language)
 	hud.tapped.connect(audio.play.bind("click"))
@@ -147,6 +162,8 @@ func _load() -> void:
 		vehicle = cfg.get_value("player", "vehicle", vehicle)
 		owned = cfg.get_value("player", "owned", owned)
 		mileage = cfg.get_value("player", "mileage", mileage)
+		tiers = cfg.get_value("player", "missions", tiers)
+		vehicle_best = cfg.get_value("player", "vehicle_best", vehicle_best)
 		locale = cfg.get_value("player", "locale", locale)
 	if not Vehicles.ALL.has(vehicle) or vehicle not in owned:
 		vehicle = "Auto"
@@ -163,6 +180,8 @@ func _save() -> bool:
 	cfg.set_value("player", "vehicle", chosen)
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "mileage", mileage)
+	cfg.set_value("player", "missions", tiers)
+	cfg.set_value("player", "vehicle_best", vehicle_best)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	# written beside the save and swapped in, so a kill mid-write loses nothing
 	var files := DirAccess.open("user://")
@@ -224,16 +243,18 @@ func back() -> void:
 # Redraws whichever menu is open.
 func _refresh() -> void:
 	if state == State.PAUSED:
-		hud.show_pause()
+		hud.show_pause(mission_lines())
 	if state != State.HOME:
 		return
 	match page:
 		"board":
-			hud.show_board(board, last_rank)
+			hud.show_board(board, last_rank, vehicle_best)
 		"settings":
 			hud.show_settings(TranslationServer.get_locale().left(2), build_name())
 		"legal":
 			hud.show_legal()
+		"help":
+			hud.show_help()
 		_:
 			var stats: Dictionary = Vehicles.ALL[vehicle]
 			var metres: int = mileage.get(vehicle, 0)
@@ -241,7 +262,7 @@ func _refresh() -> void:
 			hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
 				"level": level, "metres": metres, "next": Vehicles.LEVEL_AT[level] if level < Vehicles.LEVEL_AT.size() else 0,
 				"gain": Vehicles.GAIN_TEXT[stats["upgrades"][level]] if level < Vehicles.LEVEL_AT.size() else "",
-				"coins": stats["coins"], "goal": stats["goal"]})
+				"coins": stats["coins"], "goal": stats["goal"], "minus": stats["minus"], "bars": Vehicles.bars(stats)})
 
 # Version, then the date and commit that scripts/build-android.sh wrote.
 func build_name() -> String:
@@ -278,6 +299,9 @@ func _reset() -> void:
 	event = ""
 	next_event = 300.0
 	damaged = false
+	revived = false
+	progress = {}
+	_done = {}
 	if _smoke:
 		_smoke.emitting = false
 	brake_left = 0.0
@@ -395,6 +419,7 @@ func _close_shave() -> void:
 		var z: float = node.position.z
 		if z > -5.0 and z < -1.0 and absf(node.position.x - car.position.x) < 1.0 and clock - _lane_changed_at > 0.3:
 			_add_coins(4 if vehicle == "Auto" else 2)
+			progress["shaves"] = progress.get("shaves", 0) + 1
 			hud.toast("Close shave!")
 			return
 
@@ -503,8 +528,10 @@ func _process(delta: float) -> void:
 	day_clock += delta
 	world.set_time(day_clock)
 	world.scroll(speed * delta)
+	world.set_tunnel(distance)
 	audio.engine_pitch(speed)
 	_check_rewards()
+	_check_missions()
 	_update_zone()
 	_update_event(delta)
 	if (boosts.has("autohop") or boosts.has("nitro")) and track.hop_due(car.position.x, speed):
@@ -512,7 +539,8 @@ func _process(delta: float) -> void:
 	_drive(delta)
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
 		# the district the row will be met in
-		track.spawn_row(distance - track.next_row, event, Rules.ZONES[Rules.zone_at(track.next_row)])
+		var coins_only := fposmod(track.next_row, Rules.ZONE_LENGTH) < CALM and track.next_row > Rules.ZONE_LENGTH
+		track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)])
 		track.next_row += Rules.row_gap(Rules.speed_at(distance))
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
 	Vehicles.roll_wheels(car, speed * delta)
@@ -677,6 +705,7 @@ func _fine(amount: int) -> void:
 		chase.close_left = Chase.CLOSE_FOR
 
 func _on_coin() -> void:
+	progress["coins"] = progress.get("coins", 0) + 1
 	streak += 1
 	streak_left = Rules.COMBO_WINDOW
 	var multiplier := Rules.multiplier(streak)
@@ -761,6 +790,8 @@ func crash(kind := "truck") -> void:
 	state = State.CRASHED
 	page = "home"
 	_crash_left = CRASH_TIME
+	_before = {"mileage": mileage.get(vehicle, 0), "best": best, "board": board.duplicate(), "vehicle_best": vehicle_best.duplicate()}
+	_burst()
 	var record := _record_run()
 	_stop_sounds()
 	audio.play("splash" if kind == "pothole" else "crash")
@@ -768,7 +799,81 @@ func crash(kind := "truck") -> void:
 		audio.play("record")
 	var levelled := Vehicles.level(mileage.get(vehicle, 0)) - _level_before
 	var news: String = Vehicles.GAIN_TEXT[_stats()["upgrades"][Vehicles.level(mileage[vehicle]) - 1]] if levelled > 0 else ""
-	hud.show_crash(int(distance), best, run_coins, last_rank, caught, news)
+	hud.show_crash(int(distance), best, run_coins, last_rank, caught, news, REVIVE_COST if can_revive() else 0)
+
+func can_revive() -> bool:
+	return state == State.CRASHED and not revived and total_coins >= REVIVE_COST
+
+# One continue per run: the wreck is set right, the road ahead is cleared and the run carries on.
+func revive() -> void:
+	if not can_revive():
+		return
+	revived = true
+	total_coins -= REVIVE_COST
+	mileage[vehicle] = _before["mileage"]
+	best = _before["best"]
+	board = _before["board"]
+	vehicle_best = _before["vehicle_best"]
+	_save()
+	track.clear()
+	track.next_row = distance + Track.FIRST_ROW
+	caught = false
+	damaged = false
+	if _smoke:
+		_smoke.emitting = false
+	chase.start()
+	police.position = Vector3(0, 0, POLICE_CLOSE_Z)
+	car.position = Vector3(Track.lane_x(lane), 0, 0)
+	car.rotation = Vector3.ZERO
+	_camera.h_offset = 0.0
+	_camera.v_offset = 0.0
+	_crash_left = 0.0
+	_skid = 0.0
+	height = 0.0
+	jump_velocity = 0.0
+	grounded = true
+	safe_left = 2.0
+	_run()
+	_start_sounds()
+
+# Bits of the wreck thrown into the air.
+func _burst() -> void:
+	if not _debris:
+		var chip := BoxMesh.new()
+		chip.size = Vector3(0.16, 0.06, 0.12)
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color("2b2d33")
+		chip.material = dark
+		_debris = CPUParticles3D.new()
+		_debris.mesh = chip
+		_debris.emitting = false
+		_debris.one_shot = true
+		_debris.explosiveness = 1.0
+		_debris.amount = 24
+		_debris.lifetime = 1.1
+		_debris.direction = Vector3(0, 1, -0.4)
+		_debris.spread = 60.0
+		_debris.initial_velocity_min = 3.0
+		_debris.initial_velocity_max = 8.0
+		_debris.angle_max = 360.0
+		_debris.scale_amount_min = 0.6
+		_debris.scale_amount_max = 2.0
+		add_child(_debris)
+	_debris.position = car.position + Vector3(0, 0.8, -0.6)
+	_debris.restart()
+
+func _check_missions() -> void:
+	progress["metres"] = int(distance)
+	for kind: String in Missions.check(progress, tiers, _done):
+		_add_coins(Missions.REWARD)
+		hud.toast("Mission done!")
+		audio.play("record")
+
+# The words for each mission and how far this run is, for the pause screen.
+func mission_lines() -> Array:
+	return Missions.ALL.keys().map(func(kind: String) -> Array:
+		var goal := Missions.target(kind, tiers.get(kind, 0) - (1 if _done.has(kind) else 0))
+		return [tr(Missions.ALL[kind][0]) % goal, float(progress.get(kind, 0)) / goal])
 
 # Puts the run on the board and saves. True when it beats the best.
 func _record_run() -> bool:
@@ -776,6 +881,7 @@ func _record_run() -> bool:
 	mileage[vehicle] = mileage.get(vehicle, 0) + int(distance)
 	var record := int(distance) > best
 	best = maxi(best, int(distance))
+	vehicle_best[vehicle] = maxi(vehicle_best.get(vehicle, 0), int(distance))
 	last_rank = Scores.add(board, int(distance), run_coins, Time.get_date_string_from_system())
 	_save()
 	return record

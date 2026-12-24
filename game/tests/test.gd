@@ -337,6 +337,23 @@ func _test_chase(game: Node) -> void:
 				holes[district] += int(kind == "pothole")
 				wheels[district] += int(kind in Rules.TRAFFIC)
 	check(holes["Basti"] > holes[""] and wheels["Basti"] < wheels[""] / 2, "the basti has more potholes and less traffic")
+	var goals := {}
+	var tiers := {}
+	var reached: Array = game.Missions.check({"metres": 700, "coins": 5}, tiers, goals)
+	check(reached == ["metres"] and tiers["metres"] == 1, "a mission pays once")
+	check(game.Missions.check({"metres": 900}, tiers, goals).is_empty(), "and not twice in a run")
+	game.play()
+	game.total_coins = 500
+	game.distance = 400.0
+	var runs: int = game.board.size()
+	game.crash()
+	check(game.can_revive(), "a crash can be continued")
+	game.revive()
+	check(game.state == game.State.RUNNING and game.total_coins == 400 and game.board.size() == runs, "continuing costs coins and counts the run once")
+	game.crash()
+	check(not game.can_revive(), "only one continue a run")
+	game.page = "home"
+	game.go_home()
 	game.play()
 	game.next_event = 1e9
 	# swipes work all over the screen, also over the first-run guide

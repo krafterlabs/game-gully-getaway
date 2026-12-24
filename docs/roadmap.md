@@ -8,7 +8,7 @@ updatedAt: 2026-12-24
 
 Goal: a run worth 10 to 15 minutes on a low-end Android phone, in the smallest APK.
 
-Nothing here is built until the owner agrees the list. Each step is one issue, one branch and one pull request, merged only with the owner's approval.
+The owner asked for it all in one pull request ([#8](https://github.com/krafterlabs/game-gully-getaway/pull/8)). A tick means built and covered by a test or screenshot, not tried on a phone.
 
 ## Owner decisions
 
@@ -23,15 +23,15 @@ Nothing here is built until the owner agrees the list. Each step is one issue, o
 
 Found by a second agent's review of the code. Each needs a test that fails first.
 
-- [ ] Auto hop jumps too late and hits barricades and cones (`track.gd` `hop_due`)
-- [ ] Jump height changes with frame rate; the car can clear a cone at 60 fps, not at 20
-- [ ] After rain or a restart the sun returns to the old brightness (`world.gd` `set_rain`)
-- [ ] A second finger cannot swipe while the first rests on the screen
-- [ ] A cancelled touch can jump; a 30 to 36 px swipe does nothing
-- [ ] The car's starting shield turns into a 15 s shield, with an empty bar
-- [ ] Fines and penalties take coins from the bank, not only from this run
-- [ ] Red light gives no credit for a brake already started, or in the air
-- [ ] "Play again" can be tapped while still invisible
+- [x] Auto hop jumps too late and hits barricades and cones (`track.gd` `hop_due`)
+- [x] Jump height changes with frame rate; the car can clear a cone at 60 fps, not at 20
+- [x] After rain or a restart the sun returns to the old brightness (`world.gd` `set_rain`)
+- [x] A second finger cannot swipe while the first rests on the screen
+- [x] A cancelled touch can jump; a 30 to 36 px swipe does nothing
+- [x] The car's starting shield turns into a 15 s shield, with an empty bar
+- [x] Fines and penalties take coins from the bank, not only from this run
+- [x] Red light gives no credit for a brake already started, or in the air
+- [x] "Play again" can be tapped while still invisible
 - [ ] Pulling down notifications may not pause (test on the phone)
 - [ ] Android's edge-back gesture may eat side swipes (test on the phone)
 
@@ -40,7 +40,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 ### Screens (first priority)
 
 - [ ] Home: vehicle, Play, leaderboard, settings; nothing else
-- [ ] Vehicle card: bars for speed, turning, jump and grip, one plus and one minus
+- [x] Vehicle card: bars for speed, turning, jump and grip, one plus and one minus
 - [ ] How to play: three swipes and the hit rules, shown once and from settings
 - [ ] Settings in two groups: sound (music, effects) and game (language, how to play, terms, version)
 - [ ] Android back works on every screen
@@ -65,20 +65,20 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [ ] Crossings: zebra and rail gate, warned early, hold down to stop, traffic clears, police wait
 - [ ] Fines for jumping a light or crossing, from run coins only; with no coins, the police come closer
 - [ ] Three missions at a time that every vehicle can finish
-- [ ] Tunnels between districts
+- [x] Tunnels between districts
 - [ ] Portals to a 15 s bonus road
 - [ ] Events: rain, convoy, checkpoint, road work, festival; never two at once
 - [ ] Done when: the stage table shows something new at least every 90 s, and a tester reaches 10 minutes within five tries
 
 ### Day and night
 
-- [ ] One full cycle every 3.5 minutes: day 80 s, dusk 30 s, night 70 s, dawn 30 s
-- [ ] Sky, sun, fog and shade blend continuously; no jumps
-- [ ] Headlights, tail lights, street lamps, windows and signs switch on at dusk, off at dawn
-- [ ] Fake light beams and glowing surfaces, not real lights, to hold frame rate
+- [x] One full cycle every 3.5 minutes: day 80 s, dusk 30 s, night 70 s, dawn 30 s
+- [x] Sky, sun, fog and shade blend continuously; no jumps
+- [x] Headlights, tail lights, street lamps, windows and signs switch on at dusk, off at dawn
+- [x] Fake light beams and glowing surfaces, not real lights, to hold frame rate
 - [ ] Events follow the clock: school traffic by day, festival at dusk, trucks and checkpoints at night
 - [ ] Night stays readable: obstacles keep a lit edge
-- [ ] Pause and continue keep the time of day
+- [x] Pause and continue keep the time of day
 - [ ] Done when: screenshots at four times of day; frame rate holds on the test phone
 
 ## Step 4. Leaderboard
