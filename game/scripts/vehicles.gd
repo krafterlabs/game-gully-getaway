@@ -13,6 +13,13 @@ const ALL := {
 		"coins": 3000, "goal": 3500, "product": "vehicle_bike", "perk": "+1 on every coin"},
 }
 
+# Turns every wheel node by the distance covered; the radius is the height of its axle.
+static func roll_wheels(body: Node3D, distance: float) -> void:
+	for wheel: Node3D in body.find_children("wheel*", "Node3D", true, false):
+		if wheel.position.y > 0.0:
+			# forward is -Z, so the top of a wheel moves that way
+			wheel.rotation.x = fposmod(wheel.rotation.x - distance / wheel.position.y, TAU)
+
 static func animate(body: Node3D, name: String, side_speed: float, time: float, height: float, rising: float) -> void:
 	var stats: Dictionary = ALL[name]
 	var roll: float = -side_speed * stats["lean"]

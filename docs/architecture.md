@@ -26,6 +26,13 @@ Edit: [`architecture-high-level-design.drawio`](diagrams/architecture-high-level
 
 Edit: [`architecture-low-level-design.drawio`](diagrams/architecture-low-level-design.drawio)
 
+## Graphics
+
+- `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.
+- `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.
+- Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Mobile renderer has none.
+- Wheels are separate `wheel*` nodes pivoting at the axle, turned by `vehicles.gd`.
+
 ## Sequences
 
 ![Sequences](diagrams/architecture-sequences.svg)
@@ -49,5 +56,5 @@ Keep it current.
 │   ├── scripts/       GDScript
 │   └── tests/         headless tests and screenshots
 ├── scripts/         checks, setup and Android build
-└── tools/           asset and diagram generators
+└── tools/           model, media and diagram generators
 ```

@@ -83,8 +83,8 @@ func _ready() -> void:
 	for name: String in Vehicles.ALL:
 		Look.apply(Vehicles.ALL[name]["scene"])
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 5.6, 8.4)
-	camera.rotation_degrees = Vector3(-23, 0, 0)
+	camera.position = Vector3(0, 4.7, 7.2)
+	camera.rotation_degrees = Vector3(-21.5, 0, 0)
 	# keep the three lanes in view on tall and wide phones alike
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 42
@@ -188,6 +188,7 @@ func _paint_gold() -> void:
 			# only body paint has a clear coat
 			if paint and paint.get_shader_parameter("clearcoat"):
 				var shine: ShaderMaterial = paint.duplicate()
+				shine.set_shader_parameter("baked", false)
 				shine.set_shader_parameter("albedo", Color("e8b21e"))
 				shine.set_shader_parameter("metallic", 0.85)
 				shine.set_shader_parameter("roughness", 0.28)
@@ -511,6 +512,7 @@ func _process(delta: float) -> void:
 		track.spawn_row(distance - track.next_row, event)
 		track.next_row += Rules.row_gap(Rules.speed_at(distance))
 	track.advance(delta, speed, car.position, boosts.has("magnet"))
+	Vehicles.roll_wheels(car, speed * delta)
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.set_boosts(boosts.left)
 

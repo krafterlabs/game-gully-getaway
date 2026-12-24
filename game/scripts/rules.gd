@@ -35,8 +35,17 @@ const OBSTACLES := {
 	"police": {"half": 1.3, "top": 9.0},
 	"vip": {"half": 1.3, "top": 9.0},
 	"truck": {"half": 2.1, "top": 9.0},
+	"car": {"half": 1.35, "top": 9.0},
+	"rickshaw": {"half": 1.2, "top": 9.0},
+	"erickshaw": {"half": 1.2, "top": 9.0},
+	"bike": {"half": 1.0, "top": 9.0},
 }
-const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "cow", "taxi", "taxi", "dog", "bouncer"]
+# anything with wheels that can drive, change lane or pull out from the kerb
+const TRAFFIC: Array[String] = ["taxi", "car", "rickshaw", "erickshaw", "bike", "truck"]
+# what two lanes of a blockade are made of
+const BLOCKADES := [["barricade", "barricade"], ["truck", "cone"], ["barricade", "cone"], ["car", "cone"], ["cow", "cow"]]
+const BLOCKADE_CHANCE := 0.12
+const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "cow", "taxi", "car", "rickshaw", "erickshaw", "bike", "dog", "bouncer"]
 
 static func speed_at(distance: float) -> float:
 	return minf(START_SPEED + distance * 0.015, MAX_SPEED)
@@ -52,6 +61,12 @@ static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
 		return {rng.randi_range(0, LANES - 1): "dog" if rng.randf() < 0.6 else "cow"}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
+	if event == "" and rng.randf() < BLOCKADE_CHANCE:
+		var pair: Array = BLOCKADES[rng.randi_range(0, BLOCKADES.size() - 1)].duplicate()
+		for lane in LANES:
+			if lane != free:
+				row[lane] = pair.pop_back()
+		return row
 	for lane in LANES:
 		if lane == free or rng.randf() >= 0.65:
 			continue

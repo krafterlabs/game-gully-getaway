@@ -11,6 +11,8 @@ func check(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	_test_rules()
+	_test_models()
+	_test_traffic()
 	for script in ["main", "track", "world", "hud"]:
 		var loaded: GDScript = load("res://scripts/%s.gd" % script)
 		check(loaded != null and loaded.can_instantiate(), "%s.gd compiles" % script)
@@ -18,6 +20,44 @@ func _initialize() -> void:
 		await _test_game()
 	print("failures: ", failures)
 	quit(1 if failures else 0)
+
+# The baked lighting and the wheel nodes come out of tools/make_models.py; a rebuild must keep both.
+func _test_models() -> void:
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	for name: String in vehicles.ALL:
+		var scene: PackedScene = vehicles.ALL[name]["scene"]
+		check(ResourceLoader.exists("res://models/ao/%s.png" % scene.resource_path.get_file().get_basename()), "%s has baked AO" % name)
+		var body: Node3D = scene.instantiate()
+		var wheels := body.find_children("wheel*", "Node3D", true, false)
+		check(wheels.size() >= 2, "%s has wheel nodes" % name)
+		vehicles.roll_wheels(body, 0.1)
+		check(wheels.all(func(w: Node3D) -> bool: return w.rotation.x != 0.0), "%s wheels turn" % name)
+		body.free()
+		load("res://scripts/look.gd").apply(scene)
+		var drawn: Node3D = scene.instantiate()
+		# one matte surface, plus clear-coated paint if the model has any
+		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
+		drawn.free()
+
+# Random traffic: every vehicle that pulls out ends in a real lane and never closes the last gap.
+func _test_traffic() -> void:
+	var track: Node3D = load("res://scripts/track.gd").new()
+	root.add_child(track)
+	track.rng.seed = 3
+	var pulled := 0
+	for i in 600:
+		track.spawn_row(-80.0, "")
+		var lanes := {}
+		for node: Node3D in track.obstacles:
+			var x: float = node.get_meta("to") if node.has_meta("to") else node.position.x
+			check(absf(x) <= Rules.LANE_WIDTH + 0.01, "obstacle ends on the road")
+			lanes[roundi(x / Rules.LANE_WIDTH)] = true
+			if absf(node.position.x) > 4.0:
+				pulled += 1
+		check(lanes.size() < Rules.LANES, "a lane stays open")
+		track.clear()
+	check(pulled > 20, "vehicles pull out from the kerb")
+	track.queue_free()
 
 func _test_rules() -> void:
 	var rng := RandomNumberGenerator.new()

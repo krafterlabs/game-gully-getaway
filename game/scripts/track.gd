@@ -3,6 +3,7 @@ extends Node3D
 
 const Rules := preload("res://scripts/rules.gd")
 const Look := preload("res://scripts/look.gd")
+const Vehicles := preload("res://scripts/vehicles.gd")
 const SCENES := {
 	"pothole": preload("res://models/pothole.glb"), "dog": preload("res://models/dog.glb"),
 	"cone": preload("res://models/cone.glb"), "barricade": preload("res://models/barricade.glb"),
@@ -12,8 +13,11 @@ const SCENES := {
 	"coin": preload("res://models/coin.glb"), "magnet": preload("res://models/magnet.glb"),
 	"shield": preload("res://models/shield.glb"), "nitro": preload("res://models/nitro.glb"),
 	"double": preload("res://models/double.glb"), "autohop": preload("res://models/autohop.glb"),
-	"signal": preload("res://models/signal.glb"),
+	"signal": preload("res://models/signal.glb"), "car": preload("res://models/car.glb"),
+	"rickshaw": preload("res://models/rickshaw.glb"), "erickshaw": preload("res://models/erickshaw.glb"),
+	"bike": preload("res://models/bike.glb"),
 }
+const KERB_X := 4.7
 const SPAWN_AHEAD := 80.0
 const FIRST_ROW := 30.0
 
@@ -92,8 +96,12 @@ func spawn_row(z: float, event: String) -> void:
 	var spawned := row.duplicate()
 	for lane: int in spawned:
 		var node := _place(spawned[lane], Vector3(lane_x(lane), 0, z), obstacles)
-		if spawned[lane] == "taxi" and rng.randf() < 0.6:
-			_plan_lane_change(node, lane, row)
+		if spawned[lane] in Rules.TRAFFIC:
+			# some are already driving, some pull out from the kerb, some change lane
+			if event == "" and lane != 1 and rng.randf() < 0.35:
+				_plan_pull_out(node)
+			elif spawned[lane] != "truck" and rng.randf() < 0.3:
+				_plan_lane_change(node, lane, row)
 		if event == "animals":
 			# walks across the road as it approaches
 			node.set_meta("walk", 1.0 if node.position.x <= 0.0 else -1.0)
@@ -108,17 +116,26 @@ func spawn_row(z: float, event: String) -> void:
 		var kind: String = Rules.BOOSTS.keys()[rng.randi_range(0, Rules.BOOSTS.size() - 1)]
 		_place(kind, Vector3(lane_x(free[0]), 1.0, z), items)
 
-# Smart traffic: a taxi may move to an empty lane, indicating first. Lane count taken stays the same.
+# Starts beside the road and drives into its lane, indicating. The lane was already counted as taken.
+func _plan_pull_out(node: Node3D) -> void:
+	var into: float = node.position.x
+	node.position.x = signf(into) * KERB_X
+	_indicate(node, into)
+
+# Smart traffic: a vehicle may move to an empty lane, indicating first. Lane count taken stays the same.
 func _plan_lane_change(node: Node3D, lane: int, row: Dictionary) -> void:
 	var options := [lane - 1, lane + 1].filter(func(i: int) -> bool: return i >= 0 and i < Rules.LANES and not row.has(i))
 	if options.is_empty():
 		return
 	var target: int = options[rng.randi_range(0, options.size() - 1)]
 	row.erase(lane)
-	row[target] = "taxi"
-	node.set_meta("to", lane_x(target))
+	row[target] = node.get_meta("kind")
+	_indicate(node, lane_x(target))
+
+func _indicate(node: Node3D, to: float) -> void:
+	node.set_meta("to", to)
 	var arrow := Label3D.new()
-	arrow.text = "◀" if target < lane else "▶"
+	arrow.text = "◀" if to < node.position.x else "▶"
 	arrow.font_size = 160
 	arrow.modulate = Color("ffb000")
 	arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -144,6 +161,8 @@ func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool) -> void
 		var kind: String = node.get_meta("kind")
 		node.position.z += step
 		_animate(node, kind, delta, before)
+		if kind in Rules.TRAFFIC:
+			Vehicles.roll_wheels(node, step * 0.5)
 		var reach: float = Rules.OBSTACLES[kind]["half"] + 0.8
 		# swept check, so a slow frame cannot skip past an obstacle
 		if before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < 1.3 and Rules.hits(kind, vehicle.y, node.position.y):

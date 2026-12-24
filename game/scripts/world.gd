@@ -69,12 +69,17 @@ func _sky_and_light() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("dbe6f5")
-	_env.ambient_light_energy = 0.75
+	# part sky, part warm bounce off the street, so shade does not turn navy
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_color = Color("e8ddcc")
+	_env.ambient_light_sky_contribution = 0.45
+	_env.ambient_light_energy = 0.9
+	_env.adjustment_enabled = true
+	_env.adjustment_saturation = 1.12
+	_env.adjustment_contrast = 1.05
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.1
+	_env.tonemap_exposure = 0.95
 	_env.tonemap_white = 4.0
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.4
@@ -89,7 +94,7 @@ func _sky_and_light() -> void:
 	world.environment = _env
 	add_child(world)
 	_sun = DirectionalLight3D.new()
-	_sun.rotation_degrees = Vector3(-60, -22, 0)
+	_sun.rotation_degrees = Vector3(-48, -32, 0)
 	_sun.light_color = Color("fff3de")
 	_sun.light_energy = 1.7
 	_sun.shadow_enabled = true
@@ -245,7 +250,7 @@ func _build_rain() -> void:
 	_rain.draw_pass_1 = drop
 	_rain.amount = 500
 	_rain.lifetime = 0.6
-	_rain.position = Vector3(0, 11, -8)
+	_rain.position = Vector3(0, 11, -13)
 	_rain.emitting = false
 	add_child(_rain)
 
