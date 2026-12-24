@@ -1,10 +1,10 @@
 ---
-title: Releasing to Google Play
+title: Releasing
 description: What the pipeline does and what only the owner can do.
 updatedAt: 2026-12-24
 ---
 
-# Releasing to Google Play
+# Releasing
 
 ## Automatic
 
@@ -12,7 +12,40 @@ The `android` workflow tests the game and uploads a debug APK on every pull requ
 
 ## GitHub release
 
-Raise `config/version`, add its section to [CHANGELOG.md](../CHANGELOG.md), merge, then run the `release` workflow on `main` from the Actions tab. The APK is signed with a throwaway key, so it is a test build.
+Raise `config/version` and `version/code`, add the version's section to [CHANGELOG.md](../CHANGELOG.md), merge, then run the `release` workflow on the default branch from the Actions tab. It publishes the APK and its SHA-256, and never overwrites a version. The APK is signed with a throwaway key, so it is a test build.
+
+Check a download:
+
+```bash
+sha256sum -c gully-getaway-0.2.0.apk.sha256
+```
+
+```bash
+gh attestation verify gully-getaway-0.2.0.apk --repo krafterlabs/game-gully-getaway
+```
+
+## itch.io
+
+Upload by hand; CI holds no itch.io token.
+
+1. Build with your own key, so that updates install over old versions:
+   ```bash
+   export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/path/to/gully-release.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=gully
+   ```
+   ```bash
+   read -rs GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD && export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
+   ```
+   ```bash
+   sh scripts/build-android.sh apk
+   ```
+2. On the project page choose kind "Downloadable", upload `build/gully-getaway.apk` and tick Android.
+3. Use the screenshots in `docs/screenshots/` and the changelog text. itch.io's default limit is 1 GB a file.
+
+## Limits CI checks
+
+`scripts/check-apk.sh` fails a build that targets below API 36, has no 64-bit or 16 KB aligned libraries, asks for a permission or exceeds 200 MB.
+
+Google is bringing in developer verification for apps installed outside Play, first in a few countries from September 2026 and worldwide in 2027. Register in the Android Developer Console before then, or installs from itch.io and GitHub get harder.
 
 ## Only you can do
 

@@ -1,6 +1,8 @@
 # Gully Getaway
 
-[![ci](https://github.com/krafterlabs/game-pothole-escaper/actions/workflows/ci.yml/badge.svg)](https://github.com/krafterlabs/game-pothole-escaper/actions/workflows/ci.yml)
+[![ci](https://github.com/krafterlabs/game-gully-getaway/actions/workflows/ci.yml/badge.svg)](https://github.com/krafterlabs/game-gully-getaway/actions/workflows/ci.yml)
+[![android](https://github.com/krafterlabs/game-gully-getaway/actions/workflows/android.yml/badge.svg)](https://github.com/krafterlabs/game-gully-getaway/actions/workflows/android.yml)
+[![Latest release](https://img.shields.io/github/v/release/krafterlabs/game-gully-getaway?include_prereleases)](https://github.com/krafterlabs/game-gully-getaway/releases)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-blue)](docs/development.md)
 [![SemVer](https://img.shields.io/badge/versioning-SemVer-blue)](docs/development.md)
 

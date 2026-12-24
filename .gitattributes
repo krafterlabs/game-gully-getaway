@@ -1,2 +1,4 @@
 *.sh text eol=lf
 .githooks/* text eol=lf
+# keep generated and vendored files out of the language bar
+graphify-out/** linguist-generated

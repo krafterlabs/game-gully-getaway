@@ -18,6 +18,8 @@ This is a test build signed with a temporary key: a later version will not insta
 - A tall-tower skyline, following camera, crash tumble and a splash screen.
 - Settings for language, music, sound, voice, top runs, terms and version.
 
+- A SHA-256 checksum and a build provenance record with each release.
+
 ### Changed
 
 - The game is now called Gully Getaway, with a new app ID.

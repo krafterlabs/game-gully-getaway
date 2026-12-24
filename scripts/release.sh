@@ -12,5 +12,7 @@ if [ "${1:-}" = --notes-only ]; then
 fi
 apk="build/gully-getaway-$version.apk"
 cp build/gully-getaway.apk "$apk"
-gh release create "v$version" "$apk" --target "$(git rev-parse HEAD)" \
+(cd build && sha256sum "$(basename "$apk")" >"$(basename "$apk").sha256")
+# fails rather than overwrite when this version is already released
+gh release create "v$version" "$apk" "$apk.sha256" --target "$(git rev-parse HEAD)" \
   --title "Gully Getaway $version" --notes "$notes" --prerelease
