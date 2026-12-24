@@ -1,7 +1,8 @@
 #!/bin/sh
 # Usage: sh scripts/build-android.sh debug|apk|release
 # debug   -> build/gully-getaway.apk, signed with a throwaway key
-# apk     -> build/gully-getaway.apk, optimised, signed with a throwaway key (test builds)
+# apk     -> build/gully-getaway.apk, optimised; signed with your key if the variables below are
+#            set, else with a throwaway key (test builds)
 # release -> build/gully-getaway.aab for Play, signed with your key from
 #            GODOT_ANDROID_KEYSTORE_RELEASE_PATH, _USER and _PASSWORD
 set -eu
@@ -38,8 +39,9 @@ printf '%s %s\n' "$(date -u +%Y-%m-%d)" "$(git rev-parse --short HEAD 2>/dev/nul
 case "$kind" in
   debug) "$godot" --headless --path game ${install_template:-} --export-debug Android ../build/gully-getaway.apk ;;
   apk)
-    GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$key" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey \
-      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android \
+    GODOT_ANDROID_KEYSTORE_RELEASE_PATH="${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-$key}" \
+      GODOT_ANDROID_KEYSTORE_RELEASE_USER="${GODOT_ANDROID_KEYSTORE_RELEASE_USER:-androiddebugkey}" \
+      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:-android}" \
       "$godot" --headless --path game ${install_template:-} --export-release Android ../build/gully-getaway.apk
     ;;
   release)
