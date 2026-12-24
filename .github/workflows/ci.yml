@@ -41,4 +41,6 @@ jobs:
       - name: Build APKs
         run: sh scripts/build-android.sh apk
       - name: Check Google Play limits
-        run: sh scripts/check-apk.sh build/gully-getaway-arm64.apk
+        run: |
+          sh scripts/check-apk.sh build/gully-getaway-arm64.apk
+          sh scripts/check-apk.sh build/gully-getaway-armv7.apk

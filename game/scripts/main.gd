@@ -28,6 +28,8 @@ enum State { HOME, RUNNING, PAUSED, CRASHED }
 const JUMP_BUFFER := 0.15
 const SLAM_SPEED := 14.0
 const CRASH_TIME := 0.9
+# finger travel that turns a tap into a swipe
+const SWIPE := 36.0
 # where the police car rides: just in view behind, or left far back
 const POLICE_CLOSE_Z := 5.0
 const POLICE_FAR_Z := 16.0
@@ -80,6 +82,7 @@ var stopped_for_signal := false
 var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
 var _swiped := false
+var _finger := 0
 var grounded := true
 var _jump_wanted := 0.0
 var _crash_left := 0.0
@@ -403,6 +406,8 @@ func jump() -> void:
 
 # Swipe down: brake on the ground, slam down from the air.
 func brake() -> void:
+	if state == State.RUNNING and _light_ahead():
+		stopped_for_signal = true
 	if state == State.RUNNING and not grounded:
 		jump_velocity = -SLAM_SPEED
 		_jump_wanted = 0.0
@@ -410,11 +415,15 @@ func brake() -> void:
 	if state == State.RUNNING and brake_left <= 0.0:
 		brake_left = BRAKE_SECONDS
 		audio.play("brake")
-		# any brake after the light shows up counts, however early
-		stopped_for_signal = track.signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0)
+
+
+# any brake after the light shows up counts, however early
+func _light_ahead() -> bool:
+	return track.signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
+	# the notification shade only takes focus, it does not pause the app
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android back: pause a run, leave a menu, quit from home
@@ -440,18 +449,18 @@ func _unhandled_input(input: InputEvent) -> void:
 		brake()
 	elif input.is_action_pressed("ui_cancel"):
 		pause()
-	elif (input is InputEventScreenTouch or input is InputEventScreenDrag) and input.index != 0:
-		return
 	elif input is InputEventScreenTouch:
+		# the newest finger steers, so a resting thumb blocks nothing
 		if input.pressed:
+			_finger = input.index
 			_touch_start = input.position
 			_swiped = false
-		elif not _swiped and input.position.distance_to(_touch_start) < 30:
+		elif input.index == _finger and not input.canceled and not _swiped and input.position.distance_to(_touch_start) < SWIPE:
 			jump()
-	elif input is InputEventScreenDrag and not _swiped:
+	elif input is InputEventScreenDrag and input.index == _finger and not _swiped:
 		# act as soon as the finger has moved far enough, not on release
 		var swipe: Vector2 = input.position - _touch_start
-		if swipe.length() >= 36:
+		if swipe.length() >= SWIPE:
 			_swiped = true
 			if absf(swipe.x) > absf(swipe.y):
 				move(int(signf(swipe.x)))
@@ -518,7 +527,8 @@ func _drive(delta: float) -> void:
 	var floor_height := track.floor_at(car.position.x, height)
 	jump_velocity -= 27.0 * delta
 	_jump_wanted -= delta
-	height += jump_velocity * delta
+	# exact for constant gravity, so the arc is the same at any frame rate
+	height += jump_velocity * delta + 13.5 * delta * delta
 	if height <= floor_height:
 		height = floor_height
 		jump_velocity = 0.0
@@ -651,6 +661,13 @@ func _add_coins(amount: int) -> void:
 	run_coins = maxi(run_coins + amount, 0)
 	total_coins = maxi(total_coins + amount, 0)
 
+# Fines come out of this run's coins, never the savings. With nothing to take, the police close in.
+func _fine(amount: int) -> void:
+	var paid := mini(amount, run_coins)
+	_add_coins(-paid)
+	if paid == 0:
+		chase.close_left = Chase.CLOSE_FOR
+
 func _on_coin() -> void:
 	streak += 1
 	streak_left = Rules.COMBO_WINDOW
@@ -666,9 +683,13 @@ func _on_boost(kind: String) -> void:
 	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
 
 func _on_signal() -> void:
-	var obeyed := stopped_for_signal
+	# a brake that was already on when the light appeared counts too
+	var obeyed := stopped_for_signal or brake_left > 0.0
 	stopped_for_signal = false
-	_add_coins(10 if obeyed else -20)
+	if obeyed:
+		_add_coins(10)
+	else:
+		_fine(20)
 	hud.toast("Good stop! +10 coins" if obeyed else "Challan! -20 coins")
 	audio.play("coin" if obeyed else "siren")
 

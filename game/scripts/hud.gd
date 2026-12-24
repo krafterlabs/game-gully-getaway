@@ -174,7 +174,7 @@ func set_timers(boosts: Dictionary, event: String, part: float, damaged := false
 			chip.add_child(rows)
 			_label(rows, "", 24, PAPER).custom_minimum_size.x = 210
 			_bar(rows, 1.0)
-		chip.find_children("*", "Container", true, false).map(func(c: Control) -> void: c.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+			rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.get_child(0).get_child(0).text = running[kind][0]
 		chip.get_child(0).get_child(1).value = running[kind][1]
 
@@ -433,6 +433,7 @@ func _mastery(parent: Node, vehicle: Dictionary) -> void:
 func _bar(parent: Node, part: float) -> void:
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.custom_minimum_size = Vector2(0, 14)
 	bar.max_value = 1.0
 	bar.step = 0.0
@@ -510,11 +511,18 @@ func show_crash(distance: int, best: int, coins: int, rank: int, caught := false
 	_label(won, "+%d" % coins, 44, INK)
 	if upgrade:
 		_note(rows, tr("Level up: %s") % tr(upgrade), 30, GO)
-	_button("Play again", func() -> void: play_pressed.emit(), _screen, GO, "retry", 52, 130)
-	_button("Home", func() -> void: home_pressed.emit(), _screen, PAPER, "home")
+	var again := _button("Play again", func() -> void: play_pressed.emit(), _screen, GO, "retry", 52, 130)
+	var home := _button("Home", func() -> void: home_pressed.emit(), _screen, PAPER, "home")
+	# nothing can be tapped while it cannot be seen
+	again.disabled = true
+	home.disabled = true
 	_screen.modulate.a = 0.0
 	# the wreck gets a moment before the panel covers it
-	create_tween().tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(0.6)
+	var fade := again.create_tween()
+	fade.tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(0.6)
+	fade.tween_callback(func() -> void:
+		again.disabled = false
+		home.disabled = false)
 
 func show_pause() -> void:
 	_clear(true)

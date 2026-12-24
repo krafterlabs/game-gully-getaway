@@ -18,6 +18,8 @@ const SCENES := {
 const KERB_X := 4.7
 const SPAWN_AHEAD := 100.0
 const FIRST_ROW := 30.0
+# half the length of the player's vehicle
+const REACH := 0.8
 
 signal obstacle_hit(node: Node3D)
 signal coin_taken
@@ -149,8 +151,9 @@ func floor_at(vehicle_x: float, height: float) -> float:
 # True when a jumpable obstacle in this lane is about to arrive.
 func hop_due(vehicle_x: float, speed: float) -> bool:
 	for node in obstacles:
-		var time_away: float = (-node.position.z - Rules.OBSTACLES[node.get_meta("kind")]["half"]) / (speed * node.get_meta("pace"))
-		if time_away > 0.0 and time_away < 0.16 and absf(node.position.x - vehicle_x) < 1.2 and Rules.OBSTACLES[node.get_meta("kind")]["top"] <= 1.0:
+		# counted to where the hit is, so the jump is high enough when it gets there
+		var time_away: float = (-node.position.z - Rules.OBSTACLES[node.get_meta("kind")]["half"] - REACH) / (speed * node.get_meta("pace"))
+		if time_away > 0.0 and time_away < 0.18 and absf(node.position.x - vehicle_x) < 1.2 and Rules.OBSTACLES[node.get_meta("kind")]["top"] <= 1.0:
 			return true
 	return false
 
@@ -167,7 +170,7 @@ func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool, width :
 		_animate(node, kind, delta, before)
 		if kind in Rules.TRAFFIC or kind == "carrier":
 			Vehicles.roll_wheels(node, step * absf(pace - (1.0 if pace < 1.0 else 0.0)))
-		var reach: float = Rules.OBSTACLES[kind]["half"] + 0.8
+		var reach: float = Rules.OBSTACLES[kind]["half"] + REACH
 		# swept check, so a slow frame cannot skip past an obstacle
 		# a carrier is only a wall to a vehicle that is not up on it
 		var on_top: bool = kind == "carrier" and vehicle.y >= Rules.deck_height(before + Rules.OBSTACLES[kind]["half"]) - Rules.DECK_REACH

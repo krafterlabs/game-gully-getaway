@@ -29,6 +29,7 @@ const FAR_ROWS := 12
 const ARCH := preload("res://models/arch.glb")
 const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
 const CURVE := 0.0016
+const SUN_ENERGY := 1.15
 # keep equal to bend.gdshader: beyond this the road stops bending, or far towers swing across the view
 const BEND_REACH := 110.0
 
@@ -105,7 +106,7 @@ func _sky_and_light() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-48, -32, 0)
 	_sun.light_color = Color("fff3de")
-	_sun.light_energy = 1.15
+	_sun.light_energy = SUN_ENERGY
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.2
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -267,7 +268,7 @@ func _build_rain() -> void:
 
 func set_rain(on: bool) -> void:
 	_rain.emitting = on
-	_sun.light_energy = 0.7 if on else 1.7
+	_sun.light_energy = 0.6 if on else SUN_ENERGY
 	_env.fog_light_color = Color("8d9bab") if on else Color("cfe6fb")
 	_env.fog_depth_end = 90.0 if on else 260.0
 	_sky.energy_multiplier = 0.55 if on else 1.0

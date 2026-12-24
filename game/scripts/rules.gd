@@ -14,7 +14,7 @@ const COMBO_WINDOW := 2.0
 const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
 	"cone": {"half": 0.3, "top": 0.8},
-	"barricade": {"half": 0.5, "top": 1.0},
+	"barricade": {"half": 0.5, "top": 1.05},
 	"taxi": {"half": 1.3, "top": 9.0},
 	"police": {"half": 1.3, "top": 9.0},
 	"vip": {"half": 1.3, "top": 9.0},

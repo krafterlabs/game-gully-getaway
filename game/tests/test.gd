@@ -282,6 +282,40 @@ func _test_chase(game: Node) -> void:
 	check(game.state == game.State.CRASHED, "the second wrecks")
 	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]
 	check(clears.call("Bike") and clears.call("Auto") and not clears.call("Car"), "all but the car can hop a barricade")
+	# auto hop clears what it jumps for, and the jump is the same at 20 and 60 frames a second
+	for fps: int in [20, 60]:
+		for name: String in ["Auto", "Car"]:
+			var kind: String = "barricade" if name == "Auto" else "cone"
+			var hop: float = game.Vehicles.ALL[name]["hop"]
+			var rise := 0.0
+			var height := 0.0
+			var z := -12.0
+			var velocity := 0.0
+			var clean := true
+			var dt := 1.0 / fps
+			while z < 3.0:
+				var half: float = Rules.OBSTACLES[kind]["half"]
+				if velocity == 0.0 and height == 0.0 and (-z - half - 0.8) / Rules.START_SPEED < 0.18 and -z > half:
+					velocity = hop
+				if velocity != 0.0 or height > 0.0:
+					velocity -= 27.0 * dt
+					height = maxf(height + velocity * dt + 13.5 * dt * dt, 0.0)
+				z += Rules.START_SPEED * dt
+				if absf(z) < half + 0.8 and Rules.hits(kind, height):
+					clean = false
+				rise = maxf(rise, height)
+			check(clean, "%s hops a %s at %d fps (rose %.2f)" % [name, kind, fps, rise])
+	game.play()
+	game.next_event = 1e9
+	game.boosts.start("shield", 100.0)
+	var held: float = game.boosts.left["shield"]
+	game.boosts.start("shield")
+	check(game.boosts.left["shield"] == held, "a pickup never shortens a shield")
+	game.boosts.clear()
+	var bank: int = game.total_coins
+	game.run_coins = 0
+	game._fine(20)
+	check(game.total_coins == bank and game.chase.in_sight(), "a fine never takes savings")
 	game.play()
 	game.next_event = 1e9
 	# swipes work all over the screen, also over the first-run guide

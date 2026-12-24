@@ -16,11 +16,14 @@ aapt="$(find "${ANDROID_HOME:?}/build-tools" -name aapt -type f | sort -V | tail
 badging="$("$aapt" dump badging "$apk")"
 target="$(echo "$badging" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p")"
 [ "$target" -ge "$min_target" ] || fail "targets API $target, Play needs $min_target"
-echo "$badging" | grep -q "^native-code:.*'arm64-v8a'" || fail "no 64-bit libraries"
+# the armv7 download is the one for old 32-bit phones; every other build must carry 64-bit code
+case "$apk" in *armv7*) abi=armeabi-v7a ;; *) abi=arm64-v8a ;; esac
+echo "$badging" | grep -q "^native-code:.*'$abi'" || fail "no $abi libraries"
 ! echo "$badging" | grep -q '^uses-permission' || fail "asks for a permission"
 [ "$(wc -c <"$apk")" -le "$max_bytes" ] || fail "larger than $max_bytes bytes"
 
 # 64-bit libraries must load on phones with 16 KB memory pages
+[ "$abi" = arm64-v8a ] || { echo "$apk: target API $target, $abi, no permissions, within size"; exit 0; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 unzip -q "$apk" 'lib/arm64-v8a/*' -d "$work"
