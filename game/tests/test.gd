@@ -10,36 +10,84 @@ func check(ok: bool, what: String) -> void:
 		printerr("FAIL: ", what)
 
 func _initialize() -> void:
+	_test_rules()
+	for script in ["main", "track", "world", "hud"]:
+		var loaded: GDScript = load("res://scripts/%s.gd" % script)
+		check(loaded != null and loaded.can_instantiate(), "%s.gd compiles" % script)
+	if not failures:
+		await _test_game()
+	print("failures: ", failures)
+	quit(1 if failures else 0)
+
+func _test_rules() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
-	for i in 10000:
-		check(Rules.make_row(rng).size() < Rules.LANES, "a row blocked every lane")
+	for event in [""] + Rules.EVENTS:
+		for i in 3000:
+			var row := Rules.make_row(rng, event)
+			if row.size() >= Rules.LANES or row.values().any(func(k: String) -> bool: return not Rules.OBSTACLES.has(k)):
+				check(false, "bad row in event '%s': %s" % [event, row])
+				break
 	check(Rules.speed_at(1e9) == Rules.MAX_SPEED, "speed is capped")
 	check(Rules.hits("pothole", 0.0) and not Rules.hits("pothole", 1.0), "pothole can be hopped")
-	check(Rules.hits("barricade", 1.5) and Rules.hits("truck", 1.5), "blockers cannot be hopped")
-	check(Rules.hits("cow", 1.5), "cows cannot be hopped")
+	check(Rules.hits("barricade", 1.5) and Rules.hits("cow", 1.5), "blockers cannot be hopped")
+	check(not Rules.hits("bouncer", 0.0, 2.5), "a bouncing barrier in the air can be driven under")
+	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
+	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
+	check(not Rules.interstitial_due(0) and Rules.interstitial_due(3), "ad frequency")
+	var boosts: RefCounted = load("res://scripts/boosts.gd").new()
+	boosts.start("magnet")
+	boosts.tick(Rules.BOOSTS["magnet"] - 0.1)
+	check(boosts.has("magnet"), "booster lasts")
+	boosts.tick(0.2)
+	check(not boosts.has("magnet"), "booster ends")
 	var Scores: GDScript = load("res://scripts/scores.gd")
 	var board := []
 	check(Scores.add(board, 50, 1, "d") == 0 and Scores.add(board, 80, 0, "d") == 0 and Scores.add(board, 60, 0, "d") == 1, "board ranks runs")
 	for i in 20:
 		Scores.add(board, 100 + i, 0, "d")
 	check(board.size() == Scores.KEEP and Scores.add(board, 1, 0, "d") == -1, "board keeps ten")
-	check(not Rules.interstitial_due(0) and not Rules.interstitial_due(2) and Rules.interstitial_due(3), "ad frequency")
-	var script: GDScript = load("res://scripts/main.gd")
-	check(script != null and script.can_instantiate(), "main.gd compiles")
-	if failures:
-		quit(1)
-		return
+	var I18n: GDScript = load("res://scripts/i18n.gd")
+	for key: String in I18n.TEXT:
+		check(I18n.TEXT[key].size() == I18n.LOCALES.size() - 1, "missing translation: " + key)
+		for text: String in I18n.TEXT[key]:
+			check(text.count("%d") == key.count("%d"), "placeholder mismatch: " + key)
+
+func _test_game() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
 	var game: Node = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
 	check(game.state == game.State.HOME, "starts at home")
+	game.next_vehicle(1)
+	check(game.vehicle == "E-rickshaw", "vehicle can be changed")
 	game.play()
 	game.move(-5)
 	check(game.lane == 0, "lane is clamped")
 	game.pause()
 	check(game.state == game.State.PAUSED, "pauses")
 	game.resume()
+	for name: String in Rules.EVENTS:
+		game.start_event(name)
+		for i in 5:
+			game.track.spawn_row(-40.0 - i * 10.0, name)
+		await process_frame
+	for i in 3000:
+		game.track.clear()
+		game.track.spawn_row(-40.0, "")
+		var taken := {}
+		for node in game.track.obstacles:
+			taken[node.get_meta("to", node.position.x)] = true
+		if taken.size() >= Rules.LANES:
+			check(false, "traffic blocked every lane")
+			break
+	game.track.clear()
+	game.boosts.start("shield")
+	var cone: Node3D = game.track._place("cone", game.car.position, game.track.obstacles)
+	game._on_hit(cone)
+	check(game.state == game.State.RUNNING and not game.boosts.has("shield"), "shield absorbs one hit")
+	game.safe_left = 0.0
+	game.boosts.clear()
 	game.distance = 100.0
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
@@ -48,11 +96,8 @@ func _initialize() -> void:
 	game.crash()
 	var rows: int = game.board.size()
 	game.ask_revive()
-	check(game.state == game.State.CRASHED, "only one revive per run")
-	check(game.board.size() == rows, "a revived run is listed once")
+	check(game.state == game.State.CRASHED and game.board.size() == rows, "only one revive per run, listed once")
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0, "play again resets")
 	game.go_home()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.SAVE_PATH))
-	print("failures: ", failures)
-	quit(1 if failures else 0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))

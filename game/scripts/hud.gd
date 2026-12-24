@@ -9,6 +9,11 @@ signal pause_pressed
 signal sound_pressed
 signal board_pressed
 signal tapped
+signal horn_pressed
+signal vehicle_pressed(step: int)
+signal language_pressed
+
+const I18n := preload("res://scripts/i18n.gd")
 
 const DISPLAY := preload("res://fonts/display.tres")
 const BODY := preload("res://fonts/body.tres")
@@ -27,6 +32,10 @@ var _pause: Button
 var _screen: VBoxContainer
 var _ad_slot: TextureRect
 var _sound_on := true
+var _horn: Button
+var _boosts: Label
+var _toast: Label
+var _toast_left := 0.0
 
 func _ready() -> void:
 	_root = Control.new()
@@ -34,6 +43,7 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_build_run_hud()
+	_build_overlay()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.offset_bottom = -150
@@ -70,6 +80,38 @@ func _build_run_hud() -> void:
 	_pause = _button("II", func() -> void: pause_pressed.emit(), _root, false, Vector2(96, 90))
 	_pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_pause.position += Vector2(-28, 32)
+
+func _build_overlay() -> void:
+	_toast = _label(_root, "", 52, PAINT_WHITE)
+	_toast.add_theme_color_override("font_outline_color", TAR)
+	_toast.add_theme_constant_override("outline_size", 16)
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_toast.offset_top = 250
+	_boosts = _label(_root, "", 30, MILE_YELLOW)
+	_boosts.add_theme_color_override("font_outline_color", TAR)
+	_boosts.add_theme_constant_override("outline_size", 10)
+	_boosts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_boosts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_boosts.position += Vector2(-30, 140)
+	_horn = _button("Horn", func() -> void: horn_pressed.emit(), _root, true, Vector2(190, 120))
+	_horn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_horn.position += Vector2(-28, -60)
+
+func _process(delta: float) -> void:
+	_toast_left -= delta
+	_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
+
+# A short announcement over the road, popping in.
+func toast(text: String) -> void:
+	_toast.text = tr(text)
+	_toast_left = 2.2
+	_toast.pivot_offset = _toast.size / 2
+	_toast.scale = Vector2.ONE * 0.6
+	create_tween().tween_property(_toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func set_boosts(left: Dictionary) -> void:
+	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}
+	_boosts.text = "\n".join(left.keys().map(func(kind: String) -> String: return "%s %d" % [tr(names[kind]), ceili(left[kind])]))
 
 # Keeps the score clear of notches and camera holes.
 func _apply_safe_area() -> void:
@@ -163,23 +205,32 @@ func _sound_entry() -> Array:
 
 var _last_screen := Callable()
 
-func show_home(best: int, coins: int) -> void:
-	_last_screen = show_home.bind(best, coins)
+func show_home(best: int, coins: int, vehicle: String) -> void:
+	_last_screen = show_home.bind(best, coins, vehicle)
 	_clear()
 	var rows := _sign_board("Gaddha Rush", "गड्ढा रश")
-	_label(rows, "Best %d m\n%d coins saved" % [best, coins], 34, PAINT_WHITE, BODY)
+	_label(rows, tr("Best %d m") % best + "\n" + tr("%d coins saved") % coins, 34, PAINT_WHITE, BODY)
+	var picker := HBoxContainer.new()
+	picker.add_theme_constant_override("separation", 20)
+	_screen.add_child(picker)
+	_button("<", func() -> void: vehicle_pressed.emit(-1), picker, false, Vector2(100, 90))
+	var chosen := _plate(TAR, MILE_YELLOW, 4, 14, 14, picker)
+	chosen.custom_minimum_size = Vector2(260, 90)
+	_label(chosen, vehicle, 38, PAINT_WHITE)
+	_button(">", func() -> void: vehicle_pressed.emit(1), picker, false, Vector2(100, 90))
 	_button("Play", func() -> void: play_pressed.emit(), _screen)
 	_row([["Top runs", func() -> void: board_pressed.emit()], _sound_entry()])
+	_row([[I18n.NAMES.get(TranslationServer.get_locale().left(2), "English"), func() -> void: language_pressed.emit()]])
 	var hint := _plate(TAR, TRUCK_RED, 4, 14, 14, _screen)
-	_label(hint, "Swipe to steer. Swipe up to hop potholes.", 26, PAINT_WHITE, BODY)
+	_label(hint, "Swipe to steer, up to hop, down to brake.", 26, PAINT_WHITE, BODY)
 	_finish_menu()
 
 func show_crash(distance: int, best: int, rank: int, can_revive: bool) -> void:
 	_last_screen = Callable()
 	_clear()
-	var verdict := "New best run!" if rank == 0 else ("Number %d on your board" % (rank + 1) if rank > 0 else "Best %d m" % best)
+	var verdict := tr("New best run!") if rank == 0 else (tr("Number %d on your board") % (rank + 1) if rank > 0 else tr("Best %d m") % best)
 	var rows := _sign_board("Dhadaam!", verdict)
-	_label(rows, "%d m" % distance, 110, PAINT_WHITE)
+	_label(rows, tr("%d m") % distance, 110, PAINT_WHITE)
 	if can_revive:
 		_button("Watch ad, keep going", func() -> void: revive_pressed.emit(), _screen)
 	_button("Play again", func() -> void: play_pressed.emit(), _screen, not can_revive)
@@ -207,7 +258,7 @@ func show_board(board: Array, highlight: int) -> void:
 	rows.add_child(grid)
 	for i in board.size():
 		var color := MILE_YELLOW if i == highlight else PAINT_WHITE
-		for text in ["%d" % (i + 1), "%d m" % board[i]["distance"], "%d coins" % board[i]["coins"], board[i]["date"]]:
+		for text in ["%d" % (i + 1), tr("%d m") % board[i]["distance"], tr("%d coins") % board[i]["coins"], board[i]["date"]]:
 			_label(grid, text, 32, color, BODY).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_button("Back", func() -> void: home_pressed.emit(), _screen)
 	_finish_menu()
@@ -215,6 +266,8 @@ func show_board(board: Array, highlight: int) -> void:
 func _finish_menu() -> void:
 	_set_playing(false)
 	_ad_slot.show()
+	_screen.modulate.a = 0.0
+	create_tween().tween_property(_screen, "modulate:a", 1.0, 0.22)
 
 func show_run() -> void:
 	_screen.hide()
@@ -227,10 +280,13 @@ func is_open() -> bool:
 func _set_playing(playing: bool) -> void:
 	_pause.visible = playing
 	_milestone.visible = playing
+	_horn.visible = playing
+	_boosts.visible = playing
+	_toast.visible = playing
 
-func set_score(distance: int, coins: int) -> void:
-	_score.text = "%d m" % distance
-	_coins.text = "%d coins" % coins
+func set_score(distance: int, coins: int, multiplier: int) -> void:
+	_score.text = tr("%d m") % distance
+	_coins.text = tr("%d coins") % coins + ("  x%d" % multiplier if multiplier > 1 else "")
 
 # Redraws the current menu so its sound button shows the new state.
 func set_sound(on: bool) -> void:

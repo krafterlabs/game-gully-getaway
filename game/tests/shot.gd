@@ -9,33 +9,44 @@ func shot(name: String) -> void:
 	await process_frame
 	root.get_texture().get_image().save_png(dir.path_join(name + ".png"))
 
+# Plays itself so that a screenshot can be taken far down the road.
+func drive(frames: int) -> void:
+	for i in frames:
+		game.safe_left = 1.0
+		await process_frame
+
 func _initialize() -> void:
 	dir = OS.get_cmdline_user_args()[0]
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
-	for i in 10:
+	for i in 8:
 		await process_frame
 	await shot("home")
-	game.rng.seed = 5
+	game.track.rng.seed = 5
 	game.play()
-	# play itself: steer to an open lane so the run lasts
-	for i in 420:
-		var blocked := {}
-		for node in game.obstacles:
-			if node.position.z < 2.0 and node.position.z > -10.0:
-				blocked[roundi(node.position.x / 2.2) + 1] = true
-		if blocked.has(game.lane):
-			for lane in [1, 0, 2]:
-				if not blocked.has(lane):
-					game.move(lane - game.lane)
-					break
-		await process_frame
-	await shot("play")
+	game.next_event = 1e9
+	await drive(110)
+	await shot("mumbai")
+	game.distance = 505.0
+	await drive(150)
+	game.start_event("animals")
+	await drive(60)
+	await shot("delhi")
+	game.distance = 1005.0
+	await drive(150)
+	game.start_event("monsoon")
+	await drive(50)
+	await shot("basti")
+	game.safe_left = 0.0
 	game.crash()
 	await shot("crash")
-	for distance in [412, 268, 133]:
-		load("res://scripts/scores.gd").add(game.board, distance, distance / 30, "2026-12-24")
-	game.show_board()
-	await shot("board")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.SAVE_PATH))
+	for name in ["e-rickshaw", "car", "bike"]:
+		game.go_home()
+		game.next_vehicle(1)
+		for i in 5:
+			await process_frame
+		await shot(name)
+	game.next_language()
+	await shot("hindi")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
 	quit()

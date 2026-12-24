@@ -1,3 +1,4 @@
+# Runs the game: states, input, the player's vehicle, scoring and events.
 extends Node3D
 
 const Rules := preload("res://scripts/rules.gd")
@@ -5,54 +6,60 @@ const Ads := preload("res://scripts/ads.gd")
 const Audio := preload("res://scripts/audio.gd")
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
-const Pbr := preload("res://scripts/pbr.gd")
+const Track := preload("res://scripts/track.gd")
+const Boosts := preload("res://scripts/boosts.gd")
+const Vehicles := preload("res://scripts/vehicles.gd")
+const Look := preload("res://scripts/look.gd")
 const Scores := preload("res://scripts/scores.gd")
+const I18n := preload("res://scripts/i18n.gd")
 const SAVE_PATH := "user://save.cfg"
-const SPAWN_AHEAD := 80.0
-const FIRST_ROW := 30.0
-const CAR := preload("res://models/rickshaw.glb")
-const COIN := preload("res://models/coin.glb")
-const OBSTACLES := {
-	"barricade": preload("res://models/barricade.glb"),
-	"truck": preload("res://models/truck.glb"),
-	"pothole": preload("res://models/pothole.glb"),
-	"cow": preload("res://models/cow.glb"),
-}
+const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
+	"animals": "Animals crossing", "signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
+const EVENT_SECONDS := 11.0
+const BRAKE_SECONDS := 2.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED, AD }
 
 var state := State.HOME
-var rng := RandomNumberGenerator.new()
 var ads := Ads.new()
 var audio := Audio.new()
 var world := World.new()
 var hud := Hud.new()
+var track := Track.new()
+var boosts := Boosts.new()
 var car: Node3D
-var obstacles: Array[Node3D] = []
-var coins: Array[Node3D] = []
+var vehicle := "Auto"
 var lane := 1
 var height := 0.0
 var jump_velocity := 0.0
 var distance := 0.0
-var next_row := FIRST_ROW
+var clock := 0.0
 var run_coins := 0
 var total_coins := 0
+var streak := 0
+var streak_left := 0.0
+var best := 0
 var board: Array = []
 var last_rank := -1
-var best := 0
 var finished_runs := 0
 var revived := false
+var event := ""
+var event_left := 0.0
+var next_event := 160.0
+var brake_left := 0.0
+var safe_left := 0.0
+var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
 var _swiped := false
 
 func _ready() -> void:
-	rng.randomize()
+	I18n.install()
 	_load()
-	for node in [world, ads, audio, hud]:
+	for node in [world, track, ads, audio, hud]:
 		add_child(node)
 	audio.set_muted(audio.muted)
-	for scene in [CAR, COIN] + OBSTACLES.values():
-		Pbr.apply(scene)
+	for name: String in Vehicles.ALL:
+		Look.apply(Vehicles.ALL[name]["scene"])
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 5.6, 8.4)
 	camera.rotation_degrees = Vector3(-23, 0, 0)
@@ -60,8 +67,7 @@ func _ready() -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 42
 	add_child(camera)
-	car = CAR.instantiate()
-	add_child(car)
+	_set_vehicle(vehicle)
 	hud.play_pressed.connect(play)
 	hud.revive_pressed.connect(ask_revive)
 	hud.home_pressed.connect(go_home)
@@ -69,41 +75,82 @@ func _ready() -> void:
 	hud.resume_pressed.connect(resume)
 	hud.sound_pressed.connect(toggle_sound)
 	hud.board_pressed.connect(show_board)
+	hud.horn_pressed.connect(honk)
+	hud.vehicle_pressed.connect(next_vehicle)
+	hud.language_pressed.connect(next_language)
 	hud.tapped.connect(audio.play.bind("click"))
 	ads.banner_changed.connect(hud.set_banner_loaded)
+	track.obstacle_hit.connect(_on_hit)
+	track.coin_taken.connect(_on_coin)
+	track.boost_taken.connect(_on_boost)
+	track.sound_wanted.connect(audio.play)
+	track.signal_passed.connect(_on_signal)
 	hud.set_sound(not audio.muted)
 	go_home()
 
 func _load() -> void:
 	var cfg := ConfigFile.new()
+	var locale := OS.get_locale_language()
 	if cfg.load(SAVE_PATH) == OK:
 		best = cfg.get_value("player", "best", 0)
 		total_coins = cfg.get_value("player", "coins", 0)
 		board = cfg.get_value("player", "board", [])
-		audio.set_muted(cfg.get_value("player", "muted", false))
+		audio.muted = cfg.get_value("player", "muted", false)
+		vehicle = cfg.get_value("player", "vehicle", vehicle)
+		locale = cfg.get_value("player", "locale", locale)
+	if not Vehicles.ALL.has(vehicle):
+		vehicle = "Auto"
+	TranslationServer.set_locale(locale if locale in I18n.LOCALES else "en")
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "best", best)
 	cfg.set_value("player", "coins", total_coins)
-	cfg.set_value("player", "muted", audio.muted)
 	cfg.set_value("player", "board", board)
+	cfg.set_value("player", "muted", audio.muted)
+	cfg.set_value("player", "vehicle", vehicle)
+	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	if cfg.save(SAVE_PATH) != OK:
 		push_warning("could not save progress")
 
+func _set_vehicle(name: String) -> void:
+	vehicle = name
+	if car:
+		car.queue_free()
+	car = Vehicles.ALL[name]["scene"].instantiate()
+	add_child(car)
+
+func next_vehicle(step: int) -> void:
+	if state != State.HOME:
+		return
+	var names: Array = Vehicles.ALL.keys()
+	_set_vehicle(names[posmod(names.find(vehicle) + step, names.size())])
+	audio.play("horn")
+	_save()
+	hud.show_home(best, total_coins, vehicle)
+
+func next_language() -> void:
+	TranslationServer.set_locale(I18n.next(TranslationServer.get_locale().left(2)))
+	_save()
+	hud.show_home(best, total_coins, vehicle)
+
 func _reset() -> void:
-	for node in obstacles + coins:
-		node.queue_free()
-	obstacles.clear()
-	coins.clear()
+	track.clear()
+	boosts.clear()
+	world.reset()
+	audio.stop("rain")
 	lane = 1
 	height = 0.0
 	jump_velocity = 0.0
 	distance = 0.0
-	next_row = FIRST_ROW
 	run_coins = 0
+	streak = 0
 	revived = false
 	last_rank = -1
+	event = ""
+	next_event = 160.0
+	brake_left = 0.0
+	safe_left = 0.0
 	car.position = Vector3.ZERO
 	car.rotation = Vector3.ZERO
 
@@ -112,7 +159,7 @@ func go_home() -> void:
 	state = State.HOME
 	audio.stop("engine")
 	audio.stop("music")
-	hud.show_home(best, total_coins)
+	hud.show_home(best, total_coins, vehicle)
 	ads.show_banner()
 
 func show_board() -> void:
@@ -131,27 +178,34 @@ func play() -> void:
 func _start_run() -> void:
 	_reset()
 	_run()
+	_start_sounds()
+
+func _start_sounds() -> void:
 	audio.play("engine")
 	audio.play("music")
+	if event == "monsoon":
+		audio.play("rain")
+
+func _stop_sounds() -> void:
+	for sound in ["engine", "music", "rain"]:
+		audio.stop(sound)
 
 func _run() -> void:
 	state = State.RUNNING
-	hud.set_score(int(distance), run_coins)
+	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.show_run()
 	ads.hide_banner()
 
 func pause() -> void:
 	if state == State.RUNNING:
 		state = State.PAUSED
-		audio.stop("engine")
-		audio.stop("music")
+		_stop_sounds()
 		hud.show_pause()
 
 func resume() -> void:
 	if state == State.PAUSED:
 		_run()
-		audio.play("engine")
-		audio.play("music")
+		_start_sounds()
 
 func toggle_sound() -> void:
 	audio.set_muted(not audio.muted)
@@ -163,13 +217,34 @@ func move(step: int) -> void:
 		return
 	var target := clampi(lane + step, 0, Rules.LANES - 1)
 	if target != lane:
+		_close_shave()
 		lane = target
+		_lane_changed_at = clock
 		audio.play("swerve")
+
+# Swerving away from a blocker at the last moment earns coins.
+func _close_shave() -> void:
+	for node in track.obstacles:
+		var z: float = node.position.z
+		if z > -5.0 and z < -1.0 and absf(node.position.x - car.position.x) < 1.0 and clock - _lane_changed_at > 0.3:
+			_add_coins(2)
+			hud.toast("Close shave!")
+			return
 
 func jump() -> void:
 	if state == State.RUNNING and height == 0.0:
-		jump_velocity = 9.5
+		jump_velocity = Vehicles.ALL[vehicle]["hop"]
 		audio.play("jump")
+
+func brake() -> void:
+	if state == State.RUNNING and brake_left <= 0.0:
+		brake_left = BRAKE_SECONDS
+		audio.play("brake")
+
+func honk() -> void:
+	if state == State.RUNNING:
+		audio.play("horn")
+		track.honk(car.position.x)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -183,53 +258,75 @@ func _notification(what: int) -> void:
 		elif state != State.AD:
 			go_home()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_left"):
+func _unhandled_input(input: InputEvent) -> void:
+	if input.is_action_pressed("ui_left"):
 		move(-1)
-	elif event.is_action_pressed("ui_right"):
+	elif input.is_action_pressed("ui_right"):
 		move(1)
-	elif event.is_action_pressed("ui_up"):
+	elif input.is_action_pressed("ui_up"):
 		jump()
-	elif event.is_action_pressed("ui_cancel"):
+	elif input.is_action_pressed("ui_down"):
+		brake()
+	elif input.is_action_pressed("ui_accept"):
+		honk()
+	elif input.is_action_pressed("ui_cancel"):
 		pause()
-	elif event is InputEventScreenTouch:
-		if event.pressed:
-			_touch_start = event.position
+	elif input is InputEventScreenTouch:
+		if input.pressed:
+			_touch_start = input.position
 			_swiped = false
-		elif not _swiped and event.position.distance_to(_touch_start) < 30:
+		elif not _swiped and input.position.distance_to(_touch_start) < 30:
 			jump()
-	elif event is InputEventScreenDrag and not _swiped:
+	elif input is InputEventScreenDrag and not _swiped:
 		# act as soon as the finger has moved far enough, not on release
-		var swipe: Vector2 = event.position - _touch_start
+		var swipe: Vector2 = input.position - _touch_start
 		if swipe.length() >= 45:
 			_swiped = true
 			if absf(swipe.x) > absf(swipe.y):
 				move(int(signf(swipe.x)))
 			elif swipe.y < 0:
 				jump()
+			else:
+				brake()
 
 func _process(delta: float) -> void:
+	clock += delta
 	if state == State.HOME:
 		world.scroll(4.0 * delta)
+		Vehicles.animate(car, vehicle, 0.0, clock, 0.0, 0.0)
 		return
 	if state != State.RUNNING:
 		return
+	boosts.tick(delta)
+	safe_left -= delta
+	brake_left -= delta
+	streak_left -= delta
+	if streak_left <= 0.0:
+		streak = 0
 	var speed := Rules.speed_at(distance)
-	var step := speed * delta
-	distance += step
-	world.scroll(step)
+	if brake_left > 0.0:
+		speed *= 0.3
+	if boosts.has("nitro"):
+		speed *= 1.6
+	distance += speed * delta
+	world.scroll(speed * delta)
 	audio.engine_pitch(speed)
+	_update_zone()
+	_update_event(delta)
+	if (boosts.has("autohop") or boosts.has("nitro")) and track.hop_due(car.position.x, speed):
+		jump()
 	_drive(delta)
-	if distance + SPAWN_AHEAD >= next_row:
-		spawn_row(distance - next_row)
-		next_row += Rules.row_gap(speed)
-	_move_coins(step, delta)
-	_move_obstacles(step)
-	hud.set_score(int(distance), run_coins)
+	if distance + Track.SPAWN_AHEAD >= track.next_row:
+		track.spawn_row(distance - track.next_row, event)
+		track.next_row += Rules.row_gap(Rules.speed_at(distance))
+	track.advance(delta, speed, car.position, boosts.has("magnet"))
+	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
+	hud.set_boosts(boosts.left)
 
 func _drive(delta: float) -> void:
+	var stats: Dictionary = Vehicles.ALL[vehicle]
 	var before := car.position.x
-	car.position.x = move_toward(before, lane_x(lane), 14.0 * delta)
+	car.position.x = move_toward(before, Track.lane_x(lane), stats["steer"] * delta)
 	jump_velocity -= 27.0 * delta
 	var airborne := height > 0.0
 	height = maxf(height + jump_velocity * delta, 0.0)
@@ -237,59 +334,70 @@ func _drive(delta: float) -> void:
 		audio.play("land")
 	if height == 0.0:
 		jump_velocity = 0.0
-	car.position.y = height + (0.015 * sin(distance * 3.0) if height == 0.0 else 0.0)
-	var lean := (car.position.x - before) / maxf(delta, 0.001)
-	car.rotation.z = lerpf(car.rotation.z, -lean * 0.012, 0.3)
-	car.rotation.y = lerpf(car.rotation.y, -lean * 0.02, 0.3)
+	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001), clock, height, jump_velocity)
 
-func lane_x(index: int) -> float:
-	return (index - 1) * Rules.LANE_WIDTH
+func _update_zone() -> void:
+	var zone := Rules.zone_at(distance)
+	if zone != world.zone:
+		world.set_zone(zone)
+		hud.toast(Rules.ZONES[zone])
+		audio.play("bell")
 
-func _place(scene: PackedScene, x: float, y: float, z: float, list: Array[Node3D]) -> Node3D:
-	var node: Node3D = scene.instantiate()
-	node.position = Vector3(x, y, z)
-	add_child(node)
-	list.append(node)
-	return node
+func _update_event(delta: float) -> void:
+	if event:
+		event_left -= delta
+		if event_left <= 0.0:
+			if event == "monsoon":
+				world.set_rain(false)
+				audio.stop("rain")
+			event = ""
+			next_event = distance + track.rng.randf_range(120.0, 220.0)
+	elif distance >= next_event:
+		start_event(Rules.EVENTS[track.rng.randi_range(0, Rules.EVENTS.size() - 1)])
 
-func spawn_row(z: float) -> void:
-	var row := Rules.make_row(rng)
-	for index in row:
-		_place(OBSTACLES[row[index]], lane_x(index), 0, z, obstacles).set_meta("kind", row[index])
-	var free: Array = range(Rules.LANES).filter(func(i: int) -> bool: return not row.has(i))
-	if rng.randf() < 0.5:
-		var coin_lane: int = free[rng.randi_range(0, free.size() - 1)]
-		for i in 3:
-			_place(COIN, lane_x(coin_lane), 0.8, z + (i - 1) * 1.6, coins)
+func start_event(name: String) -> void:
+	event = name
+	event_left = EVENT_SECONDS
+	track.start_event(name)
+	hud.toast(EVENT_NAMES[name])
+	audio.play("bell")
+	if name == "monsoon":
+		world.set_rain(true)
+		audio.play("rain")
 
-func _move_coins(step: float, delta: float) -> void:
-	for node in coins.duplicate():
-		node.position.z += step
-		node.rotate_y(4.0 * delta)
-		var taken := absf(node.position.z) < 1.0 and absf(node.position.x - car.position.x) < 1.0 and height < 1.3
-		if taken:
-			run_coins += 1
-			total_coins += 1
-			audio.play("coin")
-		if taken or node.position.z > 10.0:
-			coins.erase(node)
-			node.queue_free()
+func _add_coins(amount: int) -> void:
+	run_coins = maxi(run_coins + amount, 0)
+	total_coins = maxi(total_coins + amount, 0)
 
-func _move_obstacles(step: float) -> void:
-	for node in obstacles.duplicate():
-		var before: float = node.position.z
-		node.position.z += step
-		var kind: String = node.get_meta("kind")
-		var reach: float = Rules.HALF_LENGTH[kind] + 0.8
-		# swept check, so a slow frame cannot skip past an obstacle
-		if before < reach and node.position.z > -reach and absf(node.position.x - car.position.x) < 1.3 and Rules.hits(kind, height):
-			crash(kind)
-			return
-		if kind == "truck" and before < -20.0 and node.position.z >= -20.0 and absf(node.position.x - car.position.x) < 1.0:
-			audio.play("horn")
-		if node.position.z > 12.0:
-			obstacles.erase(node)
-			node.queue_free()
+func _on_coin() -> void:
+	streak += 1
+	streak_left = Rules.COMBO_WINDOW
+	var multiplier := Rules.multiplier(streak)
+	_add_coins(multiplier * (2 if boosts.has("double") else 1))
+	audio.coin(multiplier)
+
+func _on_boost(kind: String) -> void:
+	boosts.start(kind)
+	audio.play("power")
+	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
+
+func _on_signal(obeyed: bool) -> void:
+	_add_coins(10 if obeyed else -20)
+	hud.toast("Good stop! +10 coins" if obeyed else "Challan! -20 coins")
+	audio.play("coin" if obeyed else "siren")
+
+func _on_hit(node: Node3D) -> void:
+	if state != State.RUNNING or node.has_meta("flee"):
+		return
+	# nitro and the shield knock the obstacle off the road instead of ending the run
+	if boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield"):
+		if boosts.has("shield") and not boosts.has("nitro") and safe_left <= 0.0:
+			boosts.use("shield")
+			safe_left = 1.0
+			audio.play("shield")
+		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
+		return
+	crash(node.get_meta("kind"))
 
 func crash(kind := "truck") -> void:
 	if state != State.RUNNING:
@@ -303,8 +411,7 @@ func crash(kind := "truck") -> void:
 		board.remove_at(last_rank)
 	last_rank = Scores.add(board, int(distance), run_coins, Time.get_date_string_from_system())
 	_save()
-	audio.stop("engine")
-	audio.stop("music")
+	_stop_sounds()
 	audio.play("splash" if kind == "pothole" else "crash")
 	if record:
 		audio.play("record")
@@ -328,10 +435,7 @@ func _after_ad(earned: bool) -> void:
 		_show_crash()
 		return
 	revived = true
-	for node in obstacles.duplicate():
-		if node.position.z > -30.0:
-			obstacles.erase(node)
-			node.queue_free()
+	track.clear_near(30.0)
+	safe_left = 1.5
 	_run()
-	audio.play("engine")
-	audio.play("music")
+	_start_sounds()

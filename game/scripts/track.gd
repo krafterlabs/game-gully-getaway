@@ -89,9 +89,11 @@ func spawn_row(z: float, event: String) -> void:
 		if row.size() > 1:
 			row.erase(row.keys()[0])
 		row[closed_lane] = "cone"
-	for lane in row:
-		var node := _place(row[lane], Vector3(lane_x(lane), 0, z), obstacles)
-		if row[lane] == "taxi" and rng.randf() < 0.6:
+	# a copy, because a lane change edits the row
+	var spawned := row.duplicate()
+	for lane: int in spawned:
+		var node := _place(spawned[lane], Vector3(lane_x(lane), 0, z), obstacles)
+		if spawned[lane] == "taxi" and rng.randf() < 0.6:
 			_plan_lane_change(node, lane, row)
 		if event == "animals":
 			# walks across the road as it approaches
@@ -113,6 +115,7 @@ func _plan_lane_change(node: Node3D, lane: int, row: Dictionary) -> void:
 	if options.is_empty():
 		return
 	var target: int = options[rng.randi_range(0, options.size() - 1)]
+	row.erase(lane)
 	row[target] = "taxi"
 	node.set_meta("to", lane_x(target))
 	var arrow := Label3D.new()

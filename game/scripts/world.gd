@@ -100,7 +100,7 @@ func _material(color: Color, rough := 0.9) -> ShaderMaterial:
 	var source := StandardMaterial3D.new()
 	source.albedo_color = color
 	source.roughness = rough
-	return Look.convert(source)
+	return Look.shaded(source)
 
 func _surface(name: String, width: float, x: float, y: float, tile: float) -> void:
 	var material := ShaderMaterial.new()

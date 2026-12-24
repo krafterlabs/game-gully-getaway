@@ -8,7 +8,7 @@ const BUMPS := {"plaster": [0.6, 0.45], "bark": [1.4, 1.6], "leaf": [0.9, 1.8], 
 
 static var _done := {}
 
-static func convert(source: StandardMaterial3D) -> ShaderMaterial:
+static func shaded(source: StandardMaterial3D) -> ShaderMaterial:
 	if _done.has(source):
 		return _done[source]
 	var kind := source.resource_name.get_slice("_", 0)
@@ -40,7 +40,7 @@ static func apply(scene: PackedScene) -> void:
 		for i in mesh.get_surface_count():
 			var material := mesh.surface_get_material(i)
 			if material is StandardMaterial3D:
-				mesh.surface_set_material(i, convert(material))
+				mesh.surface_set_material(i, shaded(material))
 		# the bend moves vertices sideways; without the margin they get culled
 		mesh.custom_aabb = mesh.get_aabb().grow(14.0)
 	node.free()
