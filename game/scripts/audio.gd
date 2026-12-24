@@ -1,8 +1,9 @@
 extends Node
 
-const NAMES: Array[String] = ["engine", "music", "city", "coin", "jump", "land", "swerve", "crash", "splash", "horn", "click", "record"]
-const LOOPS: Array[String] = ["engine", "music", "city"]
-const VOLUME := {"engine": -15.0, "music": -11.0, "city": -20.0, "horn": -10.0, "swerve": -9.0, "click": -8.0}
+const NAMES: Array[String] = ["engine", "music", "city", "rain", "coin", "jump", "land", "swerve", "crash", "splash",
+	"horn", "click", "record", "siren", "bark", "moo", "brake", "power", "shield", "bell"]
+const LOOPS: Array[String] = ["engine", "music", "city", "rain"]
+const VOLUME := {"engine": -15.0, "music": -11.0, "city": -20.0, "rain": -12.0, "horn": -10.0, "swerve": -9.0, "click": -8.0, "siren": -12.0}
 
 var players := {}
 var muted := false
@@ -25,6 +26,11 @@ func play(sound: String) -> void:
 
 func stop(sound: String) -> void:
 	players[sound].stop()
+
+# Coins climb in pitch as the combo grows.
+func coin(multiplier: int) -> void:
+	players["coin"].pitch_scale = 1.0 + 0.12 * (multiplier - 1)
+	play("coin")
 
 func engine_pitch(speed: float) -> void:
 	players["engine"].pitch_scale = 0.75 + speed / 40.0

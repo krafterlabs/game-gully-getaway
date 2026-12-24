@@ -1,126 +1,145 @@
-# Lights, sky, road and roadside scenery. scroll() moves it all toward the camera.
+# Lights, sky, road, city zones, skyline and weather. scroll() moves it all toward the camera.
 extends Node3D
 
-const Pbr := preload("res://scripts/pbr.gd")
+const Rules := preload("res://scripts/rules.gd")
+const Look := preload("res://scripts/look.gd")
 const FONT := preload("res://fonts/display.tres")
 const ROAD_WIDTH := 7.2
 const LENGTH := 160.0
 const SEGMENT := 7.0
 const SEGMENTS := 18
-const BUILDINGS: Array[PackedScene] = [
-	preload("res://models/building_a.glb"), preload("res://models/building_b.glb"),
-	preload("res://models/building_c.glb"), preload("res://models/building_d.glb")]
+# what lines the road in each zone, in Rules.ZONES order
+const HOMES := [
+	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb"), preload("res://models/tower.glb")],
+	[preload("res://models/heritage.glb"), preload("res://models/heritage.glb"), preload("res://models/building_d.glb")],
+	[preload("res://models/shack.glb"), preload("res://models/shack.glb"), preload("res://models/building_d.glb")],
+]
 const TREES: Array[PackedScene] = [preload("res://models/tree.glb"), preload("res://models/palm.glb")]
 const LAMP := preload("res://models/lamp.glb")
 const STALL := preload("res://models/stall.glb")
 const SCOOTER := preload("res://models/scooter.glb")
 const BILLBOARD := preload("res://models/billboard.glb")
 const MILESTONE := preload("res://models/milestone.glb")
-const SIGNS: Array[String] = ["HORN OK\nPLEASE", "गरम चाय\nआगे", "SPEED\nTHRILLS", "गड्ढे\nसावधान"]
+const TOWER := preload("res://models/tower.glb")
+const ARCH := preload("res://models/arch.glb")
+const SIGNS := [["HORN OK\nPLEASE", "मुंबई\nलोकल", "BEST\nBUS"], ["दिल्ली\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
+const CURVE := 0.0016
 
-var _moving: Array[Node3D] = []
-# ground material -> metres covered by one texture tile
+var zone := 0
+var _slices: Array[Node3D] = []
 var _ground := {}
+var _labels: Array[Label3D] = []
+var _skylines: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
+var _env: Environment
+var _sun: DirectionalLight3D
+var _rain: GPUParticles3D
+var _travelled := 0.0
 
 func _ready() -> void:
 	_rng.seed = 11
-	for scene in BUILDINGS + TREES + [LAMP, STALL, SCOOTER, BILLBOARD, MILESTONE]:
-		Pbr.apply(scene)
+	for set_: Array in HOMES:
+		for scene: PackedScene in set_:
+			Look.apply(scene)
+	for scene: PackedScene in TREES + [LAMP, STALL, SCOOTER, BILLBOARD, MILESTONE, TOWER, ARCH]:
+		Look.apply(scene)
 	_sky_and_light()
 	_build_ground()
-	_skyline()
+	_build_skylines()
+	_build_rain()
 	for i in SEGMENTS:
-		_segment(-i * SEGMENT + SEGMENT * 2, i)
+		var slice := Node3D.new()
+		slice.position.z = -i * SEGMENT + SEGMENT * 2
+		slice.set_meta("index", i)
+		add_child(slice)
+		_slices.append(slice)
+		_fill(slice)
+	set_zone(0)
 
 func _sky_and_light() -> void:
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("2f6fd0")
-	sky_material.sky_horizon_color = Color("f6cf9c")
-	sky_material.ground_horizon_color = Color("f6cf9c")
-	sky_material.ground_bottom_color = Color("8a6f55")
-	sky_material.sun_angle_max = 12.0
+	sky_material.sky_top_color = Color("1f78e0")
+	sky_material.sky_horizon_color = Color("bfe3ff")
+	sky_material.ground_horizon_color = Color("bfe3ff")
+	sky_material.ground_bottom_color = Color("9a8a72")
 	var sky := Sky.new()
 	sky.sky_material = sky_material
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("e8d9cc")
-	env.ambient_light_energy = 0.75
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.1
-	env.tonemap_white = 4.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 1.1
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color("eecaa0")
-	env.fog_depth_begin = 35.0
-	env.fog_depth_end = 125.0
-	env.fog_sky_affect = 0.0
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color("dbe6f5")
+	_env.ambient_light_energy = 0.75
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = 1.1
+	_env.tonemap_white = 4.0
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.4
+	_env.glow_hdr_threshold = 1.1
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	_env.fog_light_color = Color("cfe6fb")
+	_env.fog_depth_begin = 45.0
+	_env.fog_depth_end = 135.0
+	_env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
-	world.environment = env
+	world.environment = _env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-58, -20, 0)
-	sun.light_color = Color("ffe2b8")
-	sun.light_energy = 1.7
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 55.0
-	add_child(sun)
+	_sun = DirectionalLight3D.new()
+	_sun.rotation_degrees = Vector3(-60, -22, 0)
+	_sun.light_color = Color("fff3de")
+	_sun.light_energy = 1.7
+	_sun.shadow_enabled = true
+	_sun.shadow_blur = 1.2
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 55.0
+	add_child(_sun)
 
-func _material(color: Color, rough := 0.9) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = rough
-	return material
+func _material(color: Color, rough := 0.9) -> ShaderMaterial:
+	var source := StandardMaterial3D.new()
+	source.albedo_color = color
+	source.roughness = rough
+	return Look.convert(source)
 
 func _surface(name: String, width: float, x: float, y: float, tile: float) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = load("res://art/%s_albedo.png" % name)
-	material.normal_enabled = true
-	material.normal_texture = load("res://art/%s_normal.png" % name)
-	material.roughness_texture = load("res://art/%s_rough.png" % name)
-	material.uv1_scale = Vector3(width / tile, LENGTH / tile, 1)
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var material := ShaderMaterial.new()
+	material.shader = Look.SHADER
+	material.set_shader_parameter("albedo_tex", load("res://art/%s_albedo.png" % name))
+	material.set_shader_parameter("normal_tex", load("res://art/%s_normal.png" % name))
+	material.set_shader_parameter("rough_tex", load("res://art/%s_rough.png" % name))
+	material.set_shader_parameter("normal_strength", 1.0)
+	material.set_shader_parameter("roughness", 1.0)
+	material.set_shader_parameter("uv_scale", Vector2(width / tile, LENGTH / tile))
 	_ground[material] = tile
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(width, LENGTH)
+	# enough vertices along the road for the curve to look smooth
+	mesh.subdivide_depth = 80
 	mesh.material = material
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.position = Vector3(x, y, -LENGTH / 2 + 25)
+	node.extra_cull_margin = 14.0
 	add_child(node)
 
-func _box(size: Vector3, at: Vector3, material: Material, parent: Node3D = self) -> MeshInstance3D:
+func _box(size: Vector3, at: Vector3, material: Material, parent: Node3D = self, cuts := 0) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size
+	mesh.subdivide_depth = cuts
 	mesh.material = material
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.position = at
+	node.extra_cull_margin = 14.0
 	parent.add_child(node)
-	return node
 
 func _build_ground() -> void:
 	_surface("asphalt", ROAD_WIDTH, 0, 0, 3.6)
 	for side in [-1.0, 1.0]:
 		_surface("paver", 2.8, side * (ROAD_WIDTH / 2 + 1.4), 0.1, 2.4)
 		_surface("verge", 24, side * 18.4, 0.02, 6.0)
-		_box(Vector3(0.14, 0.012, LENGTH), Vector3(side * (ROAD_WIDTH / 2 - 0.25), 0.008, -55), _material(Color("e8b31c"), 0.55))
-
-func _skyline() -> void:
-	var shades := [_material(Color("8d8fae")), _material(Color("a5919c")), _material(Color("7f93a8"))]
-	for i in 34:
-		var height := _rng.randf_range(5, 17)
-		var x := (i - 17) * 3.4 + _rng.randf()
-		if absf(x) > 7.0:
-			_box(Vector3(_rng.randf_range(2, 4), height, 2), Vector3(x, height / 2, -105 - _rng.randf() * 10), shades[i % 3])
+		_box(Vector3(0.14, 0.012, LENGTH), Vector3(side * (ROAD_WIDTH / 2 - 0.25), 0.008, -55), _material(Color("f0b91c"), 0.55), self, 80)
 
 func _prop(scene: PackedScene, at: Vector3, turn: float, parent: Node3D) -> Node3D:
 	var node: Node3D = scene.instantiate()
@@ -129,25 +148,44 @@ func _prop(scene: PackedScene, at: Vector3, turn: float, parent: Node3D) -> Node
 	parent.add_child(node)
 	return node
 
+# One horizon per zone; only the current one is shown.
+func _build_skylines() -> void:
+	for zone_index in Rules.ZONES.size():
+		var line := Node3D.new()
+		add_child(line)
+		_skylines.append(line)
+		for i in 18:
+			var x := (i - 8.5) * 6.0 + _rng.randf_range(-1.5, 1.5)
+			if absf(x) < 8.0:
+				continue
+			var scene: PackedScene = TOWER if zone_index == 0 else HOMES[zone_index][0]
+			var node := _prop(scene, Vector3(x, 0, -100 - _rng.randf() * 18), _rng.randf() * TAU, line)
+			var size := _rng.randf_range(0.6, 1.3) if zone_index == 0 else _rng.randf_range(1.4, 2.6)
+			node.scale = Vector3.ONE * size
+		if zone_index == 1:
+			_prop(ARCH, Vector3(0, 0, -112), 0, line).scale = Vector3.ONE * 1.6
+
 # One slice of road: lane dashes, painted kerb, and things beside it.
-func _segment(z: float, index: int) -> void:
-	var slice := Node3D.new()
-	slice.position.z = z
-	add_child(slice)
-	_moving.append(slice)
+func _fill(slice: Node3D) -> void:
+	for child in slice.get_children():
+		_labels.erase(child.get_node_or_null("Sign"))
+		slice.remove_child(child)
+		child.queue_free()
+	var index: int = slice.get_meta("index")
 	var white := _material(Color("e9e6dc"), 0.55)
 	var dark := _material(Color("222328"), 0.7)
 	for side in [-1.0, 1.0]:
 		var facing := 0.0 if side < 0 else PI
-		_box(Vector3(0.12, 0.012, 2.4), Vector3(side * 1.1, 0.008, 0), white, slice)
+		_box(Vector3(0.12, 0.012, 2.4), Vector3(side * 1.1, 0.008, 0), white, slice, 3)
 		for k in 4:
 			_box(Vector3(0.3, 0.3, SEGMENT / 4), Vector3(side * (ROAD_WIDTH / 2 + 0.15), 0.06, -SEGMENT / 2 + (k + 0.5) * SEGMENT / 4),
 				white if k % 2 == 0 else dark, slice)
-		_prop(BUILDINGS[_rng.randi_range(0, BUILDINGS.size() - 1)],
-			Vector3(side * _rng.randf_range(8.6, 9.6), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
+		var homes: Array = HOMES[zone]
+		_prop(homes[_rng.randi_range(0, homes.size() - 1)],
+			Vector3(side * _rng.randf_range(8.8, 9.8), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
 		match (index + (1 if side > 0 else 0)) % 6:
 			0, 3:
-				_prop(TREES[_rng.randi_range(0, 1)], Vector3(side * 5.6, 0.1, 2.6), _rng.randf() * TAU, slice)
+				_prop(TREES[1 if zone == 0 else 0], Vector3(side * 5.6, 0.1, 2.6), _rng.randf() * TAU, slice)
 			1:
 				_prop(LAMP, Vector3(side * 4.4, 0.1, 0), facing, slice)
 			2:
@@ -157,12 +195,14 @@ func _segment(z: float, index: int) -> void:
 				_prop(LAMP, Vector3(side * 4.4, 0.1, 0), facing, slice)
 				_prop(MILESTONE, Vector3(side * 4.3, 0.1, 2.4), 0, slice)
 			5:
-				_sign(Vector3(side * 6.0, 0.1, 0), SIGNS[_rng.randi_range(0, SIGNS.size() - 1)], slice)
+				_sign(Vector3(side * 6.0, 0.1, 0), SIGNS[zone][_rng.randi_range(0, 2)], slice)
 
 func _sign(at: Vector3, text: String, parent: Node3D) -> void:
 	var board := _prop(BILLBOARD, at, -PI / 2, parent)
 	var label := Label3D.new()
+	label.name = "Sign"
 	label.text = text
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.font = FONT
 	label.font_size = 96
 	label.pixel_size = 0.0055
@@ -172,11 +212,68 @@ func _sign(at: Vector3, text: String, parent: Node3D) -> void:
 	label.rotation.y = PI / 2
 	label.position = Vector3(0.09, 3.1, 0)
 	board.add_child(label)
+	_labels.append(label)
+
+func _build_rain() -> void:
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.015, 0.5, 0.015)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.8, 0.88, 1.0, 0.55)
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop.material = paint
+	var fall := ParticleProcessMaterial.new()
+	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	fall.emission_box_extents = Vector3(9, 0.5, 14)
+	fall.direction = Vector3(0.1, -1, 0.2)
+	fall.spread = 2.0
+	fall.initial_velocity_min = 22.0
+	fall.initial_velocity_max = 28.0
+	_rain = GPUParticles3D.new()
+	_rain.process_material = fall
+	_rain.draw_pass_1 = drop
+	_rain.amount = 500
+	_rain.lifetime = 0.6
+	_rain.position = Vector3(0, 11, -8)
+	_rain.emitting = false
+	add_child(_rain)
+
+func set_rain(on: bool) -> void:
+	_rain.emitting = on
+	_sun.light_energy = 0.7 if on else 1.7
+	_env.fog_light_color = Color("8d9bab") if on else Color("cfe6fb")
+	_env.fog_depth_end = 90.0 if on else 135.0
+	_env.fog_sky_affect = 0.8 if on else 0.0
+
+# New slices take the new look as they wrap round, so the city changes as you drive into it.
+func set_zone(value: int) -> void:
+	zone = value
+	for i in _skylines.size():
+		_skylines[i].visible = i == value
+
+func reset() -> void:
+	set_rain(false)
+	_travelled = 0.0
+	if zone != 0:
+		set_zone(0)
+		for slice in _slices:
+			_fill(slice)
 
 func scroll(step: float) -> void:
-	for material: StandardMaterial3D in _ground:
-		material.uv1_offset.y = fposmod(material.uv1_offset.y - step / _ground[material], 1.0)
-	for node in _moving:
-		node.position.z += step
-		if node.position.z > 3 * SEGMENT:
-			node.position.z -= SEGMENT * SEGMENTS
+	_travelled += step
+	var curve := CURVE * sin(_travelled / 130.0)
+	RenderingServer.global_shader_parameter_set("road_curve", curve)
+	for material: ShaderMaterial in _ground:
+		var now: float = material.get_shader_parameter("scroll") if material.get_shader_parameter("scroll") != null else 0.0
+		material.set_shader_parameter("scroll", fposmod(now - step / _ground[material], 1.0))
+	for slice in _slices:
+		slice.position.z += step
+		if slice.position.z > 3 * SEGMENT:
+			slice.position.z -= SEGMENT * SEGMENTS
+			_fill(slice)
+	# text is not drawn by the bend shader, so it is moved to match
+	for label in _labels:
+		var board: Node3D = label.get_parent()
+		var ahead := minf(board.global_position.z, 0.0)
+		label.global_position.x = board.global_position.x + curve * ahead * ahead + (0.09 if board.global_position.x < 0 else 0.09)
+		label.global_position.z = board.global_position.z + 0.1

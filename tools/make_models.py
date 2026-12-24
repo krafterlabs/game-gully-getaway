@@ -346,6 +346,204 @@ MODELS = {
 }
 
 
+def suv(colour, beacon=None, stripe=None):
+    black, glass = mat("15151a", 0.9), mat("5d7f99", 0.08, 0.5)
+    box((1.6, 2.6, 0.62), (0, 0, 0.72), mat(colour, 0.25, 0.3), 0.2)
+    box((1.48, 1.55, 0.6), (0, -0.2, 1.3), mat(colour, 0.25, 0.3), 0.22)
+    for y in (0.59, -0.99):
+        box((1.3, 0.05, 0.38), (0, y, 1.34), glass, 0.01)
+    for x in (-0.75, 0.75):
+        box((0.05, 1.2, 0.34), (x, -0.2, 1.36), glass, 0.01)
+        for y in (-0.85, 0.85):
+            wheel(x * 1.05, y, 0.36, 0.26)
+    if stripe:
+        box((1.63, 2.4, 0.16), (0, 0, 0.74), mat(stripe, 0.4), 0.02)
+    if beacon:
+        for x, c in ((-0.28, "ff2418"), (0.28, "1f5bff")):
+            box((0.42, 0.22, 0.15), (x, -0.1, 1.68), mat(c, 0.2, 0.0, 3.0), 0.05)
+    for x in (-0.6, 0.6):
+        box((0.26, 0.05, 0.16), (x, -1.31, 0.82), mat("ff3020", 0.3, 0.0, 1.6), 0.02)
+        box((0.28, 0.05, 0.16), (x, 1.31, 0.82), mat("fff3c0", 0.2, 0.0, 1.5), 0.02)
+    box((0.6, 0.03, 0.18), (0, -1.31, 0.6), mat("ffc400", 0.5), 0.0)
+
+
+def taxi():
+    suv("1b1d22", stripe="ffc400")
+    box((0.5, 0.25, 0.16), (0, -0.1, 1.68), mat("ffc400", 0.3, 0.0, 1.2), 0.05)
+
+
+def police():
+    suv("f2f2ee", beacon=True, stripe="1f3a93")
+
+
+def vip():
+    suv("0d0e12", beacon=True)
+    for x in (-0.7, 0.7):
+        cyl(0.012, 0.45, (x, 1.1, 1.25), mat("c9ccd1", 0.3, 0.9), 6)
+        box((0.02, 0.24, 0.16), (x, 1.0, 1.4), mat("ff7a00" if x < 0 else "138808", 0.6), 0.0)
+
+
+def car():
+    suv("d62828")
+
+
+def erickshaw():
+    body, roof, black = mat("1565c0", 0.35, 0.15), mat("eceff1", 0.4), mat("1b1d22", 0.8)
+    glass = mat("8fd3ff", 0.08, 0.4)
+    box((1.3, 1.9, 0.36), (0, -0.1, 0.55), body, 0.14)
+    box((0.7, 0.5, 0.8), (0, 0.95, 0.85), body, 0.2)
+    box((1.34, 1.9, 0.1), (0, -0.05, 2.02), roof, 0.05)
+    for x in (-0.6, 0.6):
+        for y in (-0.95, -0.1, 0.8):
+            cyl(0.035, 1.3, (x, y, 1.36), mat("c9ccd1", 0.25, 1.0), 10)
+        box((0.1, 0.62, 0.4), (x, -0.62, 0.85), body, 0.04)
+        wheel(x * 1.08, -0.6, 0.3, 0.18)
+    wheel(0, 0.98, 0.3, 0.14)
+    box((1.0, 0.04, 0.6), (0, 0.72, 1.45), glass, 0.01)
+    box((0.9, 0.34, 0.14), (0, -0.62, 0.9), mat("c62828", 0.7), 0.06)
+    box((0.4, 0.24, 0.45), (0, 0.2, 1.1), mat("ff8f00", 0.8), 0.08)
+    ball(0.17, (0, 0.2, 1.5), mat("b9784f", 0.7))
+    box((0.5, 0.03, 0.17), (0, -1.07, 0.5), mat("2e7d32", 0.5), 0.0)
+    for x in (-0.45, 0.45):
+        box((0.2, 0.05, 0.12), (x, -1.07, 0.66), mat("ff3020", 0.3, 0.0, 1.6), 0.02)
+
+
+def bike():
+    red, black, chrome = mat("c8222c", 0.25, 0.25), mat("15151a", 0.9), mat("d8dbe0", 0.2, 1.0)
+    wheel(0, 0.72, 0.34, 0.14)
+    wheel(0, -0.68, 0.34, 0.18)
+    box((0.3, 0.9, 0.24), (0, 0.02, 0.68), red, 0.1)
+    box((0.26, 0.55, 0.12), (0, -0.45, 0.82), black, 0.05)
+    box((0.22, 0.4, 0.28), (0, 0.06, 0.45), mat("5b626d", 0.3, 0.9), 0.05)
+    cyl(0.06, 0.8, (0.16, -0.5, 0.36), chrome, 12, (math.radians(84), 0, 0))
+    cyl(0.04, 0.75, (0, 0.62, 0.66), chrome, 10, (math.radians(24), 0, 0))
+    box((0.72, 0.05, 0.05), (0, 0.45, 1.05), black, 0.02)
+    ball(0.11, (0, 0.58, 0.94), mat("fff3c0", 0.2, 0.0, 2.0))
+    box((0.2, 0.05, 0.1), (0, -0.9, 0.82), mat("ff3020", 0.3, 0.0, 2.0), 0.02)
+    jacket, jeans = mat("14532d", 0.7), mat("2a4a78", 0.8)
+    box((0.42, 0.34, 0.6), (0, -0.2, 1.3), jacket, 0.14, (math.radians(-16), 0, 0))
+    ball(0.22, (0, -0.06, 1.8), mat("ffc400", 0.2, 0.2))
+    box((0.3, 0.06, 0.1), (0, 0.14, 1.8), mat("1b2a3a", 0.08, 0.6), 0.02)
+    for x in (-0.19, 0.19):
+        box((0.14, 0.5, 0.15), (x, -0.12, 0.95), jeans, 0.05, (math.radians(14), 0, 0))
+        box((0.13, 0.15, 0.45), (x, 0.14, 0.72), jeans, 0.05)
+        box((0.1, 0.55, 0.1), (x * 1.5, 0.12, 1.35), jacket, 0.04, (math.radians(-18), 0, 0))
+
+
+def dog():
+    hide, dark = mat("c8a165", 0.9), mat("6b4428", 0.9)
+    box((0.62, 0.28, 0.3), (0, 0, 0.45), hide, 0.11)
+    box((0.26, 0.24, 0.26), (0.38, 0, 0.66), hide, 0.09)
+    box((0.18, 0.14, 0.12), (0.54, 0, 0.6), dark, 0.04)
+    for y in (-0.09, 0.09):
+        box((0.07, 0.08, 0.15), (0.32, y * 1.3, 0.83), dark, 0.03)
+        for x in (-0.22, 0.22):
+            cyl(0.045, 0.34, (x, y, 0.18), hide, 8)
+    cyl(0.03, 0.34, (-0.38, 0, 0.64), hide, 8, (0, math.radians(-40), 0))
+
+
+def bouncer():
+    cyl(0.62, 0.9, (0, 0, 0.62), mat("ff7a00", 0.4), 24, (0, math.pi / 2, 0), bevel=0.12)
+    for x in (-0.24, 0.24):
+        ring(0.63, 0.05, (x, 0, 0.62), mat("fff8e7", 0.4), (0, math.pi / 2, 0))
+
+
+def cone():
+    cyl(0.28, 0.75, (0, 0, 0.42), mat("ff6a00", 0.45), 16, top=0.04)
+    ring(0.17, 0.03, (0, 0, 0.45), mat("fff8e7", 0.4))
+    box((0.6, 0.6, 0.08), (0, 0, 0.04), mat("1b1d22", 0.9), 0.02)
+
+
+def signal():
+    steel = mat("39414d", 0.4, 0.8)
+    for x in (-4.0, 4.0):
+        cyl(0.09, 4.4, (x, 0, 2.2), steel, 10)
+    box((8.1, 0.14, 0.14), (0, 0, 4.4), steel, 0.02)
+    for x in (-2.2, 0, 2.2):
+        box((0.36, 0.3, 0.9), (x, 0, 3.9), mat("15151a", 0.6), 0.06)
+
+
+def pickup(colour, shape):
+    glow = mat(colour, 0.2, 0.3, 1.4)
+    ring(0.5, 0.05, (0, 0, 0), mat("fff8e7", 0.2, 0.0, 0.8), (math.pi / 2, 0, 0))
+    shape(glow)
+
+
+def magnet_shape(m):
+    for x in (-0.18, 0.18):
+        box((0.14, 0.14, 0.38), (x, 0, 0.04), m, 0.03)
+        box((0.14, 0.15, 0.12), (x, 0, 0.27), mat("e9ecef", 0.2, 0.9), 0.02)
+    box((0.5, 0.14, 0.14), (0, 0, -0.18), m, 0.05)
+
+
+def shield_shape(m):
+    cyl(0.3, 0.12, (0, 0, 0.04), m, 6, (math.pi / 2, 0, 0), bevel=0.04)
+
+
+def bolt_shape(m):
+    box((0.18, 0.12, 0.42), (0.07, 0, 0.14), m, 0.02, (0, math.radians(32), 0))
+    box((0.18, 0.12, 0.42), (-0.07, 0, -0.14), m, 0.02, (0, math.radians(32), 0))
+
+
+def double_shape(m):
+    for x, z in ((-0.11, 0.08), (0.11, -0.08)):
+        cyl(0.22, 0.09, (x, x * 0.3, z), m, 20, (math.pi / 2, 0, 0), bevel=0.02)
+
+
+def hop_shape(m):
+    for z in (-0.2, 0.0, 0.2):
+        ring(0.2, 0.045, (0, 0, z), m)
+
+
+def shack():
+    random.seed(21)
+    walls = ("3f88a8", "b5654a", "8f9a6a", "c9a15c")
+    for i, y in enumerate((-0.8, 0.75)):
+        h = random.uniform(1.4, 2.0)
+        box((1.9, 1.45, h), (0, y, h / 2), mat(walls[i], 0.9, kind="plaster"), 0.03)
+        box((2.2, 1.62, 0.07), (0.1, y, h + 0.08), mat("8b9097", 0.5, 0.75), 0.01, (0, math.radians(7), 0))
+        box((0.05, 0.45, 0.9), (0.96, y - 0.3, 0.45), mat("26313d", 0.6), 0.0)
+        box((0.05, 0.4, 0.36), (0.96, y + 0.35, 1.0), mat("ffd98a", 0.3, 0.0, 0.6), 0.0)
+        box((0.5, 0.5, 0.3), (-0.2, y, h + 0.3), mat(walls[(i + 2) % 4], 0.8), 0.06)
+    cyl(0.3, 0.5, (-0.5, -0.8, 2.45), mat("1f5bbf", 0.5), 12, bevel=0.04)
+    box((0.03, 2.9, 0.02), (1.15, 0, 1.75), mat("1b1d22", 0.8), 0.0)
+    for k in range(6):
+        box((0.02, 0.26, 0.34), (1.15, -1.1 + k * 0.42, 1.56), mat(random.choice(("e8407a", "ffc400", "2a9d8f", "f4f1e8")), 0.8), 0.0)
+
+
+def heritage():
+    stone, pale = mat("b5573a", 0.85, kind="plaster"), mat("ecd9b8", 0.8, kind="plaster")
+    box((2.2, 3.6, 3.2), (0, 0, 1.6), stone, 0.05)
+    box((2.4, 3.8, 0.2), (0, 0, 3.28), pale, 0.03)
+    for y in (-1.2, 0, 1.2):
+        box((0.08, 0.7, 1.0), (1.12, y, 0.55), mat("3a2418", 0.8), 0.02)
+        cyl(0.35, 0.08, (1.12, y, 1.05), mat("3a2418", 0.8), 20, (0, math.pi / 2, 0))
+        box((0.08, 0.5, 0.7), (1.12, y, 2.3), mat("52708f", 0.12, 0.6), 0.02)
+        ring(0.3, 0.05, (1.13, y, 2.62), pale, (0, math.pi / 2, 0))
+    for y in (-1.45, 1.45):
+        cyl(0.34, 0.6, (0, y, 3.65), pale, 10)
+        ball(0.42, (0, y, 4.05), pale, 3, (1, 1, 0.9))
+        cyl(0.04, 0.35, (0, y, 4.55), mat("c9a227", 0.3, 0.9), 8, top=0.0)
+
+
+def tower():
+    box((3.0, 3.0, 11.0), (0, 0, 5.5), mat("4d7ea8", 0.12, 0.7), 0.1)
+    for i in range(12):
+        box((3.08, 3.08, 0.12), (0, 0, 0.6 + i * 0.9), mat("dfe6ee", 0.5), 0.0)
+    box((1.6, 1.6, 1.0), (0, 0, 11.5), mat("8b9097", 0.5, 0.75), 0.1)
+    cyl(0.05, 2.0, (0, 0, 13.0), mat("c9ccd1", 0.3, 0.9), 8)
+
+
+def arch():
+    stone = mat("d8b98a", 0.85, kind="plaster")
+    for x in (-3.0, 3.0):
+        box((2.4, 2.4, 7.0), (x, 0, 3.5), stone, 0.08)
+    box((8.4, 2.4, 2.0), (0, 0, 8.0), stone, 0.08)
+    ring(1.8, 0.35, (0, 0, 6.6), stone, (math.pi / 2, 0, 0))
+    box((9.0, 2.8, 0.35), (0, 0, 9.15), stone, 0.05)
+    box((5.0, 2.0, 0.9), (0, 0, 9.75), stone, 0.08)
+
+
 def export(name, build):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATERIALS.clear()
@@ -357,6 +555,15 @@ def export(name, build):
     bpy.ops.object.join()
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"))
+
+
+MODELS.update({
+    "taxi": taxi, "police": police, "vip": vip, "car": car, "erickshaw": erickshaw, "bike": bike, "dog": dog,
+    "bouncer": bouncer, "cone": cone, "signal": signal, "shack": shack, "heritage": heritage, "tower": tower, "arch": arch,
+    "magnet": lambda: pickup("e63946", magnet_shape), "shield": lambda: pickup("2a9dff", shield_shape),
+    "nitro": lambda: pickup("ffd000", bolt_shape), "double": lambda: pickup("ffae00", double_shape),
+    "autohop": lambda: pickup("3ddc84", hop_shape),
+})
 
 
 if __name__ == "__main__":

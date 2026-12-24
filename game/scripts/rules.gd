@@ -5,30 +5,67 @@ const LANES := 3
 const LANE_WIDTH := 2.2
 const START_SPEED := 12.0
 const MAX_SPEED := 30.0
-const BLOCKERS: Array[String] = ["barricade", "truck", "cow"]
-# half length along the road, per obstacle
-const HALF_LENGTH := {"pothole": 0.7, "barricade": 0.6, "truck": 2.1, "cow": 0.5}
 const INTERSTITIAL_EVERY := 3
+const ZONE_LENGTH := 500.0
+const ZONES: Array[String] = ["Mumbai", "Delhi", "Basti"]
+const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "animals", "signal", "diversion"]
+const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
+const COMBO_WINDOW := 2.0
+
+# half: half length along the road. top: hop higher than this to clear it.
+const OBSTACLES := {
+	"pothole": {"half": 0.7, "top": 0.35},
+	"dog": {"half": 0.4, "top": 0.7},
+	"cone": {"half": 0.3, "top": 0.8},
+	"barricade": {"half": 0.6, "top": 9.0},
+	"bouncer": {"half": 0.6, "top": 9.0},
+	"cow": {"half": 0.5, "top": 9.0},
+	"taxi": {"half": 1.3, "top": 9.0},
+	"police": {"half": 1.3, "top": 9.0},
+	"vip": {"half": 1.3, "top": 9.0},
+	"truck": {"half": 2.1, "top": 9.0},
+}
+const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "cow", "taxi", "taxi", "dog", "bouncer"]
 
 static func speed_at(distance: float) -> float:
-	return minf(START_SPEED + distance * 0.02, MAX_SPEED)
+	return minf(START_SPEED + distance * 0.015, MAX_SPEED)
+
+static func zone_at(distance: float) -> int:
+	return int(distance / ZONE_LENGTH) % ZONES.size()
 
 # One row: lane -> obstacle kind. At least one lane is always left empty.
-static func make_row(rng: RandomNumberGenerator) -> Dictionary:
+static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
+	if event == "coins":
+		return {}
+	if event == "animals":
+		return {rng.randi_range(0, LANES - 1): "dog" if rng.randf() < 0.6 else "cow"}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
 	for lane in LANES:
-		if lane != free and rng.randf() < 0.65:
-			var roll := rng.randf()
-			row[lane] = "pothole" if roll < 0.55 else BLOCKERS[rng.randi_range(0, BLOCKERS.size() - 1)]
+		if lane == free or rng.randf() >= 0.65:
+			continue
+		var kind: String = COMMON[rng.randi_range(0, COMMON.size() - 1)]
+		if event == "monsoon" and rng.randf() < 0.7:
+			kind = "pothole"
+		elif event == "police":
+			kind = "police" if rng.randf() < 0.5 else "cone"
+		elif event == "vip":
+			kind = "vip"
+		row[lane] = kind
 	return row
 
 # Time between rows stays roughly constant as speed rises.
 static func row_gap(speed: float) -> float:
-	return speed * 0.9
+	return speed * 0.95
 
-static func hits(kind: String, height: float) -> bool:
-	return height < (0.35 if kind == "pothole" else 1.7)
+# Is a vehicle of this hop height touching the obstacle? lift is the obstacle's own bounce.
+static func hits(kind: String, height: float, lift := 0.0) -> bool:
+	if lift > 1.7:
+		return false
+	return height < OBSTACLES[kind]["top"]
+
+static func multiplier(streak: int) -> int:
+	return mini(1 + streak / 5, 5)
 
 static func interstitial_due(finished_runs: int) -> bool:
 	return finished_runs > 0 and finished_runs % INTERSTITIAL_EVERY == 0
