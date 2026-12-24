@@ -5,24 +5,11 @@ const LANES := 3
 const LANE_WIDTH := 2.2
 const START_SPEED := 12.0
 const MAX_SPEED := 30.0
-const INTERSTITIAL_EVERY := 3
 const ZONE_LENGTH := 500.0
 const ZONES: Array[String] = ["Mumbai", "Delhi", "Basti"]
 const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "animals", "signal", "diversion"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
-const SHIELD_PRICE := 150
-const CONTINUE_PRICE := 200
-const REMOVE_ADS := "remove_ads"
-# Play product id -> what it gives. Money prices are set in Play Console.
-const PACKS := {
-	"coins_1": {"coins": 1000, "shields": 0, "no_ads": false, "gold": false},
-	"coins_2": {"coins": 5500, "shields": 3, "no_ads": false, "gold": false},
-	"coins_3": {"coins": 16000, "shields": 10, "no_ads": false, "gold": false},
-	"coins_4": {"coins": 75000, "shields": 50, "no_ads": true, "gold": false},
-	"coins_5": {"coins": 450000, "shields": 200, "no_ads": true, "gold": true},
-}
-
 # half: half length along the road. top: hop higher than this to clear it.
 const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
@@ -39,7 +26,14 @@ const OBSTACLES := {
 	"rickshaw": {"half": 1.2, "top": 9.0},
 	"erickshaw": {"half": 1.2, "top": 9.0},
 	"bike": {"half": 1.0, "top": 9.0},
+	# a car carrier with its ramp down: drive up it and ride the deck
+	"carrier": {"half": 4.5, "top": 9.0},
 }
+const RAMP_LENGTH := 4.0
+const DECK_HEIGHT := 1.6
+# how far below the deck a vehicle may be and still be carried up rather than crash
+const DECK_REACH := 1.0
+const CARRIER_CHANCE := 0.1
 # anything with wheels that can drive, change lane or pull out from the kerb
 const TRAFFIC: Array[String] = ["taxi", "car", "rickshaw", "erickshaw", "bike", "truck"]
 # what two lanes of a blockade are made of
@@ -78,11 +72,17 @@ static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
 		elif event == "vip":
 			kind = "vip"
 		row[lane] = kind
+	if event == "" and not row.is_empty() and rng.randf() < CARRIER_CHANCE:
+		row[row.keys()[rng.randi_range(0, row.size() - 1)]] = "carrier"
 	return row
 
 # Time between rows stays roughly constant as speed rises.
 static func row_gap(speed: float) -> float:
 	return speed * 0.95
+
+# Height of a carrier's surface, `along` metres from the foot of its ramp.
+static func deck_height(along: float) -> float:
+	return DECK_HEIGHT * clampf(along / RAMP_LENGTH, 0.0, 1.0)
 
 # Is a vehicle of this hop height touching the obstacle? lift is the obstacle's own bounce.
 static func hits(kind: String, height: float, lift := 0.0) -> bool:
@@ -92,6 +92,3 @@ static func hits(kind: String, height: float, lift := 0.0) -> bool:
 
 static func multiplier(streak: int) -> int:
 	return mini(1 + streak / 5, 5)
-
-static func interstitial_due(finished_runs: int) -> bool:
-	return finished_runs > 0 and finished_runs % INTERSTITIAL_EVERY == 0

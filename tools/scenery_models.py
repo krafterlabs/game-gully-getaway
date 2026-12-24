@@ -235,3 +235,59 @@ def dog(mat):
         kit.tube([(0.505, y * 0.072, 0.77), (0.525, y * 0.075, 0.77)], 0.016, mat("161210", 0.2))
         flesh(dark, [((0.39, y * 0.09, 0.83), (0.04, 0.035, 0.085))], [], 0.012)
     kit.tube([(-0.3, 0, 0.52), (-0.45, 0, 0.66), (-0.41, 0, 0.82)], 0.028, hide, curved=True)
+
+
+def cylinder(radius, z0, z1, material, sides=20, x=0.0, y=0.0):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=radius, depth=z1 - z0, location=(x, y, (z0 + z1) / 2))
+    bpy.context.object.data.materials.append(material)
+
+
+def slab_tower(mat):
+    """A blue glass office tower with floor bands, fins and a stepped crown."""
+    glass, band = mat("2f6f9e", 0.08, 0.85), mat("e3ebf2", 0.35, 0.4)
+    box(-2.8, 2.8, -2.8, 2.8, 0, 22, glass)
+    for i in range(1, 20):
+        z = i * 1.1
+        box(-2.86, 2.86, -2.86, 2.86, z, z + 0.13, band)
+    for t in (-1.9, -0.95, 0.0, 0.95, 1.9):
+        for x0, x1, y0, y1 in ((t - 0.04, t + 0.04, -2.92, -2.86), (t - 0.04, t + 0.04, 2.86, 2.92),
+                               (-2.92, -2.86, t - 0.04, t + 0.04), (2.86, 2.92, t - 0.04, t + 0.04)):
+            box(x0, x1, y0, y1, 0, 22, band)
+    box(-2.2, 2.2, -2.2, 2.2, 22, 24.5, glass)
+    box(-2.3, 2.3, -2.3, 2.3, 24.5, 24.8, band)
+    box(-1.2, 1.2, -1.2, 1.2, 24.8, 26.4, mat("8b97a6", 0.4, 0.7))
+    cylinder(0.09, 26.4, 31, band, 8)
+
+
+def round_tower(mat):
+    """A teal cylinder with a ring at every floor, a dome and a mast."""
+    glass, band = mat("1f8a8c", 0.08, 0.85), mat("f1efe6", 0.4, 0.2)
+    cylinder(2.5, 0, 26, glass)
+    for i in range(1, 22):
+        cylinder(2.6, i * 1.2, i * 1.2 + 0.16, band)
+    cylinder(2.0, 26, 27.4, glass)
+    cylinder(2.15, 27.4, 27.7, band)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=1.6, location=(0, 0, 27.6))
+    bpy.context.object.data.materials.append(glass)
+    cylinder(0.07, 29.0, 33, band, 8)
+
+
+def stepped_tower(mat):
+    """Sandstone setbacks with window strips and a gold finial."""
+    stone, glass = mat("e2b98a", 0.8, kind="plaster"), mat("2c4a63", 0.08, 0.8)
+    trim = mat("f7ead2", 0.6)
+    z = 0.0
+    for half, height in ((3.0, 11.0), (2.3, 7.0), (1.6, 5.0)):
+        box(-half, half, -half, half, z, z + height, stone)
+        steps = int(half * 2 / 1.1)
+        for k in range(steps):
+            t = -half + (k + 0.5) * (half * 2 / steps)
+            for x0, x1, y0, y1 in ((t - 0.22, t + 0.22, -half - 0.03, -half), (t - 0.22, t + 0.22, half, half + 0.03),
+                                   (-half - 0.03, -half, t - 0.22, t + 0.22), (half, half + 0.03, t - 0.22, t + 0.22)):
+                box(x0, x1, y0, y1, z + 0.6, z + height - 0.6, glass)
+        for i in range(1, int(height / 1.4) + 1):
+            box(-half - 0.06, half + 0.06, -half - 0.06, half + 0.06, z + i * 1.4 - 0.1, z + i * 1.4, trim)
+        z += height
+        box(-half - 0.15, half + 0.15, -half - 0.15, half + 0.15, z, z + 0.25, trim)
+    cylinder(0.9, z + 0.25, z + 1.4, stone, 12)
+    cylinder(0.08, z + 1.4, z + 4.0, mat("c9a227", 0.3, 0.9), 8)

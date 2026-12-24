@@ -29,16 +29,15 @@ export/android/debug_keystore_user = "androiddebugkey"
 export/android/debug_keystore_pass = "android"
 SETTINGS
 
+# shown in Settings: what this build is and when it was made
+printf '%s %s\n' "$(date -u +%Y-%m-%d)" "$(git rev-parse --short HEAD 2>/dev/null || echo local)" >game/build.txt
+
 [ -d game/android/build ] || install_template=--install-android-build-template
 
 case "$kind" in
   debug) "$godot" --headless --path game ${install_template:-} --export-debug Android ../build/gaddha-rush.apk ;;
   release)
     : "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:?}" "${GODOT_ANDROID_KEYSTORE_RELEASE_USER:?}" "${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:?}"
-    if grep -q 'ca-app-pub-3940256099942544' game/ads.cfg game/project.godot; then
-      echo "Test ad IDs are still in place. Put your own in game/ads.cfg and game/project.godot." >&2
-      exit 1
-    fi
     if grep -qE '\[(LEGAL NAME|CONTACT EMAIL)\]' game/legal.txt; then
       echo "Fill in your legal name and contact email in game/legal.txt and docs/legal/." >&2
       exit 1

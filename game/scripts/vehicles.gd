@@ -1,16 +1,16 @@
 # The vehicles a player can pick, and how each one moves.
 extends RefCounted
 
-# coins or goal (metres in one run) unlocks it for free; product is the Play Store item.
+# Collected coins or goal (metres in one run) unlock it.
 const ALL := {
 	"Auto": {"scene": preload("res://models/rickshaw.glb"), "steer": 14.0, "hop": 9.5, "lean": 0.012, "turn": 0.02,
-		"coins": 0, "goal": 0, "product": "", "perk": "Near miss pays double"},
+		"coins": 0, "goal": 0, "perk": "Near miss pays double"},
 	"E-rickshaw": {"scene": preload("res://models/erickshaw.glb"), "steer": 12.0, "hop": 9.2, "lean": 0.02, "turn": 0.015,
-		"coins": 300, "goal": 800, "product": "vehicle_erickshaw", "perk": "Boosters last longer"},
+		"coins": 300, "goal": 800, "perk": "Boosters last longer"},
 	"Car": {"scene": preload("res://models/car.glb"), "steer": 15.0, "hop": 9.4, "lean": 0.006, "turn": 0.025,
-		"coins": 1500, "goal": 2000, "product": "vehicle_car", "perk": "Starts with a shield"},
+		"coins": 1500, "goal": 2000, "perk": "Starts with a shield"},
 	"Bike": {"scene": preload("res://models/bike.glb"), "steer": 18.0, "hop": 10.0, "lean": -0.035, "turn": 0.012,
-		"coins": 3000, "goal": 3500, "product": "vehicle_bike", "perk": "+1 on every coin"},
+		"coins": 3000, "goal": 3500, "perk": "+1 on every coin"},
 }
 
 # Turns every wheel node by the distance covered; the radius is the height of its axle.

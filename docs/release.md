@@ -12,30 +12,18 @@ The `android` workflow tests the game and uploads a debug APK on every pull requ
 
 ## Only you can do
 
-1. Create a Google Play developer account (one-time fee) and an AdMob account.
-2. Put your AdMob app ID in `game/project.godot` and your ad unit IDs in `game/ads.cfg`.
-3. Create a signing key once, and keep it safe and out of git:
+1. Create a Google Play developer account (one-time fee).
+2. Create a signing key once, and keep it safe and out of git:
    ```bash
    keytool -genkeypair -v -keystore gaddha-release.keystore -alias gaddha -keyalg RSA -keysize 2048 -validity 10000
    ```
-4. Build the bundle Play wants:
+3. Build the bundle Play wants:
    ```bash
    sh scripts/build-android.sh release
    ```
-5. Host the [privacy policy](privacy-policy.md), fill in Play's data safety and content rating forms, and upload screenshots.
-6. Create these one-time products in Play Console, with your prices. IDs must match exactly.
+4. Host the [privacy policy](privacy-policy.md), fill in Play's data safety (no data collected) and content rating forms, and upload screenshots.
+5. New personal accounts must run a closed test before going public. Check Play Console for the current rule.
 
-   | ID | Suggested price | Gives |
-   | --- | --- | --- |
-   | `remove_ads` | ₹149 | no ads |
-   | `coins_1` | ₹49 | 1,000 coins |
-   | `coins_2` | ₹199 | 5,500 coins, 3 shields |
-   | `coins_3` | ₹499 | 16,000 coins, 10 shields |
-   | `coins_4` | ₹1,999 | 75,000 coins, 50 shields, no ads |
-   | `coins_5` | ₹9,999 | 450,000 coins, 200 shields, no ads, gold paint |
-   | `vehicle_erickshaw`, `vehicle_car`, `vehicle_bike` | ₹29 to ₹199 | that vehicle |
-
-7. Buy each product once with a licence tester account before going public.
-8. New personal accounts must run a closed test before going public. Check Play Console for the current rule.
+The game has no ads or purchases, so it earns nothing as built. Both were removed after version 0.1; see the history of `feat/1-first-playable` to bring them back.
 
 The package name `com.krafterlabs.gaddharush` cannot change after the first upload. Raise `version/code` in `game/export_presets.cfg` for each upload.

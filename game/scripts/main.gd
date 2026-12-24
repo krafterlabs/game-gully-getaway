@@ -2,7 +2,6 @@
 extends Node3D
 
 const Rules := preload("res://scripts/rules.gd")
-const Ads := preload("res://scripts/ads.gd")
 const Audio := preload("res://scripts/audio.gd")
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -12,8 +11,8 @@ const Vehicles := preload("res://scripts/vehicles.gd")
 const Look := preload("res://scripts/look.gd")
 const Scores := preload("res://scripts/scores.gd")
 const I18n := preload("res://scripts/i18n.gd")
-const Shop := preload("res://scripts/shop.gd")
 const HOME_Z := -4.0
+const CAMERA_AT := Vector3(0, 4.7, 7.2)
 const BONUS_EVERY := 500.0
 const BONUS_COINS := 50
 const UNTIL_HIT := 1e9
@@ -23,10 +22,13 @@ const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police"
 const EVENT_SECONDS := 11.0
 const BRAKE_SECONDS := 2.0
 
-enum State { HOME, RUNNING, PAUSED, CRASHED, AD }
+enum State { HOME, RUNNING, PAUSED, CRASHED }
+# a jump asked for just before landing still happens
+const JUMP_BUFFER := 0.15
+const SLAM_SPEED := 14.0
+const CRASH_TIME := 0.9
 
 var state := State.HOME
-var ads := Ads.new()
 var audio := Audio.new()
 var world := World.new()
 var hud := Hud.new()
@@ -37,14 +39,7 @@ var car: Node3D
 var vehicle := "Auto"
 var chosen := "Auto"
 var owned: Array = ["Auto"]
-var shop := Shop.new()
-var no_ads := false
-var gold := false
-var shields := 0
-var use_shield := true
-# tokens of coin packs already paid out, so one purchase never pays twice
-var granted: Array = []
-# which menu is open: home, shop, settings, legal or board
+# which menu is open: home, settings, legal or board
 var page := "home"
 # half way through each zone, so it does not fight with the zone announcement
 var next_bonus := BONUS_EVERY / 2
@@ -60,9 +55,6 @@ var streak_left := 0.0
 var best := 0
 var board: Array = []
 var last_rank := -1
-var finished_runs := 0
-var _ad_shown_at := 0
-var revived := false
 var event := ""
 var event_left := 0.0
 var next_event := 160.0
@@ -72,52 +64,47 @@ var stopped_for_signal := false
 var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
 var _swiped := false
+var voice := false
+var grounded := true
+var _jump_wanted := 0.0
+var _crash_left := 0.0
+var _camera: Camera3D
+var _sparks: CPUParticles3D
 
 func _ready() -> void:
 	I18n.install()
 	_load()
-	ads.disabled = no_ads
-	for node in [world, track, ads, audio, shop, hud]:
+	for node in [world, track, audio, hud]:
 		add_child(node)
-	audio.set_muted(audio.muted)
+	audio.apply_switches()
 	for name: String in Vehicles.ALL:
 		Look.apply(Vehicles.ALL[name]["scene"])
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 4.7, 7.2)
-	camera.rotation_degrees = Vector3(-21.5, 0, 0)
+	_camera = Camera3D.new()
+	_camera.position = CAMERA_AT
+	_camera.rotation_degrees = Vector3(-21.5, 0, 0)
 	# keep the three lanes in view on tall and wide phones alike
-	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 42
-	add_child(camera)
+	_camera.keep_aspect = Camera3D.KEEP_WIDTH
+	_camera.fov = 42
+	add_child(_camera)
+	_build_sparks()
 	_set_vehicle(vehicle)
 	hud.play_pressed.connect(play)
-	hud.revive_pressed.connect(ask_revive)
 	hud.home_pressed.connect(go_home)
 	hud.pause_pressed.connect(pause)
 	hud.resume_pressed.connect(resume)
-	hud.sound_pressed.connect(toggle_sound)
+	hud.switch_pressed.connect(toggle)
 	hud.page_pressed.connect(open_page)
 	hud.back_pressed.connect(back)
 	hud.unlock_pressed.connect(unlock_with_coins)
-	hud.buy_pressed.connect(func() -> void: shop.buy(Vehicles.ALL[vehicle]["product"]))
-	hud.product_pressed.connect(shop.buy)
-	hud.shield_pressed.connect(buy_shield)
-	hud.shield_toggled.connect(toggle_shield)
-	hud.restore_pressed.connect(shop.restore)
-	hud.coin_revive_pressed.connect(revive_with_coins)
-	shop.bought.connect(_on_bought)
-	shop.prices_changed.connect(_refresh)
 	hud.vehicle_pressed.connect(next_vehicle)
 	hud.language_pressed.connect(next_language)
-	hud.privacy_pressed.connect(ads.show_privacy_choices)
 	hud.tapped.connect(audio.play.bind("click"))
-	ads.banner_changed.connect(hud.set_banner_loaded)
 	track.obstacle_hit.connect(_on_hit)
 	track.coin_taken.connect(_on_coin)
 	track.boost_taken.connect(_on_boost)
 	track.sound_wanted.connect(audio.play)
 	track.signal_passed.connect(_on_signal)
-	hud.set_sound(not audio.muted)
+	_tell_hud_switches()
 	go_home()
 
 func _load() -> void:
@@ -132,14 +119,13 @@ func _load() -> void:
 		best = cfg.get_value("player", "best", 0)
 		total_coins = cfg.get_value("player", "coins", 0)
 		board = cfg.get_value("player", "board", [])
-		audio.muted = cfg.get_value("player", "muted", false)
+		# "muted" is the single switch of version 0.1
+		var muted: bool = cfg.get_value("player", "muted", false)
+		audio.music_on = cfg.get_value("player", "music", not muted)
+		audio.sound_on = cfg.get_value("player", "sound", not muted)
+		voice = cfg.get_value("player", "voice", false)
 		vehicle = cfg.get_value("player", "vehicle", vehicle)
 		owned = cfg.get_value("player", "owned", owned)
-		no_ads = cfg.get_value("player", "no_ads", no_ads)
-		gold = cfg.get_value("player", "gold", gold)
-		shields = cfg.get_value("player", "shields", shields)
-		use_shield = cfg.get_value("player", "use_shield", use_shield)
-		granted = cfg.get_value("player", "granted", granted)
 		locale = cfg.get_value("player", "locale", locale)
 	if not Vehicles.ALL.has(vehicle) or vehicle not in owned:
 		vehicle = "Auto"
@@ -151,15 +137,12 @@ func _save() -> bool:
 	cfg.set_value("player", "best", best)
 	cfg.set_value("player", "coins", total_coins)
 	cfg.set_value("player", "board", board)
-	cfg.set_value("player", "muted", audio.muted)
+	cfg.set_value("player", "music", audio.music_on)
+	cfg.set_value("player", "sound", audio.sound_on)
+	cfg.set_value("player", "voice", voice)
 	cfg.set_value("player", "vehicle", chosen)
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
-	cfg.set_value("player", "no_ads", no_ads)
-	cfg.set_value("player", "gold", gold)
-	cfg.set_value("player", "shields", shields)
-	cfg.set_value("player", "use_shield", use_shield)
-	cfg.set_value("player", "granted", granted)
 	# written beside the save and swapped in, so a kill mid-write loses nothing
 	var files := DirAccess.open("user://")
 	if cfg.save(SAVE_PATH + ".tmp") != OK or not files:
@@ -176,23 +159,8 @@ func _set_vehicle(name: String) -> void:
 		car.queue_free()
 	car = Vehicles.ALL[name]["scene"].instantiate()
 	add_child(car)
-	if gold:
-		_paint_gold()
 	if state == State.HOME:
 		car.position.z = HOME_Z
-
-func _paint_gold() -> void:
-	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
-		for i in part.mesh.get_surface_count():
-			var paint := part.mesh.surface_get_material(i) as ShaderMaterial
-			# only body paint has a clear coat
-			if paint and paint.get_shader_parameter("clearcoat"):
-				var shine: ShaderMaterial = paint.duplicate()
-				shine.set_shader_parameter("baked", false)
-				shine.set_shader_parameter("albedo", Color("e8b21e"))
-				shine.set_shader_parameter("metallic", 0.85)
-				shine.set_shader_parameter("roughness", 0.28)
-				part.set_surface_override_material(i, shine)
 
 func next_vehicle(step: int) -> void:
 	if state != State.HOME:
@@ -221,83 +189,38 @@ func unlock_with_coins() -> void:
 	audio.play("record")
 	_refresh()
 
-func buy_shield() -> void:
-	if total_coins < Rules.SHIELD_PRICE:
-		return
-	total_coins -= Rules.SHIELD_PRICE
-	shields += 1
-	_save()
-	audio.play("power")
-	_refresh()
-
-func toggle_shield() -> void:
-	use_shield = not use_shield
-	_save()
-	_refresh()
-
-func _on_bought(product_id: String, token: String, acknowledged: bool) -> void:
-	if Rules.PACKS.has(product_id):
-		if token not in granted:
-			var pack: Dictionary = Rules.PACKS[product_id]
-			total_coins += pack["coins"]
-			shields += pack["shields"]
-			no_ads = no_ads or pack["no_ads"]
-			gold = gold or pack["gold"]
-			granted = (granted + [token]).slice(-50)
-	elif product_id == Rules.REMOVE_ADS:
-		no_ads = true
-	else:
-		for name: String in Vehicles.ALL:
-			if Vehicles.ALL[name]["product"] == product_id:
-				unlock(name)
-	if no_ads:
-		ads.disable()
-	# finish only what is safely on disk; anything else comes back on the next start
-	if _save():
-		shop.finish(product_id, token, acknowledged)
-	if gold:
-		_paint_gold()
-	_refresh()
-
 func open_page(name: String) -> void:
-	if state == State.HOME or (state == State.CRASHED and name == "board"):
+	if state == State.HOME:
 		page = name
-		if name == "shop":
-			shop.reconnect()
 		_refresh()
 
 # Back from a menu page to where it was opened from.
 func back() -> void:
-	var from := "settings" if page == "legal" else "home"
-	page = from
-	if state == State.CRASHED:
-		_show_crash()
-	else:
-		_refresh()
+	page = "settings" if page in ["legal", "board"] else "home"
+	_refresh()
 
 # Redraws whichever menu is open.
 func _refresh() -> void:
 	if state == State.PAUSED:
 		hud.show_pause()
-	if state == State.CRASHED and page == "home":
-		_show_crash()
-	if state != State.HOME and not (state == State.CRASHED and page == "board"):
+	if state != State.HOME:
 		return
-	hud.no_ads = no_ads
 	match page:
 		"board":
 			hud.show_board(board, last_rank)
-		"shop":
-			hud.show_shop(total_coins, shields, shop.prices, no_ads)
 		"settings":
-			hud.show_settings(TranslationServer.get_locale().left(2), ads.privacy_choice_offered())
+			hud.show_settings(TranslationServer.get_locale().left(2), build_name())
 		"legal":
 			hud.show_legal()
 		_:
 			var stats: Dictionary = Vehicles.ALL[vehicle]
 			hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
-				"coins": stats["coins"], "goal": stats["goal"], "money": shop.prices.get(stats["product"], ""),
-				"shields": shields if vehicle != "Car" else 0, "use_shield": use_shield})
+				"coins": stats["coins"], "goal": stats["goal"]})
+
+# Version, then the date and commit that scripts/build-android.sh wrote.
+func build_name() -> String:
+	var built := FileAccess.get_file_as_string("res://build.txt").strip_edges()
+	return (str(ProjectSettings.get_setting("application/config/version")) + "  " + built).strip_edges()
 
 func next_language() -> void:
 	TranslationServer.set_locale(I18n.next(TranslationServer.get_locale().left(2)))
@@ -305,6 +228,8 @@ func next_language() -> void:
 	_refresh()
 
 func _reset() -> void:
+	_camera.h_offset = 0.0
+	_camera.v_offset = 0.0
 	track.clear()
 	boosts.clear()
 	world.reset()
@@ -315,8 +240,10 @@ func _reset() -> void:
 	distance = 0.0
 	run_coins = 0
 	streak = 0
-	revived = false
 	last_rank = -1
+	grounded = true
+	_jump_wanted = 0.0
+	_crash_left = 0.0
 	event = ""
 	next_event = 160.0
 	brake_left = 0.0
@@ -325,6 +252,8 @@ func _reset() -> void:
 	next_bonus = BONUS_EVERY / 2
 	car.position = Vector3.ZERO
 	car.rotation = Vector3.ZERO
+	_camera.position = CAMERA_AT
+	_camera.fov = 42
 
 func go_home() -> void:
 	if state == State.PAUSED:
@@ -336,32 +265,13 @@ func go_home() -> void:
 	car.position.z = HOME_Z
 	page = "home"
 	_refresh()
-	ads.show_banner()
 
 func play() -> void:
-	if state == State.AD or vehicle not in owned:
+	if vehicle not in owned:
 		return
-	# also due when the player went Home first
-	if not no_ads and Rules.interstitial_due(finished_runs) and _ad_shown_at != finished_runs:
-		_ad_shown_at = finished_runs
-		state = State.AD
-		AudioServer.set_bus_mute(0, true)
-		ads.show_interstitial(_after_interstitial)
-	else:
-		_start_run()
-
-func _after_interstitial() -> void:
-	AudioServer.set_bus_mute(0, audio.muted)
-	_start_run()
-
-func _start_run() -> void:
 	_reset()
 	if vehicle == "Car":
 		boosts.start("shield", UNTIL_HIT)
-	elif use_shield and shields > 0:
-		shields -= 1
-		boosts.start("shield", UNTIL_HIT)
-		_save()
 	_run()
 	_start_sounds()
 
@@ -379,7 +289,6 @@ func _run() -> void:
 	state = State.RUNNING
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.show_run()
-	ads.hide_banner()
 
 func pause() -> void:
 	if state == State.RUNNING:
@@ -393,11 +302,22 @@ func resume() -> void:
 		_run()
 		_start_sounds()
 
-func toggle_sound() -> void:
-	audio.set_muted(not audio.muted)
-	hud.set_sound(not audio.muted)
+# The music, sound and voice switches.
+func toggle(name: String) -> void:
+	match name:
+		"music":
+			audio.music_on = not audio.music_on
+		"sound":
+			audio.sound_on = not audio.sound_on
+		"voice":
+			voice = not voice
+	audio.apply_switches()
+	_tell_hud_switches()
 	_save()
 	_refresh()
+
+func _tell_hud_switches() -> void:
+	hud.switches = {"music": audio.music_on, "sound": audio.sound_on, "voice": voice}
 
 func move(step: int) -> void:
 	if state != State.RUNNING:
@@ -419,11 +339,21 @@ func _close_shave() -> void:
 			return
 
 func jump() -> void:
-	if state == State.RUNNING and height == 0.0:
-		jump_velocity = Vehicles.ALL[vehicle]["hop"]
-		audio.play("jump")
+	if state != State.RUNNING:
+		return
+	if not grounded:
+		_jump_wanted = JUMP_BUFFER
+		return
+	jump_velocity = Vehicles.ALL[vehicle]["hop"]
+	grounded = false
+	audio.play("jump")
 
+# Swipe down: brake on the ground, slam down from the air.
 func brake() -> void:
+	if state == State.RUNNING and not grounded:
+		jump_velocity = -SLAM_SPEED
+		_jump_wanted = 0.0
+		return
 	if state == State.RUNNING and brake_left <= 0.0:
 		brake_left = BRAKE_SECONDS
 		audio.play("brake")
@@ -443,7 +373,7 @@ func _notification(what: int) -> void:
 			back()
 		elif state == State.HOME:
 			get_tree().quit()
-		elif state != State.AD:
+		else:
 			go_home()
 
 func _unhandled_input(input: InputEvent) -> void:
@@ -483,6 +413,8 @@ func _process(delta: float) -> void:
 		world.scroll(4.0 * delta)
 		Vehicles.animate(car, vehicle, 0.0, clock, 0.0, 0.0)
 		return
+	if state == State.CRASHED:
+		_tumble(delta)
 	if state != State.RUNNING:
 		return
 	var boosting := boosts.has("nitro")
@@ -513,6 +445,7 @@ func _process(delta: float) -> void:
 		track.next_row += Rules.row_gap(Rules.speed_at(distance))
 	track.advance(delta, speed, car.position, boosts.has("magnet"))
 	Vehicles.roll_wheels(car, speed * delta)
+	_follow(delta, speed)
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.set_boosts(boosts.left)
 
@@ -520,14 +453,65 @@ func _drive(delta: float) -> void:
 	var stats: Dictionary = Vehicles.ALL[vehicle]
 	var before := car.position.x
 	car.position.x = move_toward(before, Track.lane_x(lane), stats["steer"] * delta)
+	# the road, or the deck of a car carrier
+	var floor_height := track.floor_at(car.position.x, height)
 	jump_velocity -= 27.0 * delta
-	var airborne := height > 0.0
-	height = maxf(height + jump_velocity * delta, 0.0)
-	if airborne and height == 0.0:
-		audio.play("land")
-	if height == 0.0:
+	_jump_wanted -= delta
+	height += jump_velocity * delta
+	if height <= floor_height:
+		height = floor_height
 		jump_velocity = 0.0
+		if not grounded:
+			grounded = true
+			audio.play("land")
+			if _jump_wanted > 0.0:
+				jump()
+	else:
+		grounded = false
 	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001), clock, height, jump_velocity)
+
+# The camera leans into lane changes, rises with a jump and widens with speed.
+func _follow(delta: float, speed: float) -> void:
+	var ease_in := 1.0 - exp(-8.0 * delta)
+	_camera.position = _camera.position.lerp(CAMERA_AT + Vector3(car.position.x * 0.35, height * 0.55, 0), ease_in)
+	var pace := inverse_lerp(Rules.START_SPEED, Rules.MAX_SPEED, speed)
+	_camera.fov = lerpf(_camera.fov, 42.0 + 6.0 * clampf(pace, 0.0, 1.4), ease_in * 0.4)
+
+# The wreck flips through the air and the screen shakes, then both settle.
+func _tumble(delta: float) -> void:
+	if _crash_left <= 0.0:
+		return
+	_crash_left = maxf(_crash_left - delta, 0.0)
+	var done := 1.0 - _crash_left / CRASH_TIME
+	car.position.y = height * (1.0 - done) + 1.4 * sin(PI * done)
+	car.rotation = Vector3(-TAU * done, car.rotation.y, 0.5 * sin(PI * done))
+	var shake := _crash_left / CRASH_TIME * 0.22
+	_camera.h_offset = randf_range(-shake, shake)
+	_camera.v_offset = randf_range(-shake, shake)
+
+# A burst of gold where a coin was picked up.
+func _build_sparks() -> void:
+	var dot := SphereMesh.new()
+	dot.radius = 0.05
+	dot.height = 0.1
+	dot.radial_segments = 6
+	dot.rings = 3
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("ffd23f")
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dot.material = glow
+	_sparks = CPUParticles3D.new()
+	_sparks.mesh = dot
+	_sparks.emitting = false
+	_sparks.one_shot = true
+	_sparks.explosiveness = 1.0
+	_sparks.amount = 8
+	_sparks.lifetime = 0.35
+	_sparks.direction = Vector3.UP
+	_sparks.spread = 75.0
+	_sparks.initial_velocity_min = 2.0
+	_sparks.initial_velocity_max = 4.0
+	add_child(_sparks)
 
 # Bonus coins along the way, and vehicles earned by distance.
 func _check_rewards() -> void:
@@ -581,6 +565,8 @@ func _on_coin() -> void:
 	var multiplier := Rules.multiplier(streak)
 	_add_coins((multiplier + (1 if vehicle == "Bike" else 0)) * (2 if boosts.has("double") else 1))
 	audio.coin(multiplier)
+	_sparks.position = car.position + Vector3(0, 1.0, 0)
+	_sparks.restart()
 
 func _on_boost(kind: String) -> void:
 	boosts.start(kind, 1.5 if vehicle == "E-rickshaw" else 1.0)
@@ -611,63 +597,19 @@ func crash(kind := "truck") -> void:
 	if state != State.RUNNING:
 		return
 	state = State.CRASHED
+	page = "home"
+	_crash_left = CRASH_TIME
 	var record := _record_run()
 	_stop_sounds()
 	audio.play("splash" if kind == "pothole" else "crash")
 	if record:
 		audio.play("record")
-	_show_crash()
+	hud.show_crash(int(distance), best, run_coins, last_rank)
 
 # Puts the run on the board and saves. True when it beats the best.
 func _record_run() -> bool:
-	if not revived:
-		finished_runs += 1
 	var record := int(distance) > best
 	best = maxi(best, int(distance))
-	# a revived run replaces its earlier entry
-	if revived and last_rank >= 0:
-		board.remove_at(last_rank)
 	last_rank = Scores.add(board, int(distance), run_coins, Time.get_date_string_from_system())
 	_save()
 	return record
-
-func _show_crash() -> void:
-	page = "home"
-	hud.no_ads = no_ads
-	hud.show_crash(int(distance), best, last_rank, {
-		"ad": not revived and not no_ads and ads.rewarded_ready(),
-		"free": not revived and no_ads,
-		"coins": not revived and total_coins >= Rules.CONTINUE_PRICE})
-	ads.show_banner()
-
-func ask_revive() -> void:
-	if state != State.CRASHED or revived:
-		return
-	if no_ads:
-		_continue_run()
-		return
-	state = State.AD
-	AudioServer.set_bus_mute(0, true)
-	ads.show_rewarded(_after_ad)
-
-func _after_ad(earned: bool) -> void:
-	AudioServer.set_bus_mute(0, audio.muted)
-	if not earned:
-		state = State.CRASHED
-		_show_crash()
-		return
-	_continue_run()
-
-func revive_with_coins() -> void:
-	if state != State.CRASHED or revived or total_coins < Rules.CONTINUE_PRICE:
-		return
-	total_coins -= Rules.CONTINUE_PRICE
-	_save()
-	_continue_run()
-
-func _continue_run() -> void:
-	revived = true
-	track.clear_near(30.0)
-	safe_left = 1.5
-	_run()
-	_start_sounds()

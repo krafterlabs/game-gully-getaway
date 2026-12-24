@@ -1,18 +1,18 @@
 # Graph Report - game-pothole-escaper  (2026-12-24)
 
 ## Corpus Check
-- 45 files · ~22,635 words
+- 45 files · ~21,196 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 210 file(s) not represented in the graph (top: .import 110, .glb 36, .uid 16)
-- WARNING: 210 of 330 files seen (64%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 211 file(s) not represented in the graph (top: .import 114, .glb 39, .uid 14)
+- WARNING: 211 of 333 files seen (63%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 318 nodes · 506 edges · 28 communities (14 shown, 14 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 16 edges (avg confidence: 0.85)
+- 324 nodes · 520 edges · 28 communities (14 shown, 14 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 15 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3ef174df`
+- Built from commit: `f2f4811d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -41,31 +41,31 @@
 - writing.md
 - CREDITS.md
 - apply-repo-settings.sh
-- assemble
+- scenery_models.py
 - with
 
 ## God Nodes (most connected - your core abstractions)
-1. `mat()` - 20 edges
-2. `box()` - 17 edges
-3. `cyl()` - 17 edges
-4. `tube()` - 15 edges
+1. `mat()` - 19 edges
+2. `box()` - 16 edges
+3. `cyl()` - 16 edges
+4. `tube()` - 16 edges
 5. `hatch()` - 15 edges
 6. `lathe()` - 14 edges
-7. `sounds()` - 11 edges
-8. `shell()` - 11 edges
-9. `erickshaw()` - 11 edges
-10. `rickshaw()` - 11 edges
+7. `shell()` - 12 edges
+8. `sounds()` - 11 edges
+9. `rickshaw()` - 11 edges
+10. `erickshaw()` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `pothole()` --calls--> `add_mesh()`  [EXTRACTED]
   tools/make_models.py → tools/modelkit.py
 - `pothole()` --calls--> `tube()`  [EXTRACTED]
   tools/make_models.py → tools/modelkit.py
-- `export()` --calls--> `assemble()`  [EXTRACTED]
-  tools/make_models.py → tools/modelkit.py
-- `export()` --calls--> `bake_ao()`  [EXTRACTED]
-  tools/make_models.py → tools/modelkit.py
-- `palm()` --calls--> `add_mesh()`  [EXTRACTED]
+- `box()` --calls--> `shell()`  [EXTRACTED]
+  tools/scenery_models.py → tools/modelkit.py
+- `tree()` --calls--> `add_mesh()`  [EXTRACTED]
+  tools/scenery_models.py → tools/modelkit.py
+- `tree()` --calls--> `tube()`  [EXTRACTED]
   tools/scenery_models.py → tools/modelkit.py
 
 ## Import Cycles
@@ -75,15 +75,15 @@
 
 ### Community 0 - "make_models.py"
 Cohesion: 0.17
-Nodes (30): arch(), ball(), barricade(), billboard(), bolt_shape(), bouncer(), box(), coin() (+22 more)
+Nodes (29): arch(), ball(), barricade(), billboard(), bolt_shape(), bouncer(), box(), coin() (+21 more)
 
 ### Community 1 - "README.md"
 Cohesion: 0.07
-Nodes (22): Git, Contributing, Branches, Commits, Development strategy, Releases and versioning, Review and merge, Terms, privacy and refunds (+14 more)
+Nodes (22): Git, Contributing, Branches, Commits, Development strategy, Releases and versioning, Review and merge, Terms and privacy (+14 more)
 
 ### Community 2 - "make_media.py"
-Cohesion: 0.20
-Nodes (16): art(), engine(), fbm(), horn(), house_ad(), mix(), music(), noise() (+8 more)
+Cohesion: 0.23
+Nodes (15): art(), engine(), fbm(), horn(), mix(), music(), noise(), normal_map() (+7 more)
 
 ### Community 3 - "ci.yml"
 Cohesion: 0.09
@@ -102,8 +102,8 @@ Cohesion: 0.12
 Nodes (12): Alternatives considered, Consequences, Context, Decision, NNNN. Short title, 0001. Record decisions, 0002. Godot 4.8 with generated assets, Alternatives considered (+4 more)
 
 ### Community 7 - "modelkit.py"
-Cohesion: 0.09
-Nodes (31): add_mesh(), lathe(), mark(), panel(), shell(), smooth(), text(), tube() (+23 more)
+Cohesion: 0.10
+Nodes (31): export(), add_mesh(), assemble(), bake_ao(), lathe(), mark(), panel(), _select() (+23 more)
 
 ### Community 8 - "updates"
 Cohesion: 0.22
@@ -121,9 +121,9 @@ Nodes (4): Impact, Release notes, What, Why
 Cohesion: 0.15
 Nodes (11): Before you finish, Code map, Gaddha Rush, Rules, Architecture, Domain model, Folder tree layout, Graphics (+3 more)
 
-### Community 26 - "assemble"
-Cohesion: 0.40
-Nodes (4): export(), assemble(), bake_ao(), _select()
+### Community 26 - "scenery_models.py"
+Cohesion: 0.15
+Nodes (9): box(), cylinder(), dog(), flesh(), leaf(), round_tower(), slab_tower(), stepped_tower() (+1 more)
 
 ### Community 27 - "with"
 Cohesion: 0.13
@@ -131,14 +131,14 @@ Nodes (15): runs-on, steps, timeout-minutes, jobs, apk, name, run, uses (+7 more
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `XDG_CONFIG_HOME`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 150 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 153 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `tube()` connect `modelkit.py` to `make_models.py`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+- **Why does `tube()` connect `modelkit.py` to `make_models.py`, `scenery_models.py`?**
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **What connects `XDG_CONFIG_HOME` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `README.md` be split into smaller, more focused modules?**

@@ -52,7 +52,7 @@ static func _baked(ao: Texture2D, glossy: bool) -> ShaderMaterial:
 	return _merged[key]
 
 # Every flat material becomes vertex data, so a model is at most two draw calls:
-# one matte surface and one clear-coated paint surface (which the gold paint job swaps).
+# one matte surface and one clear-coated paint surface.
 static func _merge(mesh: ArrayMesh, ao: Texture2D) -> void:
 	var groups := {}
 	for i in mesh.get_surface_count():

@@ -6,9 +6,14 @@ const LOOPS: Array[String] = ["engine", "music", "city", "rain"]
 const VOLUME := {"engine": -15.0, "music": -11.0, "city": -20.0, "rain": -12.0, "horn": -10.0, "swerve": -9.0, "click": -8.0, "siren": -12.0}
 
 var players := {}
-var muted := false
+var music_on := true
+var sound_on := true
 
 func _ready() -> void:
+	for bus in ["Music", "Effects"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	for sound in NAMES:
 		var stream: AudioStreamWAV = load("res://audio/%s.wav" % sound)
 		if sound in LOOPS:
@@ -16,6 +21,7 @@ func _ready() -> void:
 			stream.loop_end = int(stream.get_length() * stream.mix_rate)
 		var player := AudioStreamPlayer.new()
 		player.stream = stream
+		player.bus = "Music" if sound == "music" else "Effects"
 		player.volume_db = VOLUME.get(sound, -4.0)
 		add_child(player)
 		players[sound] = player
@@ -35,6 +41,7 @@ func coin(multiplier: int) -> void:
 func engine_pitch(speed: float) -> void:
 	players["engine"].pitch_scale = 0.75 + speed / 40.0
 
-func set_muted(value: bool) -> void:
-	muted = value
-	AudioServer.set_bus_mute(0, value)
+# Silences the buses to match music_on and sound_on.
+func apply_switches() -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), not music_on)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Effects"), not sound_on)

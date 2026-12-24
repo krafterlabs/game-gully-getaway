@@ -6,7 +6,7 @@ updatedAt: 2026-12-24
 
 # Architecture
 
-One Godot app on the phone; the only outside service is AdMob.
+One Godot app on the phone. It has no network access, ads or purchases.
 
 ## Domain model
 
@@ -32,7 +32,8 @@ Edit: [`architecture-low-level-design.drawio`](diagrams/architecture-low-level-d
 - `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.
 - Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Mobile renderer has none.
 - Wheels are separate `wheel*` nodes pivoting at the axle, turned by `vehicles.gd`.
-- Road, pavement, ground and sky are CC0 photos from Poly Haven (`tools/fetch_textures.py`).
+- Road, pavement and ground are CC0 photos from Poly Haven (`tools/fetch_textures.py`); the sky is a plain gradient.
+- Towers behind the street scroll at a slower pace. The road bend stops at 110 m so they stay put.
 
 ## Sequences
 
@@ -52,7 +53,6 @@ Keep it current.
 ├── .github/         CI, Android build, PR checks
 ├── docs/            architecture, decisions, release, TODO
 ├── game/            the Godot project
-│   ├── addons/admob/  vendored ad plugin
 │   ├── art/ audio/ fonts/ models/ shaders/
 │   ├── scripts/       GDScript
 │   └── tests/         headless tests and screenshots

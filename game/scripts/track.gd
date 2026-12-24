@@ -15,7 +15,7 @@ const SCENES := {
 	"double": preload("res://models/double.glb"), "autohop": preload("res://models/autohop.glb"),
 	"signal": preload("res://models/signal.glb"), "car": preload("res://models/car.glb"),
 	"rickshaw": preload("res://models/rickshaw.glb"), "erickshaw": preload("res://models/erickshaw.glb"),
-	"bike": preload("res://models/bike.glb"),
+	"bike": preload("res://models/bike.glb"), "carrier": preload("res://models/carrier.glb"),
 }
 const KERB_X := 4.7
 const SPAWN_AHEAD := 80.0
@@ -67,11 +67,6 @@ func _remove(node: Node3D, list: Array[Node3D]) -> void:
 	list.erase(node)
 	node.queue_free()
 
-func clear_near(reach: float) -> void:
-	for node in obstacles.duplicate():
-		if node.position.z > -reach:
-			_remove(node, obstacles)
-
 func start_event(event: String) -> void:
 	if event == "diversion":
 		closed_lane = 0 if rng.randf() < 0.5 else 2
@@ -105,16 +100,43 @@ func spawn_row(z: float, event: String) -> void:
 		if event == "animals":
 			# walks across the road as it approaches
 			node.set_meta("walk", 1.0 if node.position.x <= 0.0 else -1.0)
+	_place_coins(z, event, row, spawned)
+
+# Coins show the way: a line down a free lane, an arc over something low, a row on a carrier's deck.
+func _place_coins(z: float, event: String, row: Dictionary, spawned: Dictionary) -> void:
 	var free: Array = range(Rules.LANES).filter(func(i: int) -> bool: return not row.has(i))
-	var coin_lanes: Array = free if event == "coins" else [free[rng.randi_range(0, free.size() - 1)]]
-	if event == "coins" or rng.randf() < 0.55:
-		for lane in coin_lanes:
-			var arc := rng.randf() < 0.25
-			for i in 4:
-				_place("coin", Vector3(lane_x(lane), 0.8 + (1.0 * sin(PI * i / 3.0) if arc else 0.0), z + (i - 1.5) * 1.5), items)
+	for lane: int in spawned:
+		if spawned[lane] == "carrier":
+			for i in 5:
+				_coin(lane, 0.8 + Rules.DECK_HEIGHT, z - 3.2 + i * 1.3)
+			return
+	if event != "coins":
+		for lane: int in spawned:
+			if Rules.OBSTACLES[spawned[lane]]["top"] < 1.0 and row.get(lane) == spawned[lane] and rng.randf() < 0.45:
+				for i in 5:
+					_coin(lane, 0.8 + 1.4 * sin(PI * i / 4.0), z + (i - 2) * 1.2)
+				return
+	if event == "coins" or rng.randf() < 0.6:
+		for lane: int in (free if event == "coins" else [free[rng.randi_range(0, free.size() - 1)]]):
+			for i in 6:
+				_coin(lane, 0.8, z + (i - 2.5) * 1.35)
 	elif rows % 7 == 3:
 		var kind: String = Rules.BOOSTS.keys()[rng.randi_range(0, Rules.BOOSTS.size() - 1)]
 		_place(kind, Vector3(lane_x(free[0]), 1.0, z), items)
+
+func _coin(lane: int, y: float, z: float) -> void:
+	_place("coin", Vector3(lane_x(lane), y, z), items)
+
+# What the vehicle at this place stands on: the road, or a carrier it has driven or jumped onto.
+func floor_at(vehicle_x: float, height: float) -> float:
+	for node in obstacles:
+		if node.get_meta("kind") != "carrier" or node.has_meta("flee") or absf(node.position.x - vehicle_x) >= 1.3:
+			continue
+		var half: float = Rules.OBSTACLES["carrier"]["half"]
+		var along := node.position.z + half
+		if along >= 0.0 and along <= half * 2.0 and height >= Rules.deck_height(along) - Rules.DECK_REACH:
+			return Rules.deck_height(along)
+	return 0.0
 
 # Starts beside the road and drives into its lane, indicating. The lane was already counted as taken.
 func _plan_pull_out(node: Node3D) -> void:
@@ -165,7 +187,9 @@ func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool) -> void
 			Vehicles.roll_wheels(node, step * 0.5)
 		var reach: float = Rules.OBSTACLES[kind]["half"] + 0.8
 		# swept check, so a slow frame cannot skip past an obstacle
-		if before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < 1.3 and Rules.hits(kind, vehicle.y, node.position.y):
+		# a carrier is only a wall to a vehicle that is not up on it
+		var on_top: bool = kind == "carrier" and vehicle.y >= Rules.deck_height(before + Rules.OBSTACLES[kind]["half"]) - Rules.DECK_REACH
+		if not on_top and before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < 1.3 and Rules.hits(kind, vehicle.y, node.position.y):
 			obstacle_hit.emit(node)
 			if not is_inside_tree() or obstacles.is_empty():
 				return

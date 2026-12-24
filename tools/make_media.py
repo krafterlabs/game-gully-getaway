@@ -1,4 +1,4 @@
-"""Synthesises the sounds, road texture, icon and house ad. Run: python tools/make_media.py (needs numpy)."""
+"""Synthesises the sounds, surface bump and icon. Run: python tools/make_media.py (needs numpy)."""
 import subprocess
 import sys
 import wave
@@ -161,18 +161,6 @@ def art():
         '<rect x="0" y="20" width="180" height="52" rx="24" fill="#ffc21c" stroke="#1b1d22" stroke-width="8"/>'
         '<rect x="40" y="80" width="100" height="42" rx="8" fill="#8fd3ff"/>'
         '<circle cx="35" cy="176" r="28" fill="#1b1d22"/><circle cx="145" cy="176" r="28" fill="#1b1d22"/></g></svg>')
-    house_ad()
-
-
-def house_ad():
-    """A raster image because Godot does not draw text inside SVG."""
-    from PIL import Image, ImageDraw, ImageFont
-    image = Image.new("RGBA", (640, 100), (0, 0, 0, 0))
-    d = ImageDraw.Draw(image)
-    d.rounded_rectangle((0, 0, 639, 99), 18, "#0b6e4f", "#fff8e7", 4)
-    d.text((36, 18), "More games are coming", "#fff8e7", ImageFont.load_default(30))
-    d.text((36, 60), "From the makers of Gaddha Rush", "#ffc400", ImageFont.load_default(21))
-    image.save(GAME / "art" / "house_ad.png")
 
 
 if __name__ == "__main__":

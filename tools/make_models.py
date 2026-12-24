@@ -289,14 +289,6 @@ def heritage():
         cyl(0.04, 0.35, (0, y, 4.55), mat("c9a227", 0.3, 0.9), 8, top=0.0)
 
 
-def tower():
-    box((3.0, 3.0, 11.0), (0, 0, 5.5), mat("4d7ea8", 0.12, 0.7), 0.1)
-    for i in range(12):
-        box((3.08, 3.08, 0.12), (0, 0, 0.6 + i * 0.9), mat("dfe6ee", 0.5), 0.0)
-    box((1.6, 1.6, 1.0), (0, 0, 11.5), mat("8b9097", 0.5, 0.75), 0.1)
-    cyl(0.05, 2.0, (0, 0, 13.0), mat("c9ccd1", 0.3, 0.9), 8)
-
-
 def arch():
     stone = mat("d8b98a", 0.85, kind="plaster")
     for x in (-3.0, 3.0):
@@ -308,7 +300,7 @@ def arch():
 
 
 # name -> AO texture size: things seen close up get more pixels
-AO_SIZE = {"rickshaw": 1024, "erickshaw": 1024, "car": 1024, "bike": 1024, "truck": 1024, "taxi": 1024, "police": 1024, "vip": 1024, "coin": 128, "pothole": 256}
+AO_SIZE = {"slab_tower": 256, "round_tower": 256, "stepped_tower": 256, "rickshaw": 1024, "erickshaw": 1024, "car": 1024, "bike": 1024, "truck": 1024, "carrier": 1024, "taxi": 1024, "police": 1024, "vip": 1024, "coin": 128, "pothole": 256}
 
 
 def export(name, build):
@@ -320,18 +312,18 @@ def export(name, build):
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_image_format="NONE")
 
 
-for _name in ("tree", "palm", "cow", "dog"):
+for _name in ("tree", "palm", "cow", "dog", "slab_tower", "round_tower", "stepped_tower"):
     MODELS[_name] = functools.partial(getattr(scenery_models, _name), mat)
 for _name, *_args in (("building_a", 3.6, 2.4, 3, "e8a15c", "fff1d6", "d9402f", 1, "शर्मा स्वीट्स"),
                       ("building_b", 2.8, 2.2, 2, "6fb7c9", "f5f0e6", "f0b429", 2, "CHAI POINT"),
                       ("building_c", 4.2, 2.6, 4, "d96c75", "ffe3c2", "2c8c7c", 3, "गुप्ता जनरल स्टोर"),
                       ("building_d", 3.0, 2.0, 1, "c9bf9a", "8c6a4a", "3f6fb5", 4, "मोबाइल रिपेयर")):
     MODELS[_name] = functools.partial(scenery_models.building, mat, *_args)
-for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip"):
+for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "carrier"):
     MODELS[_name] = functools.partial(getattr(vehicle_models, _name), mat)
 
 MODELS.update({
-    "bouncer": bouncer, "cone": cone, "signal": signal, "shack": shack, "heritage": heritage, "tower": tower, "arch": arch,
+    "bouncer": bouncer, "cone": cone, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
     "magnet": lambda: pickup("e63946", magnet_shape), "shield": lambda: pickup("2a9dff", shield_shape),
     "nitro": lambda: pickup("ffd000", bolt_shape), "double": lambda: pickup("ffae00", double_shape),
     "autohop": lambda: pickup("3ddc84", hop_shape),

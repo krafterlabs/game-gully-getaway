@@ -23,6 +23,8 @@ __pycache__/
 # Godot
 .godot/
 game/android/
+# written by scripts/build-android.sh
+game/build.txt
 build/
 *.idsig
 *.keystore

@@ -353,3 +353,37 @@ def truck(mat):
     for x, side in ((-0.76, "l"), (0.76, "r")):
         kit.wheel(f"wheel_r{side}", x, -1.0, 0.42, 0.34, c["tyre"], c["steel"], c["hub"], 8)
         kit.wheel(f"wheel_f{side}", x, 0.98, 0.42, 0.28, c["tyre"], c["steel"], c["hub"], 8)
+
+
+def carrier(mat):
+    """A car carrier with its ramp down toward the player. Ramp and deck match Rules.RAMP_LENGTH and DECK_HEIGHT."""
+    c = palette(mat)
+    deck, edge = mat("4a515c", 0.55, 0.6), mat("ffbe0b", 0.4, 0.2)
+    cab, arrow = mat("1d5fa8", 0.3, 0.25), mat("35e07a", 0.3, 0.0, 1.6)
+    length, height = 4.0, 1.6
+    # the ramp climbs from the road at the near end, the deck is flat behind it
+    kit.shell([(-4.5, 0.0), (-4.5 + length, height), (-4.5 + length, height - 0.14), (-4.3, 0.0)], 1.8, deck, 0.0)
+    kit.shell([(-0.5, height - 0.14), (-0.5, height), (3.2, height), (3.2, height - 0.14)], 1.8, deck, 0.02)
+    for x in (-0.9, 0.9):
+        kit.tube([(x, -4.5, 0.04), (x, -0.5, height + 0.04), (x, 3.2, height + 0.04)], 0.055, edge)
+        for y in (0.2, 1.4, 2.6):
+            kit.tube([(x * 0.95, y, height - 0.1), (x * 0.95, y, 0.55)], 0.05, c["steel"])
+        kit.tube([(x * 0.95, -0.5, height - 0.1), (x * 0.95, 1.4, 0.55), (x * 0.95, 2.6, height - 0.1)], 0.04, c["steel"])
+        kit.shell([(-0.7, 0.45), (-0.7, 0.62), (3.3, 0.62), (3.3, 0.45)], 0.12, c["black"], 0.02).location.x = x * 0.86
+    # arrows up the ramp say "drive on me"
+    for i in range(3):
+        y = -3.7 + i * 1.05
+        z = (y + 4.5) * height / length + 0.012
+        kit.tube([(-0.45, y, z), (0.0, y + 0.45, z + 0.45 * height / length), (0.45, y, z)], 0.065, arrow)
+    for i in range(7):
+        x = -0.78 + i * 0.26
+        kit.shell([(-0.56, height - 0.02), (-0.56, height + 0.004), (-0.42, height + 0.004), (-0.42, height - 0.02)], 0.13, edge if i % 2 else c["black"], 0.0).location.x = x
+    # cab, kept below the deck so nothing on top can hit it
+    kit.shell([(3.25, 0.55), (3.25, 1.52), (4.1, 1.52), (4.45, 1.1), (4.5, 0.55)], 1.75, cab, 0.09)
+    kit.panel([(-0.7, 4.14, 1.46), (0.7, 4.14, 1.46), (0.7, 4.4, 1.14), (-0.7, 4.4, 1.14)], mat("5f8aa6", 0.03, 0.6), 0.03)
+    plate(c, mat, -0.72, 0.62, "GJ 05 RR 2026")
+    for x in (-0.68, 0.68):
+        lamp(c, x, -0.7, 0.62, 0.16, 0.12, c["tail"])
+    for x, side in ((-0.82, "l"), (0.82, "r")):
+        for y, tag in ((-0.2, "r"), (0.75, "m"), (3.75, "f")):
+            kit.wheel(f"wheel_{tag}{side}", x, y, 0.42, 0.28, c["tyre"], c["steel"], c["hub"], 8)

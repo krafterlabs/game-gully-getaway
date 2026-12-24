@@ -10,7 +10,7 @@ const SEGMENT := 7.0
 const SEGMENTS := 18
 # what lines the road in each zone, in Rules.ZONES order
 const HOMES := [
-	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb"), preload("res://models/tower.glb")],
+	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb")],
 	[preload("res://models/heritage.glb"), preload("res://models/heritage.glb"), preload("res://models/building_d.glb")],
 	[preload("res://models/shack.glb"), preload("res://models/shack.glb"), preload("res://models/building_d.glb")],
 ]
@@ -20,19 +20,28 @@ const STALL := preload("res://models/stall.glb")
 const SCOOTER := preload("res://models/scooter.glb")
 const BILLBOARD := preload("res://models/billboard.glb")
 const MILESTONE := preload("res://models/milestone.glb")
-const TOWER := preload("res://models/tower.glb")
+const TOWERS: Array[PackedScene] = [preload("res://models/slab_tower.glb"), preload("res://models/round_tower.glb"),
+	preload("res://models/stepped_tower.glb")]
+# the city behind the street drifts by slower than the road, which reads as distance
+const FAR_PACE := 0.6
+const FAR_STEP := 16.0
+const FAR_ROWS := 12
 const ARCH := preload("res://models/arch.glb")
 const SIGNS := [["HORN OK\nPLEASE", "मुंबई\nलोकल", "BEST\nBUS"], ["दिल्ली\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
 const CURVE := 0.0016
+# keep equal to bend.gdshader: beyond this the road stops bending, or far towers swing across the view
+const BEND_REACH := 110.0
 
 var zone := 0
 var _slices: Array[Node3D] = []
 var _ground := {}
 var _labels: Array[Label3D] = []
-var _skylines: Array[Node3D] = []
+var _far: Array[Node3D] = []
+var _landmark: Node3D
 var _rng := RandomNumberGenerator.new()
 var _env: Environment
 var _sun: DirectionalLight3D
+var _sky: ProceduralSkyMaterial
 var _rain: GPUParticles3D
 var _materials := {}
 var _boxes := {}
@@ -43,7 +52,7 @@ func _ready() -> void:
 	for set_: Array in HOMES:
 		for scene: PackedScene in set_:
 			Look.apply(scene)
-	for scene: PackedScene in TREES + [LAMP, STALL, SCOOTER, BILLBOARD, MILESTONE, TOWER, ARCH]:
+	for scene: PackedScene in TREES + [LAMP, STALL, SCOOTER, BILLBOARD, MILESTONE, ARCH] + TOWERS:
 		Look.apply(scene)
 	_sky_and_light()
 	_build_ground()
@@ -59,12 +68,16 @@ func _ready() -> void:
 	set_zone(0)
 
 func _sky_and_light() -> void:
-	# a photographed sky: it is both the backdrop and what paint and glass reflect
-	var sky_material := PanoramaSkyMaterial.new()
-	sky_material.panorama = preload("res://art/sky.hdr")
-	sky_material.energy_multiplier = 0.9
+	# a clean gradient, no sun disc or clouds, so the towers stand out against it
+	_sky = ProceduralSkyMaterial.new()
+	_sky.sky_top_color = Color("1f6fd6")
+	_sky.sky_horizon_color = Color("bfe6ff")
+	_sky.sky_curve = 0.12
+	_sky.ground_horizon_color = Color("bfe6ff")
+	_sky.ground_bottom_color = Color("9a8a72")
+	_sky.sun_angle_max = 0.0
 	var sky := Sky.new()
-	sky.sky_material = sky_material
+	sky.sky_material = _sky
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
@@ -86,8 +99,8 @@ func _sky_and_light() -> void:
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_light_color = Color("cfe6fb")
-	_env.fog_depth_begin = 45.0
-	_env.fog_depth_end = 135.0
+	_env.fog_depth_begin = 70.0
+	_env.fog_depth_end = 260.0
 	_env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = _env
@@ -166,22 +179,21 @@ func _prop(scene: PackedScene, at: Vector3, turn: float, parent: Node3D) -> Node
 	parent.add_child(node)
 	return node
 
-# One horizon per zone; only the current one is shown.
+# Towers in two ranks behind the street on both sides, and the zone's landmark far ahead.
 func _build_skylines() -> void:
-	for zone_index in Rules.ZONES.size():
-		var line := Node3D.new()
-		add_child(line)
-		_skylines.append(line)
-		for i in 18:
-			var x := (i - 8.5) * 6.0 + _rng.randf_range(-1.5, 1.5)
-			if absf(x) < 8.0:
-				continue
-			var scene: PackedScene = TOWER if zone_index == 0 else HOMES[zone_index][0]
-			var node := _prop(scene, Vector3(x, 0, -100 - _rng.randf() * 18), _rng.randf() * TAU, line)
-			var size := _rng.randf_range(0.6, 1.3) if zone_index == 0 else _rng.randf_range(1.4, 2.6)
-			node.scale = Vector3.ONE * size
-		if zone_index == 1:
-			_prop(ARCH, Vector3(0, 0, -112), 0, line).scale = Vector3.ONE * 1.6
+	for row in FAR_ROWS:
+		for side in [-1.0, 1.0]:
+			for rank in 2:
+				var x: float = side * ((17.0 if rank == 0 else 30.0) + _rng.randf_range(0.0, 7.0))
+				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / 2
+				var node := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, z), _rng.randi_range(0, 3) * PI / 2, self)
+				node.scale = Vector3.ONE * (_rng.randf_range(0.65, 0.95) if rank == 0 else _rng.randf_range(0.95, 1.35))
+				# too far off for its shadow to reach the road
+				for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_far.append(node)
+	_landmark = _prop(ARCH, Vector3(0, 0, -112), 0, self)
+	_landmark.scale = Vector3.ONE * 1.6
 
 # One slice of road: lane dashes, painted kerb, and things beside it.
 func _fill(slice: Node3D) -> void:
@@ -260,14 +272,14 @@ func set_rain(on: bool) -> void:
 	_rain.emitting = on
 	_sun.light_energy = 0.7 if on else 1.7
 	_env.fog_light_color = Color("8d9bab") if on else Color("cfe6fb")
-	_env.fog_depth_end = 90.0 if on else 135.0
+	_env.fog_depth_end = 90.0 if on else 260.0
+	_sky.energy_multiplier = 0.55 if on else 1.0
 	_env.fog_sky_affect = 0.8 if on else 0.0
 
 # New slices take the new look as they wrap round, so the city changes as you drive into it.
 func set_zone(value: int) -> void:
 	zone = value
-	for i in _skylines.size():
-		_skylines[i].visible = i == value
+	_landmark.visible = Rules.ZONES[value] == "Delhi"
 
 func reset() -> void:
 	set_rain(false)
@@ -283,6 +295,10 @@ func scroll(step: float) -> void:
 	for material: ShaderMaterial in _ground:
 		var now: float = material.get_shader_parameter("scroll") if material.get_shader_parameter("scroll") != null else 0.0
 		material.set_shader_parameter("scroll", fposmod(now - step / _ground[material], 1.0))
+	for tower in _far:
+		tower.position.z += step * FAR_PACE
+		if tower.position.z > 20.0:
+			tower.position.z -= FAR_STEP * FAR_ROWS
 	for slice in _slices:
 		slice.position.z += step
 		if slice.position.z > 3 * SEGMENT:
@@ -291,6 +307,6 @@ func scroll(step: float) -> void:
 	# text is not drawn by the bend shader, so it is moved to match
 	for label in _labels:
 		var board: Node3D = label.get_parent()
-		var ahead := minf(board.global_position.z, 0.0)
+		var ahead := clampf(board.global_position.z, -BEND_REACH, 0.0)
 		label.global_position.x = board.global_position.x + curve * ahead * ahead
 		label.global_position.z = board.global_position.z + 0.1

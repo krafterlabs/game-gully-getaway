@@ -41,7 +41,7 @@ void vertex() {
 	} else {
 		st = UV * uv_scale + vec2(0.0, scroll);
 	}
-	float ahead = min((MODEL_MATRIX * vec4(VERTEX, 1.0)).z, 0.0);
+	float ahead = clamp((MODEL_MATRIX * vec4(VERTEX, 1.0)).z, -110.0, 0.0);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(road_curve * ahead * ahead, 0.0, 0.0, 0.0)).xyz;
 }
 

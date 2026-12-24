@@ -47,19 +47,33 @@ func _initialize() -> void:
 		for i in 5:
 			await process_frame
 		await shot(name)
+	game.go_home()
+	game.next_vehicle(1)
+	game.play()
+	game.next_event = 1e9
+	game.track.clear()
+	game.track.next_row = 1e9
+	# up the ramp
+	var carrier: Node3D = game.track._place("carrier", Vector3(0, 0, -16), game.track.obstacles)
+	for i in 5:
+		game.track._coin(1, 2.4, -16.0 - 3.2 + i * 1.3)
+	while carrier.position.z < -2.0:
+		await process_frame
+	await shot("ramp")
+	while carrier.position.z < 0.5:
+		await process_frame
+	await shot("deck")
+	game.go_home()
 	game.next_language()
 	await shot("hindi")
 	game.next_language()
 	game.owned.erase("Bike")
 	game.total_coins = 100
-	game.shop.prices["vehicle_bike"] = "₹99.00"
-	game._refresh()
+	game.next_vehicle(-1)
 	for i in 5:
 		await process_frame
 	await shot("locked")
-	for id in ["coins_1", "coins_2", "coins_3", "coins_4", "coins_5", "remove_ads"]:
-		game.shop.prices[id] = {"coins_1": "₹49", "coins_2": "₹199", "coins_3": "₹499", "coins_4": "₹1,999", "coins_5": "₹9,999", "remove_ads": "₹149"}[id]
-	for name in ["shop", "settings", "legal"]:
+	for name in ["settings", "legal"]:
 		game.open_page(name)
 		for i in 5:
 			await process_frame

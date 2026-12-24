@@ -74,7 +74,7 @@ func _test_rules() -> void:
 	check(not Rules.hits("bouncer", 0.0, 2.5), "a bouncing barrier in the air can be driven under")
 	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
 	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
-	check(not Rules.interstitial_due(0) and Rules.interstitial_due(3), "ad frequency")
+	check(Rules.deck_height(0.0) == 0.0 and Rules.deck_height(Rules.RAMP_LENGTH) == Rules.DECK_HEIGHT, "the ramp climbs to the deck")
 	var boosts: RefCounted = load("res://scripts/boosts.gd").new()
 	boosts.start("magnet")
 	boosts.tick(Rules.BOOSTS["magnet"] - 0.1)
@@ -94,8 +94,8 @@ func _test_rules() -> void:
 			check(text.count("%d") == key.count("%d"), "placeholder mismatch: " + key)
 
 func _test_game() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg.bak"))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
+	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	var game: Node = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
@@ -109,9 +109,9 @@ func _test_game() -> void:
 	game.total_coins = 350
 	game.unlock_with_coins()
 	check("E-rickshaw" in game.owned and game.total_coins == 50, "coins unlock a vehicle")
+	game.total_coins = 2000
 	game.next_vehicle(1)
-	game._on_bought("vehicle_car", "t0", false)
-	check("Car" in game.owned and game.chosen == "Car", "a purchase unlocks its vehicle")
+	game.unlock_with_coins()
 	game.play()
 	check(game.boosts.has("shield"), "the car starts with a shield")
 	game.boosts.clear()
@@ -156,48 +156,35 @@ func _test_game() -> void:
 	for slice in game.world._slices:
 		game.world._fill(slice)
 	check(game.Look._done.size() == cached, "rebuilding scenery must not leak materials")
+	_test_moves(game)
 	game.distance = 100.0
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
-	game.ask_revive()
-	check(game.state == game.State.RUNNING, "debug revive resumes")
-	game.crash()
-	var rows: int = game.board.size()
-	game.ask_revive()
-	check(game.state == game.State.CRASHED and game.board.size() == rows, "only one revive per run, listed once")
+	game._process(game.CRASH_TIME)
+	check(is_zero_approx(game.car.position.y) and game._camera.h_offset == 0.0, "the wreck and the shake settle")
 	game.play()
-	check(game.state == game.State.RUNNING and game.distance == 0.0, "play again resets")
+	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
 	game.go_home()
-	game.go_home()
-	game.total_coins = 0
-	game._on_bought("coins_2", "t1", false)
-	game._on_bought("coins_2", "t1", false)
-	check(game.total_coins == 5500 and game.shields == 3, "one purchase pays once")
-	game.play()
-	check(game.state == game.State.RUNNING, "play after buying")
-	game.go_home()
-	game.next_vehicle(-3)
-	game.play()
-	check(game.boosts.has("shield") and game.shields == 2, "a bought shield is used at the start")
-	game.distance = 100.0
-	game.crash()
-	var funds: int = game.total_coins
-	game.revive_with_coins()
-	check(game.state == game.State.RUNNING and game.total_coins == funds - Rules.CONTINUE_PRICE, "coins buy a continue")
-	game.go_home()
-	game._on_bought(Rules.REMOVE_ADS, "t2", false)
-	check(game.ads.disabled, "remove ads turns ads off")
-	game.finished_runs = Rules.INTERSTITIAL_EVERY
-	game.play()
-	check(game.state == game.State.RUNNING, "no full-screen ad after paying")
-	game.go_home()
-	for name in ["shop", "settings", "legal"]:
+	for name in ["settings", "board"]:
 		game.open_page(name)
 		await process_frame
 	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(game.page == "settings", "back goes up one page")
-	game.go_home()
-	game.finished_runs = 0
+	game.open_page("legal")
+	await process_frame
+	game.back()
+	game.back()
+	check(game.page == "home", "settings leads home")
+	var gear: Button = game.hud.find_child("Gear", true, false)
+	check(gear != null, "settings is reachable from home")
+	for name in ["music", "sound", "voice"]:
+		var was: bool = game.hud.switches[name]
+		game.toggle(name)
+		check(game.hud.switches[name] != was, name + " switches")
+	check(not game.audio.music_on and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "music has its own bus")
+	game.toggle("sound")
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")) and not game.audio.music_on, "effects without music")
+	game.hud.toast("Monsoon!")
 	game.play()
 	game.distance = 9000.0
 	game.pause()
@@ -207,18 +194,23 @@ func _test_game() -> void:
 	game.go_home()
 	check(game.best == 9000, "a run left from pause is kept")
 	game._save()
-	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nbest=\"")
 	var reloaded: Node = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(not reloaded.audio.music_on and reloaded.audio.sound_on and reloaded.voice, "switches are remembered")
+	reloaded.free()
+	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nbest=\"")
+	reloaded = load("res://scripts/main.gd").new()
 	reloaded._load()
 	check(reloaded.best == 9000, "a damaged save falls back to the backup")
 	reloaded.free()
-	game.next_vehicle(-game.Vehicles.ALL.keys().find(game.vehicle))
-	game.shields = 1
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg.bak"))
+	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nmuted=true\n")
+	reloaded = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(not reloaded.audio.music_on and not reloaded.audio.sound_on, "a muted 0.1 save stays muted")
+	reloaded.free()
+	game.boosts.start("nitro")
 	game.play()
-	game.boosts.tick(600.0)
-	check(game.boosts.has("shield"), "a bought shield waits for a hit")
-	game.boosts.clear()
-	game.safe_left = 0.0
 	game.boosts.start("nitro")
 	game.boosts.left["nitro"] = 0.001
 	game._process(0.05)
@@ -235,13 +227,51 @@ func _test_game() -> void:
 	var lane: int = game.lane
 	game._unhandled_input(second)
 	check(game.lane == lane, "a second finger does not steer")
-	game.distance = 10.0
-	game.total_coins = 0
-	game.revived = false
-	game.crash()
-	game._on_bought("coins_1", "late", false)
-	var offered: bool = game.hud.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return "200" in b.text)
-	check(offered, "coins bought on the crash screen offer a continue")
-	for file in ["user://save.cfg.bak", "user://save.cfg.tmp"]:
+	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
+
+# Jump, slam and the car carrier.
+func _test_moves(game: Node) -> void:
+	game.go_home()
+	game.play()
+	# the car starts with a shield, which would hide a crash
+	game.boosts.clear()
+	game.next_event = 1e9
+	game.brake_left = 0.0
+	game.jump()
+	check(not game.grounded, "jumps")
+	for i in 6:
+		game._drive(0.02)
+	game.brake()
+	check(game.jump_velocity < 0.0 and game.brake_left <= 0.0, "swipe down in the air slams, not brakes")
+	game.jump()
+	var bounced := false
+	for i in 8:
+		game._drive(0.02)
+		bounced = bounced or game.jump_velocity > 0.0
+	check(bounced, "a jump asked for just before landing happens on landing")
+	for i in 60:
+		game._drive(0.02)
+	check(game.grounded and game.height == 0.0, "lands")
+	# drive at a carrier at two frame rates and in both directions
+	for step: float in [1.0 / 60.0, 1.0 / 20.0]:
+		game.track.clear()
+		game.safe_left = 0.0
+		var truck: Node3D = game.track._place("carrier", Vector3(game.car.position.x, 0, -12), game.track.obstacles)
+		var climbed := 0.0
+		while truck.position.z < 6.0 and game.state == game.State.RUNNING:
+			game._drive(step)
+			climbed = maxf(climbed, game.height)
+			game.track.advance(step, Rules.MAX_SPEED, game.car.position, false)
+		check(game.state == game.State.RUNNING and climbed > Rules.DECK_HEIGHT - 0.05, "rides up the carrier at %d fps" % roundi(1.0 / step))
+		for i in 60:
+			game._drive(0.02)
+		check(game.grounded and game.height == 0.0, "drops back to the road")
+	# from the side, at road level, it is a wall
+	game.track.clear()
+	game.safe_left = 0.0
+	game.track._place("carrier", Vector3(game.car.position.x, 0, 0), game.track.obstacles)
+	game._drive(0.02)
+	game.track.advance(0.02, Rules.START_SPEED, game.car.position, false)
+	check(game.state == game.State.CRASHED, "hitting a carrier from the side crashes")
+	game.play()

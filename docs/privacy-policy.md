@@ -1,10 +1,10 @@
 ---
-title: Terms, privacy and refunds
+title: Terms and privacy
 description: Where the legal text lives and what to do before release.
 updatedAt: 2026-12-24
 ---
 
-# Terms, privacy and refunds
+# Terms and privacy
 
 The one source is [`game/legal.txt`](../game/legal.txt), shown in the game under Settings. Google Play also needs the same text at a public web address.
 

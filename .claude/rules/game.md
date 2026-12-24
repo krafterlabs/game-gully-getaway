@@ -6,5 +6,6 @@
 - New world materials go through `look.gd`, or they will not follow the road curve.
 - Models, sounds and textures are generated: change `tools/*.py` and re-run; never hand-edit the output.
 - New UI text goes in `i18n.gd` for every language.
-- Ads only through `ads.gd`. Never ship real ad IDs in a debug build and never tap your own live ads.
+- No ads, purchases or permissions unless the owner asks for them back.
+- A moving floor (ramp, deck) must work at 20 frames a second; test it at that rate.
 - Before saying it works: `godot --headless --path game -s tests/test.gd`, then look at `tests/shot.gd` screenshots.

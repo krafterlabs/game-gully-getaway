@@ -10,7 +10,7 @@ A 2.5D pothole-dodging runner for Android, built with Godot.
 
 ## Play
 
-Swipe left or right to steer, up to hop, down to brake. Tap Horn to move cows and dogs.
+Swipe left or right to steer, up to hop, down to brake (or to slam down mid-air). Drive up car carriers to ride their decks.
 
 ## Build
 

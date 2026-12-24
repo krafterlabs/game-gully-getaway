@@ -11,12 +11,16 @@ config_version=5
 [application]
 
 config/name="Gaddha Rush"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.8")
 boot_splash/bg_color=Color(0.043, 0.431, 0.31, 1)
 config/icon="res://art/icon.svg"
+
+[audio]
+
+general/text_to_speech=true
 
 [display]
 
@@ -25,10 +29,6 @@ window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/GodotGooglePlayBilling/plugin.cfg")
 
 [input_devices]
 

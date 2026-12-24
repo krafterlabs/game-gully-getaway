@@ -2,31 +2,21 @@
 extends CanvasLayer
 
 signal play_pressed
-signal revive_pressed
 signal home_pressed
 signal resume_pressed
 signal pause_pressed
-signal sound_pressed
 signal tapped
 signal unlock_pressed
-signal buy_pressed
 signal vehicle_pressed(step: int)
 signal language_pressed
-signal privacy_pressed
 signal page_pressed(page: String)
 signal back_pressed
-signal product_pressed(product_id: String)
-signal shield_pressed
-signal shield_toggled
-signal restore_pressed
-signal coin_revive_pressed
+signal switch_pressed(name: String)
 
 const I18n := preload("res://scripts/i18n.gd")
-const Rules := preload("res://scripts/rules.gd")
 
 const DISPLAY := preload("res://fonts/display.tres")
 const BODY := preload("res://fonts/body.tres")
-const HOUSE_AD := preload("res://art/house_ad.png")
 const SIGN_GREEN := Color("0b6e4f")
 const MILE_YELLOW := Color("ffc400")
 const TRUCK_RED := Color("c8222c")
@@ -41,9 +31,8 @@ var _score: Label
 var _coins: Label
 var _pause: Button
 var _screen: VBoxContainer
-var _ad_slot: TextureRect
-var _sound_on := true
-var no_ads := false
+# "music", "sound", "voice" -> bool, kept by main
+var switches := {"music": true, "sound": true, "voice": false}
 var _boosts: Label
 var _toast: Label
 var _toast_left := 0.0
@@ -62,18 +51,10 @@ func _ready() -> void:
 	_screen.offset_left = -COLUMN / 2
 	_screen.offset_right = COLUMN / 2
 	_screen.offset_top = 40
-	_screen.offset_bottom = -165
+	_screen.offset_bottom = -40
 	_screen.alignment = BoxContainer.ALIGNMENT_CENTER
 	_screen.add_theme_constant_override("separation", 18)
 	_root.add_child(_screen)
-	_ad_slot = TextureRect.new()
-	_ad_slot.texture = HOUSE_AD
-	_ad_slot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_ad_slot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_ad_slot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_ad_slot.offset_top = -140
-	_ad_slot.offset_bottom = -30
-	_root.add_child(_ad_slot)
 	_apply_safe_area()
 
 # The score is a highway milestone: yellow cap, white stone.
@@ -119,6 +100,17 @@ func toast(text: String) -> void:
 	_toast.pivot_offset = _toast.size / 2
 	_toast.scale = Vector2.ONE * 0.6
 	create_tween().tween_property(_toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if switches["voice"]:
+		_speak(_toast.text)
+
+# The phone's own speech engine reads announcements aloud, if it has a voice for the language.
+func _speak(text: String) -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	var voices := DisplayServer.tts_get_voices_for_language(TranslationServer.get_locale().left(2))
+	if not voices.is_empty():
+		DisplayServer.tts_stop()
+		DisplayServer.tts_speak(text, voices[0])
 
 func set_boosts(left: Dictionary) -> void:
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}
@@ -210,8 +202,6 @@ func _clear() -> void:
 		_screen.remove_child(child)
 		child.queue_free()
 	_screen.show()
-	_screen.offset_bottom = -165
-	_screen.add_theme_constant_override("separation", 18)
 
 func _sign_board(title: String, subtitle: String) -> VBoxContainer:
 	var outer := _plate(SIGN_GREEN, PAINT_WHITE, 6, 24, 24, _screen)
@@ -230,16 +220,22 @@ func _row(buttons: Array) -> void:
 	for entry in buttons:
 		_button(entry[0], entry[1], row, false).add_theme_font_size_override("font_size", 32)
 
-# button text and action for the sound switch
-func _sound_entry() -> Array:
-	return ["Sound on" if _sound_on else "Sound off", func() -> void: sound_pressed.emit()]
+# button text and action for an on/off switch
+func _switch_entry(name: String) -> Array:
+	var texts: Array = {"music": ["Music on", "Music off"], "sound": ["Sound on", "Sound off"], "voice": ["Voice on", "Voice off"]}[name]
+	return [texts[0 if switches[name] else 1], func() -> void: switch_pressed.emit(name)]
 
-# vehicle: name, owned, perk, coins, goal, money (Play price text, "" if not on sale)
+# vehicle: name, owned, perk, coins, goal
 func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_clear()
-	var rows := _sign_board("Gaddha Rush", "गड्ढा रश")
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_END
+	_screen.add_child(top)
+	_gear(top)
+	var rows := _sign_board("Gaddha Rush", "")
 	_label(rows, tr("Best %d m") % best + "  •  " + tr("%d coins") % coins, 30, PAINT_WHITE, BODY)
-	_note(rows, "Swipe to steer, up to hop, down to brake.", 24)
+	if best == 0:
+		_note(rows, "Swipe to steer, up to hop, down to brake.", 24)
 	var space := Control.new()
 	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -259,20 +255,23 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	if vehicle["owned"]:
 		_button("Play", func() -> void: play_pressed.emit(), _screen)
 	else:
-		var ways := [[tr("Unlock: %d coins") % vehicle["coins"], func() -> void: unlock_pressed.emit()]]
-		if vehicle["money"]:
-			ways.append([tr("Buy %s") % vehicle["money"], func() -> void: buy_pressed.emit()])
-		var unlock_button: Button = null
-		for way: Array in ways:
-			var button := _button(way[0], way[1], _screen)
-			button.add_theme_font_size_override("font_size", 36)
-			unlock_button = unlock_button if unlock_button else button
-		unlock_button.disabled = coins < vehicle["coins"]
-	if vehicle["owned"] and vehicle["shields"] > 0:
-		_button(tr("Shield start: %s (%d)") % [tr("on") if vehicle["use_shield"] else tr("off"), vehicle["shields"]],
-			func() -> void: shield_toggled.emit(), _screen, false)
-	_row([["Shop", _page("shop")], ["Top runs", _page("board")], ["Settings", _page("settings")]])
+		var unlock := _button(tr("Unlock: %d coins") % vehicle["coins"], func() -> void: unlock_pressed.emit(), _screen)
+		unlock.disabled = coins < vehicle["coins"]
 	_finish_menu()
+
+# The settings button: a drawn cog, so no icon font is needed.
+func _gear(parent: Node) -> void:
+	var gear := _button("", _page("settings"), parent, false)
+	gear.name = "Gear"
+	gear.accessibility_name = tr("Settings")
+	gear.size_flags_horizontal = Control.SIZE_SHRINK_END
+	gear.draw.connect(func() -> void:
+		var middle := gear.size / 2 - Vector2(0, 3)
+		for i in 8:
+			var spoke := Vector2.from_angle(TAU * i / 8)
+			gear.draw_line(middle + spoke * 14, middle + spoke * 30, TAR, 11)
+		gear.draw_circle(middle, 21, TAR)
+		gear.draw_circle(middle, 9, PAINT_WHITE))
 
 func _page(name: String) -> Callable:
 	return func() -> void: page_pressed.emit(name)
@@ -280,51 +279,18 @@ func _page(name: String) -> Callable:
 func _back() -> void:
 	_button("Back", func() -> void: back_pressed.emit(), _screen, false)
 
-func show_shop(coins: int, shields: int, prices: Dictionary, ads_removed: bool) -> void:
-	_clear()
-	var rows := _sign_board("Shop", tr("%d coins") % coins)
-	for id: String in Rules.PACKS:
-		var pack: Dictionary = Rules.PACKS[id]
-		var parts := []
-		if pack["shields"]:
-			parts.append(tr("%d shields") % pack["shields"])
-		if pack["no_ads"]:
-			parts.append(tr("No ads"))
-		if pack["gold"]:
-			parts.append(tr("Gold paint"))
-		_product(tr("%d coins") % pack["coins"], " + ".join(parts), id, prices)
-	if not ads_removed:
-		_product(tr("Remove ads"), "", Rules.REMOVE_ADS, prices)
-	var shield := _button(tr("1 shield for %d coins (you have %d)") % [Rules.SHIELD_PRICE, shields], func() -> void: shield_pressed.emit(), _screen, false)
-	shield.disabled = coins < Rules.SHIELD_PRICE
-	_row([["Restore", func() -> void: restore_pressed.emit()], ["Back", func() -> void: back_pressed.emit()]])
-	var note := _plate(TAR, MILE_YELLOW, 3, 14, 14, _screen)
-	_note(note, "Coins, shields and everything in a coin pack are lost if you uninstall. Vehicles and Remove ads bought on their own come back.", 22)
-	_finish_menu()
-	_ad_slot.hide()
-	_screen.offset_bottom = -20
-	_screen.add_theme_constant_override("separation", 12)
-
-# A thing sold for money; the price is whatever Play reports.
-func _product(title: String, extras: String, id: String, prices: Dictionary) -> void:
-	# the price is on the first line, where a long list of extras cannot push it out
-	var text: String = title + "   " + prices.get(id, "—") + ("\n+ " + extras if extras else "")
-	var button := _button(text, func() -> void: product_pressed.emit(id), _screen)
-	button.custom_minimum_size.y = 82
-	button.add_theme_font_size_override("font_size", 24)
-	button.add_theme_constant_override("line_spacing", -12)
-	button.disabled = not prices.has(id)
-
-func show_settings(locale: String, offer_privacy: bool) -> void:
+func show_settings(locale: String, build: String) -> void:
 	_clear()
 	_sign_board("Settings", "")
-	var sound := _sound_entry()
-	_button(sound[0], sound[1], _screen, false)
 	_button(I18n.NAMES.get(locale, "English"), func() -> void: language_pressed.emit(), _screen, false)
+	for name in ["music", "sound", "voice"]:
+		var entry := _switch_entry(name)
+		_button(entry[0], entry[1], _screen, false)
+	_button("Top runs", _page("board"), _screen, false)
 	_button("Terms and privacy", _page("legal"), _screen, false)
-	if offer_privacy:
-		_button("Ad privacy", func() -> void: privacy_pressed.emit(), _screen, false)
 	_back()
+	var about := _plate(TAR, MILE_YELLOW, 3, 14, 14, _screen)
+	_note(about, tr("Version %s") % build, 22)
 	_finish_menu()
 
 func show_legal() -> void:
@@ -348,29 +314,25 @@ func _note(parent: Node, text: String, size: int) -> void:
 	var label := _label(parent, text, size, MILE_YELLOW, BODY)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
-# revive: which ways to continue are on offer: ad, free, coins
-func show_crash(distance: int, best: int, rank: int, revive: Dictionary) -> void:
+func show_crash(distance: int, best: int, coins: int, rank: int) -> void:
 	_clear()
 	var verdict := tr("New best run!") if rank == 0 else (tr("Number %d on your board") % (rank + 1) if rank > 0 else tr("Best %d m") % best)
 	var rows := _sign_board("Dhadaam!", verdict)
 	_label(rows, tr("%d m") % distance, 110, PAINT_WHITE)
-	if revive["ad"]:
-		_button("Watch ad, keep going", func() -> void: revive_pressed.emit(), _screen)
-	if revive["free"]:
-		_button("Keep going", func() -> void: revive_pressed.emit(), _screen)
-	if revive["coins"]:
-		_button(tr("Keep going: %d coins") % Rules.CONTINUE_PRICE, func() -> void: coin_revive_pressed.emit(), _screen, false)
-	_button("Play again", func() -> void: play_pressed.emit(), _screen, not (revive["ad"] or revive["free"]))
-	_row([["Home", func() -> void: home_pressed.emit()], ["Top runs", _page("board")]])
+	_label(rows, tr("%d coins") % coins, 34, MILE_YELLOW, BODY)
+	_button("Play again", func() -> void: play_pressed.emit(), _screen)
+	_button("Home", func() -> void: home_pressed.emit(), _screen, false)
 	_finish_menu()
 	_screen.modulate.a = 0.0
-	create_tween().tween_property(_screen, "modulate:a", 1.0, 0.22)
+	# the wreck gets a moment before the panel covers it
+	create_tween().tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(0.6)
 
 func show_pause() -> void:
 	_clear()
 	_sign_board("Paused", "")
 	_button("Keep driving", func() -> void: resume_pressed.emit(), _screen)
-	_row([["Home", func() -> void: home_pressed.emit()], _sound_entry()])
+	_row([_switch_entry("music"), _switch_entry("sound")])
+	_button("Home", func() -> void: home_pressed.emit(), _screen, false)
 	_finish_menu()
 
 func show_board(board: Array, highlight: int) -> void:
@@ -392,12 +354,11 @@ func show_board(board: Array, highlight: int) -> void:
 	_finish_menu()
 
 func _finish_menu() -> void:
+	_screen.modulate.a = 1.0
 	_set_playing(false)
-	_ad_slot.visible = not no_ads
 
 func show_run() -> void:
 	_screen.hide()
-	_ad_slot.hide()
 	_set_playing(true)
 
 func is_open() -> bool:
@@ -413,8 +374,3 @@ func set_score(distance: int, coins: int, multiplier: int) -> void:
 	_score.text = tr("%d m") % distance
 	_coins.text = tr("%d coins") % coins + ("  x%d" % multiplier if multiplier > 1 else "")
 
-func set_sound(on: bool) -> void:
-	_sound_on = on
-
-func set_banner_loaded(loaded: bool) -> void:
-	_ad_slot.self_modulate.a = 0.0 if loaded else 1.0
