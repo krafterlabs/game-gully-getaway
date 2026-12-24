@@ -12,6 +12,10 @@ const Vehicles := preload("res://scripts/vehicles.gd")
 const Look := preload("res://scripts/look.gd")
 const Scores := preload("res://scripts/scores.gd")
 const I18n := preload("res://scripts/i18n.gd")
+const Shop := preload("res://scripts/shop.gd")
+const HOME_Z := -4.0
+const BONUS_EVERY := 500.0
+const BONUS_COINS := 50
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
 	"animals": "Animals crossing", "signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
@@ -28,7 +32,13 @@ var hud := Hud.new()
 var track := Track.new()
 var boosts := Boosts.new()
 var car: Node3D
+# the vehicle on screen; on the home screen it may be a locked one being looked at
 var vehicle := "Auto"
+var chosen := "Auto"
+var owned: Array = ["Auto"]
+var shop := Shop.new()
+# half way through each zone, so it does not fight with the zone announcement
+var next_bonus := BONUS_EVERY / 2
 var lane := 1
 var height := 0.0
 var jump_velocity := 0.0
@@ -42,12 +52,14 @@ var best := 0
 var board: Array = []
 var last_rank := -1
 var finished_runs := 0
+var _ad_shown_at := 0
 var revived := false
 var event := ""
 var event_left := 0.0
 var next_event := 160.0
 var brake_left := 0.0
 var safe_left := 0.0
+var stopped_for_signal := false
 var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
 var _swiped := false
@@ -55,7 +67,7 @@ var _swiped := false
 func _ready() -> void:
 	I18n.install()
 	_load()
-	for node in [world, track, ads, audio, hud]:
+	for node in [world, track, ads, audio, shop, hud]:
 		add_child(node)
 	audio.set_muted(audio.muted)
 	for name: String in Vehicles.ALL:
@@ -75,9 +87,14 @@ func _ready() -> void:
 	hud.resume_pressed.connect(resume)
 	hud.sound_pressed.connect(toggle_sound)
 	hud.board_pressed.connect(show_board)
-	hud.horn_pressed.connect(honk)
+	hud.unlock_pressed.connect(unlock_with_coins)
+	hud.buy_pressed.connect(func() -> void: shop.buy(Vehicles.ALL[vehicle]["product"]))
+	shop.bought.connect(_on_bought)
+	shop.prices_changed.connect(_refresh_home)
 	hud.vehicle_pressed.connect(next_vehicle)
 	hud.language_pressed.connect(next_language)
+	hud.board_closed.connect(close_board)
+	hud.privacy_pressed.connect(ads.show_privacy_choices)
 	hud.tapped.connect(audio.play.bind("click"))
 	ads.banner_changed.connect(hud.set_banner_loaded)
 	track.obstacle_hit.connect(_on_hit)
@@ -97,9 +114,11 @@ func _load() -> void:
 		board = cfg.get_value("player", "board", [])
 		audio.muted = cfg.get_value("player", "muted", false)
 		vehicle = cfg.get_value("player", "vehicle", vehicle)
+		owned = cfg.get_value("player", "owned", owned)
 		locale = cfg.get_value("player", "locale", locale)
-	if not Vehicles.ALL.has(vehicle):
+	if not Vehicles.ALL.has(vehicle) or vehicle not in owned:
 		vehicle = "Auto"
+	chosen = vehicle
 	TranslationServer.set_locale(locale if locale in I18n.LOCALES else "en")
 
 func _save() -> void:
@@ -108,7 +127,8 @@ func _save() -> void:
 	cfg.set_value("player", "coins", total_coins)
 	cfg.set_value("player", "board", board)
 	cfg.set_value("player", "muted", audio.muted)
-	cfg.set_value("player", "vehicle", vehicle)
+	cfg.set_value("player", "vehicle", chosen)
+	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	if cfg.save(SAVE_PATH) != OK:
 		push_warning("could not save progress")
@@ -119,20 +139,54 @@ func _set_vehicle(name: String) -> void:
 		car.queue_free()
 	car = Vehicles.ALL[name]["scene"].instantiate()
 	add_child(car)
+	if state == State.HOME:
+		car.position.z = HOME_Z
 
 func next_vehicle(step: int) -> void:
 	if state != State.HOME:
 		return
 	var names: Array = Vehicles.ALL.keys()
 	_set_vehicle(names[posmod(names.find(vehicle) + step, names.size())])
-	audio.play("horn")
+	if vehicle in owned:
+		chosen = vehicle
+		_save()
+	_refresh_home()
+
+func unlock(name: String) -> void:
+	if name in owned:
+		return
+	owned.append(name)
+	if name == vehicle:
+		chosen = name
 	_save()
-	hud.show_home(best, total_coins, vehicle)
+
+func unlock_with_coins() -> void:
+	var price: int = Vehicles.ALL[vehicle]["coins"]
+	if state != State.HOME or vehicle in owned or total_coins < price:
+		return
+	total_coins -= price
+	unlock(vehicle)
+	audio.play("record")
+	_refresh_home()
+
+func _on_bought(product_id: String) -> void:
+	for name: String in Vehicles.ALL:
+		if Vehicles.ALL[name]["product"] == product_id:
+			unlock(name)
+	_refresh_home()
+
+func _refresh_home() -> void:
+	if state != State.HOME:
+		return
+	var stats: Dictionary = Vehicles.ALL[vehicle]
+	hud.offer_privacy = ads.privacy_choice_offered()
+	hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
+		"coins": stats["coins"], "goal": stats["goal"], "money": shop.prices.get(stats["product"], "")})
 
 func next_language() -> void:
 	TranslationServer.set_locale(I18n.next(TranslationServer.get_locale().left(2)))
 	_save()
-	hud.show_home(best, total_coins, vehicle)
+	_refresh_home()
 
 func _reset() -> void:
 	track.clear()
@@ -151,6 +205,8 @@ func _reset() -> void:
 	next_event = 160.0
 	brake_left = 0.0
 	safe_left = 0.0
+	stopped_for_signal = false
+	next_bonus = BONUS_EVERY / 2
 	car.position = Vector3.ZERO
 	car.rotation = Vector3.ZERO
 
@@ -159,24 +215,40 @@ func go_home() -> void:
 	state = State.HOME
 	audio.stop("engine")
 	audio.stop("music")
-	hud.show_home(best, total_coins, vehicle)
+	car.position.z = HOME_Z
+	_refresh_home()
 	ads.show_banner()
 
 func show_board() -> void:
 	if state == State.HOME or state == State.CRASHED:
 		hud.show_board(board, last_rank)
 
+func close_board() -> void:
+	if state == State.CRASHED:
+		_show_crash()
+	else:
+		_refresh_home()
+
 func play() -> void:
-	if state == State.AD:
+	if state == State.AD or vehicle not in owned:
 		return
-	if state == State.CRASHED and Rules.interstitial_due(finished_runs):
+	# also due when the player went Home first
+	if Rules.interstitial_due(finished_runs) and _ad_shown_at != finished_runs:
+		_ad_shown_at = finished_runs
 		state = State.AD
-		ads.show_interstitial(_start_run)
+		AudioServer.set_bus_mute(0, true)
+		ads.show_interstitial(_after_interstitial)
 	else:
 		_start_run()
 
+func _after_interstitial() -> void:
+	AudioServer.set_bus_mute(0, audio.muted)
+	_start_run()
+
 func _start_run() -> void:
 	_reset()
+	if vehicle == "Car":
+		boosts.start("shield")
 	_run()
 	_start_sounds()
 
@@ -199,6 +271,7 @@ func _run() -> void:
 func pause() -> void:
 	if state == State.RUNNING:
 		state = State.PAUSED
+		_save()
 		_stop_sounds()
 		hud.show_pause()
 
@@ -227,7 +300,7 @@ func _close_shave() -> void:
 	for node in track.obstacles:
 		var z: float = node.position.z
 		if z > -5.0 and z < -1.0 and absf(node.position.x - car.position.x) < 1.0 and clock - _lane_changed_at > 0.3:
-			_add_coins(2)
+			_add_coins(4 if vehicle == "Auto" else 2)
 			hud.toast("Close shave!")
 			return
 
@@ -240,11 +313,8 @@ func brake() -> void:
 	if state == State.RUNNING and brake_left <= 0.0:
 		brake_left = BRAKE_SECONDS
 		audio.play("brake")
-
-func honk() -> void:
-	if state == State.RUNNING:
-		audio.play("horn")
-		track.honk(car.position.x)
+		# any brake after the light shows up counts, however early
+		stopped_for_signal = not track.signals_ahead.is_empty()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -267,8 +337,6 @@ func _unhandled_input(input: InputEvent) -> void:
 		jump()
 	elif input.is_action_pressed("ui_down"):
 		brake()
-	elif input.is_action_pressed("ui_accept"):
-		honk()
 	elif input.is_action_pressed("ui_cancel"):
 		pause()
 	elif input is InputEventScreenTouch:
@@ -311,6 +379,7 @@ func _process(delta: float) -> void:
 	distance += speed * delta
 	world.scroll(speed * delta)
 	audio.engine_pitch(speed)
+	_check_rewards()
 	_update_zone()
 	_update_event(delta)
 	if (boosts.has("autohop") or boosts.has("nitro")) and track.hop_due(car.position.x, speed):
@@ -335,6 +404,19 @@ func _drive(delta: float) -> void:
 	if height == 0.0:
 		jump_velocity = 0.0
 	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001), clock, height, jump_velocity)
+
+# Bonus coins along the way, and vehicles earned by distance.
+func _check_rewards() -> void:
+	if distance >= next_bonus:
+		next_bonus += BONUS_EVERY
+		_add_coins(BONUS_COINS)
+		hud.toast("Bonus +50 coins!")
+		audio.play("bell")
+	for name: String in Vehicles.ALL:
+		if name not in owned and distance >= Vehicles.ALL[name]["goal"]:
+			unlock(name)
+			hud.toast(tr("%s unlocked!") % tr(name))
+			audio.play("record")
 
 func _update_zone() -> void:
 	var zone := Rules.zone_at(distance)
@@ -373,15 +455,17 @@ func _on_coin() -> void:
 	streak += 1
 	streak_left = Rules.COMBO_WINDOW
 	var multiplier := Rules.multiplier(streak)
-	_add_coins(multiplier * (2 if boosts.has("double") else 1))
+	_add_coins((multiplier + (1 if vehicle == "Bike" else 0)) * (2 if boosts.has("double") else 1))
 	audio.coin(multiplier)
 
 func _on_boost(kind: String) -> void:
-	boosts.start(kind)
+	boosts.start(kind, 1.5 if vehicle == "E-rickshaw" else 1.0)
 	audio.play("power")
 	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
 
-func _on_signal(obeyed: bool) -> void:
+func _on_signal() -> void:
+	var obeyed := stopped_for_signal
+	stopped_for_signal = false
 	_add_coins(10 if obeyed else -20)
 	hud.toast("Good stop! +10 coins" if obeyed else "Challan! -20 coins")
 	audio.play("coin" if obeyed else "siren")
@@ -403,7 +487,8 @@ func crash(kind := "truck") -> void:
 	if state != State.RUNNING:
 		return
 	state = State.CRASHED
-	finished_runs += 1
+	if not revived:
+		finished_runs += 1
 	var record := int(distance) > best
 	best = maxi(best, int(distance))
 	# a revived run replaces its earlier entry

@@ -9,9 +9,12 @@ signal pause_pressed
 signal sound_pressed
 signal board_pressed
 signal tapped
-signal horn_pressed
+signal unlock_pressed
+signal buy_pressed
 signal vehicle_pressed(step: int)
 signal language_pressed
+signal board_closed
+signal privacy_pressed
 
 const I18n := preload("res://scripts/i18n.gd")
 
@@ -23,6 +26,8 @@ const MILE_YELLOW := Color("ffc400")
 const TRUCK_RED := Color("c8222c")
 const PAINT_WHITE := Color("fff8e7")
 const TAR := Color("23242a")
+# one column: every menu control is this wide or an equal share of it
+const COLUMN := 540.0
 
 var _root: Control
 var _milestone: Control
@@ -32,7 +37,7 @@ var _pause: Button
 var _screen: VBoxContainer
 var _ad_slot: TextureRect
 var _sound_on := true
-var _horn: Button
+var offer_privacy := false
 var _boosts: Label
 var _toast: Label
 var _toast_left := 0.0
@@ -44,14 +49,17 @@ func _ready() -> void:
 	add_child(_root)
 	_build_run_hud()
 	_build_overlay()
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.offset_bottom = -150
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(center)
 	_screen = VBoxContainer.new()
-	_screen.add_theme_constant_override("separation", 20)
-	center.add_child(_screen)
+	_screen.anchor_left = 0.5
+	_screen.anchor_right = 0.5
+	_screen.anchor_bottom = 1.0
+	_screen.offset_left = -COLUMN / 2
+	_screen.offset_right = COLUMN / 2
+	_screen.offset_top = 40
+	_screen.offset_bottom = -165
+	_screen.alignment = BoxContainer.ALIGNMENT_CENTER
+	_screen.add_theme_constant_override("separation", 18)
+	_root.add_child(_screen)
 	_ad_slot = TextureRect.new()
 	_ad_slot.texture = HOUSE_AD
 	_ad_slot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -77,7 +85,7 @@ func _build_run_hud() -> void:
 	stone.add_child(rows)
 	_score = _label(rows, "0 m", 52, TAR)
 	_coins = _label(rows, "0 coins", 28, TRUCK_RED)
-	_pause = _button("II", func() -> void: pause_pressed.emit(), _root, false, Vector2(96, 90))
+	_pause = _button("II", func() -> void: pause_pressed.emit(), _root, false)
 	_pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_pause.position += Vector2(-28, 32)
 
@@ -93,9 +101,6 @@ func _build_overlay() -> void:
 	_boosts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_boosts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_boosts.position += Vector2(-30, 140)
-	_horn = _button("Horn", func() -> void: horn_pressed.emit(), _root, true, Vector2(190, 120))
-	_horn.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_horn.position += Vector2(-28, -60)
 
 func _process(delta: float) -> void:
 	_toast_left -= delta
@@ -150,19 +155,24 @@ func _label(parent: Node, text: String, size: int, color: Color, font: Font = DI
 	return label
 
 # Primary buttons are yellow number plates; the rest are white with the same red rim.
-func _button(text: String, action: Callable, parent: Node, primary := true, size := Vector2(500, 108)) -> Button:
+func _button(text: String, action: Callable, parent: Node, primary := true) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = size
+	button.custom_minimum_size = Vector2(96, 108 if primary else 92)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
 	button.add_theme_font_override("font", DISPLAY)
 	button.add_theme_font_size_override("font_size", 46 if primary else 34)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, TAR)
-	for state in ["normal", "hover", "pressed", "focus"]:
+	button.add_theme_color_override("font_disabled_color", Color(TAR, 0.45))
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = MILE_YELLOW if primary else PAINT_WHITE
 		if state == "pressed":
 			style.bg_color = style.bg_color.darkened(0.15)
+		if state == "disabled":
+			style.bg_color = style.bg_color.lerp(Color("9a9a9a"), 0.6)
 		style.border_color = TRUCK_RED
 		style.set_border_width_all(6)
 		style.border_width_bottom = 6 if state == "pressed" else 12
@@ -185,7 +195,6 @@ func _clear() -> void:
 
 func _sign_board(title: String, subtitle: String) -> VBoxContainer:
 	var outer := _plate(SIGN_GREEN, PAINT_WHITE, 6, 24, 24, _screen)
-	outer.custom_minimum_size = Vector2(580, 0)
 	var rows := VBoxContainer.new()
 	outer.add_child(rows)
 	_label(rows, title, 76, PAINT_WHITE).add_theme_constant_override("line_spacing", -44)
@@ -193,37 +202,63 @@ func _sign_board(title: String, subtitle: String) -> VBoxContainer:
 		_label(rows, subtitle, 34, MILE_YELLOW, BODY)
 	return rows
 
-func _row(buttons: Array) -> void:
+# Buttons side by side, sharing the column equally.
+func _row(buttons: Array, primary := false) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
+	row.add_theme_constant_override("separation", 18)
 	_screen.add_child(row)
 	for entry in buttons:
-		_button(entry[0], entry[1], row, false, Vector2(240, 90))
+		var button := _button(entry[0], entry[1], row, primary)
+		button.add_theme_font_size_override("font_size", 32 if not primary else 40)
 
 func _sound_entry() -> Array:
 	return ["Sound on" if _sound_on else "Sound off", func() -> void: sound_pressed.emit()]
 
 var _last_screen := Callable()
 
-func show_home(best: int, coins: int, vehicle: String) -> void:
+# vehicle: name, owned, perk, coins, goal, money (Play price text, "" if not on sale)
+func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_last_screen = show_home.bind(best, coins, vehicle)
 	_clear()
 	var rows := _sign_board("Gaddha Rush", "गड्ढा रश")
-	_label(rows, tr("Best %d m") % best + "\n" + tr("%d coins saved") % coins, 34, PAINT_WHITE, BODY)
+	_label(rows, tr("Best %d m") % best + "  •  " + tr("%d coins") % coins, 30, PAINT_WHITE, BODY)
+	_note(rows, "Swipe to steer, up to hop, down to brake.", 24)
+	var space := Control.new()
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.add_child(space)
 	var picker := HBoxContainer.new()
-	picker.add_theme_constant_override("separation", 20)
+	picker.add_theme_constant_override("separation", 18)
 	_screen.add_child(picker)
-	_button("<", func() -> void: vehicle_pressed.emit(-1), picker, false, Vector2(100, 90))
-	var chosen := _plate(TAR, MILE_YELLOW, 4, 14, 14, picker)
-	chosen.custom_minimum_size = Vector2(260, 90)
-	_label(chosen, vehicle, 38, PAINT_WHITE)
-	_button(">", func() -> void: vehicle_pressed.emit(1), picker, false, Vector2(100, 90))
-	_button("Play", func() -> void: play_pressed.emit(), _screen)
-	_row([["Top runs", func() -> void: board_pressed.emit()], _sound_entry()])
-	_row([[I18n.NAMES.get(TranslationServer.get_locale().left(2), "English"), func() -> void: language_pressed.emit()]])
-	var hint := _plate(TAR, TRUCK_RED, 4, 14, 14, _screen)
-	_label(hint, "Swipe to steer, up to hop, down to brake.", 26, PAINT_WHITE, BODY)
+	_button("<", func() -> void: vehicle_pressed.emit(-1), picker, false).size_flags_horizontal = Control.SIZE_FILL
+	var card := _plate(TAR, MILE_YELLOW, 4, 18, 18, picker)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var about := VBoxContainer.new()
+	about.add_theme_constant_override("separation", -4)
+	card.add_child(about)
+	_label(about, vehicle["name"], 38, PAINT_WHITE)
+	_note(about, vehicle["perk"] if vehicle["owned"] else tr("or drive %d m in one run") % vehicle["goal"], 24)
+	_button(">", func() -> void: vehicle_pressed.emit(1), picker, false).size_flags_horizontal = Control.SIZE_FILL
+	if vehicle["owned"]:
+		_button("Play", func() -> void: play_pressed.emit(), _screen)
+	else:
+		var ways := [[tr("Unlock: %d coins") % vehicle["coins"], func() -> void: unlock_pressed.emit()]]
+		if vehicle["money"]:
+			ways.append([tr("Buy %s") % vehicle["money"], func() -> void: buy_pressed.emit()])
+		_row(ways, true)
+		var unlock_button: Button = _screen.get_child(-1).get_child(0)
+		unlock_button.disabled = coins < vehicle["coins"]
+	var extras := [["Top runs", func() -> void: board_pressed.emit()], _sound_entry(),
+		[I18n.NAMES.get(TranslationServer.get_locale().left(2), "English"), func() -> void: language_pressed.emit()]]
+	_row(extras)
+	if offer_privacy:
+		_row([["Ad privacy", func() -> void: privacy_pressed.emit()]])
 	_finish_menu()
+
+# Small wrapping text in the body font.
+func _note(parent: Node, text: String, size: int) -> void:
+	var label := _label(parent, text, size, MILE_YELLOW, BODY)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func show_crash(distance: int, best: int, rank: int, can_revive: bool) -> void:
 	_last_screen = Callable()
@@ -236,6 +271,8 @@ func show_crash(distance: int, best: int, rank: int, can_revive: bool) -> void:
 	_button("Play again", func() -> void: play_pressed.emit(), _screen, not can_revive)
 	_row([["Home", func() -> void: home_pressed.emit()], ["Top runs", func() -> void: board_pressed.emit()]])
 	_finish_menu()
+	_screen.modulate.a = 0.0
+	create_tween().tween_property(_screen, "modulate:a", 1.0, 0.22)
 
 func show_pause() -> void:
 	_last_screen = show_pause
@@ -260,14 +297,12 @@ func show_board(board: Array, highlight: int) -> void:
 		var color := MILE_YELLOW if i == highlight else PAINT_WHITE
 		for text in ["%d" % (i + 1), tr("%d m") % board[i]["distance"], tr("%d coins") % board[i]["coins"], board[i]["date"]]:
 			_label(grid, text, 32, color, BODY).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_button("Back", func() -> void: home_pressed.emit(), _screen)
+	_button("Back", func() -> void: board_closed.emit(), _screen)
 	_finish_menu()
 
 func _finish_menu() -> void:
 	_set_playing(false)
 	_ad_slot.show()
-	_screen.modulate.a = 0.0
-	create_tween().tween_property(_screen, "modulate:a", 1.0, 0.22)
 
 func show_run() -> void:
 	_screen.hide()
@@ -280,7 +315,6 @@ func is_open() -> bool:
 func _set_playing(playing: bool) -> void:
 	_pause.visible = playing
 	_milestone.visible = playing
-	_horn.visible = playing
 	_boosts.visible = playing
 	_toast.visible = playing
 

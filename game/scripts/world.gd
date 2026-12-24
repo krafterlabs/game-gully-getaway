@@ -34,6 +34,8 @@ var _rng := RandomNumberGenerator.new()
 var _env: Environment
 var _sun: DirectionalLight3D
 var _rain: GPUParticles3D
+var _materials := {}
+var _boxes := {}
 var _travelled := 0.0
 
 func _ready() -> void:
@@ -96,11 +98,16 @@ func _sky_and_light() -> void:
 	_sun.directional_shadow_max_distance = 55.0
 	add_child(_sun)
 
+# Cached: scenery is rebuilt all the time, and Look keeps every material it converts.
 func _material(color: Color, rough := 0.9) -> ShaderMaterial:
+	var key := [color, rough]
+	if _materials.has(key):
+		return _materials[key]
 	var source := StandardMaterial3D.new()
 	source.albedo_color = color
 	source.roughness = rough
-	return Look.shaded(source)
+	_materials[key] = Look.shaded(source)
+	return _materials[key]
 
 func _surface(name: String, width: float, x: float, y: float, tile: float) -> void:
 	var material := ShaderMaterial.new()
@@ -124,10 +131,14 @@ func _surface(name: String, width: float, x: float, y: float, tile: float) -> vo
 	add_child(node)
 
 func _box(size: Vector3, at: Vector3, material: Material, parent: Node3D = self, cuts := 0) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.subdivide_depth = cuts
-	mesh.material = material
+	var key := [size, material, cuts]
+	if not _boxes.has(key):
+		var made := BoxMesh.new()
+		made.size = size
+		made.subdivide_depth = cuts
+		made.material = material
+		_boxes[key] = made
+	var mesh: BoxMesh = _boxes[key]
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.position = at
@@ -254,10 +265,9 @@ func set_zone(value: int) -> void:
 func reset() -> void:
 	set_rain(false)
 	_travelled = 0.0
-	if zone != 0:
-		set_zone(0)
-		for slice in _slices:
-			_fill(slice)
+	set_zone(0)
+	for slice in _slices:
+		_fill(slice)
 
 func scroll(step: float) -> void:
 	_travelled += step
@@ -275,5 +285,5 @@ func scroll(step: float) -> void:
 	for label in _labels:
 		var board: Node3D = label.get_parent()
 		var ahead := minf(board.global_position.z, 0.0)
-		label.global_position.x = board.global_position.x + curve * ahead * ahead + (0.09 if board.global_position.x < 0 else 0.09)
+		label.global_position.x = board.global_position.x + curve * ahead * ahead
 		label.global_position.z = board.global_position.z + 0.1

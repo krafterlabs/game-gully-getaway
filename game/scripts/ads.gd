@@ -10,6 +10,7 @@ var _rewarded: RewardedAd
 var _interstitial: InterstitialAd
 var _banner: AdView
 var _banner_wanted := false
+var _started := false
 
 # Desktop and tests have no AdMob; debug builds there grant the reward so the flow can be played.
 func _has_sdk() -> bool:
@@ -45,6 +46,7 @@ func _show_consent(form: ConsentForm) -> void:
 
 func _start() -> void:
 	MobileAds.initialize()
+	_started = true
 	_load_rewarded()
 	_load_interstitial()
 	if _banner_wanted:
@@ -60,7 +62,18 @@ func _load_interstitial() -> void:
 	callback.on_ad_loaded = func(ad: InterstitialAd) -> void: _interstitial = ad
 	InterstitialAdLoader.new().load(_ids["interstitial"], AdRequest.new(), callback)
 
+# Where consent was asked, players must be able to change it later.
+func privacy_choice_offered() -> bool:
+	return _has_sdk() and UserMessagingPlatform.consent_information.get_privacy_options_requirement_status() \
+		== UserMessagingPlatform.consent_information.PrivacyOptionsRequirementStatus.REQUIRED
+
+func show_privacy_choices() -> void:
+	UserMessagingPlatform.show_privacy_options_form(func(_error: FormError) -> void: pass)
+
 func rewarded_ready() -> bool:
+	# a failed load (no network) is retried the next time an ad is wanted
+	if _started and _rewarded == null:
+		_load_rewarded()
 	return _rewarded != null if _has_sdk() else OS.is_debug_build()
 
 # on_done(earned) runs once, after the ad closes.
@@ -102,7 +115,7 @@ func show_interstitial(on_done: Callable) -> void:
 
 func show_banner() -> void:
 	_banner_wanted = true
-	if not _has_sdk() or not MobileAds.get_initialization_status():
+	if not _started:
 		return
 	if _banner == null:
 		_banner = AdView.new(_ids["banner"], AdSize.BANNER, AdPosition.BOTTOM)

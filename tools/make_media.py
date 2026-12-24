@@ -195,11 +195,11 @@ def house_ad():
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new("RGBA", (640, 100), (0, 0, 0, 0))
     d = ImageDraw.Draw(image)
-    d.rounded_rectangle((0, 0, 639, 99), 16, "#10233f")
-    d.ellipse((26, 20, 86, 80), "#ffc21c")
-    d.polygon([(46, 34), (72, 50), (46, 66)], "#10233f")
-    d.text((108, 18), "More games are coming", "#ffffff", ImageFont.load_default(30))
-    d.text((108, 60), "From the makers of Gaddha Rush", "#9fc3ff", ImageFont.load_default(21))
+    d.rounded_rectangle((0, 0, 639, 99), 18, "#0b6e4f", "#fff8e7", 4)
+    d.ellipse((26, 20, 86, 80), "#ffc400", "#c8222c", 4)
+    d.polygon([(46, 34), (72, 50), (46, 66)], "#23242a")
+    d.text((108, 18), "More games are coming", "#fff8e7", ImageFont.load_default(30))
+    d.text((108, 60), "From the makers of Gaddha Rush", "#ffc400", ImageFont.load_default(21))
     image.save(GAME / "art" / "house_ad.png")
 
 

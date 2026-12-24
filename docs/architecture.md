@@ -1,12 +1,12 @@
 ---
 title: Architecture
 description: Domain model, high-level and low-level views, key sequences and folder layout.
-updatedAt: 2026-12-23
+updatedAt: 2026-12-24
 ---
 
 # Architecture
 
-Replace the example names in each diagram with the real ones.
+One Godot app on the phone; the only outside service is AdMob.
 
 ## Domain model
 
@@ -41,7 +41,13 @@ Keep it current.
 ├── .claude/rules/   agent rules
 ├── .cursor/rules/   pointers to the same rules
 ├── .githooks/       pre-push checks
-├── .github/         CI, PR checks, code owners
-├── docs/            architecture, decisions, TODO
-└── scripts/         checks and settings
+├── .github/         CI, Android build, PR checks
+├── docs/            architecture, decisions, release, TODO
+├── game/            the Godot project
+│   ├── addons/admob/  vendored ad plugin
+│   ├── art/ audio/ fonts/ models/ shaders/
+│   ├── scripts/       GDScript
+│   └── tests/         headless tests and screenshots
+├── scripts/         checks, setup and Android build
+└── tools/           asset and diagram generators
 ```

@@ -5,8 +5,8 @@ const Rules := preload("res://scripts/rules.gd")
 
 var left := {}
 
-func start(kind: String) -> void:
-	left[kind] = Rules.BOOSTS[kind]
+func start(kind: String, stretch := 1.0) -> void:
+	left[kind] = Rules.BOOSTS[kind] * stretch
 
 func has(kind: String) -> bool:
 	return left.has(kind)

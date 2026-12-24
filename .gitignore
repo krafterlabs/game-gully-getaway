@@ -27,3 +27,8 @@ build/
 *.idsig
 *.keystore
 *.jks
+
+# Graphify
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/manifest.json

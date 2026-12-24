@@ -23,6 +23,7 @@ func _initialize() -> void:
 		await process_frame
 	await shot("home")
 	game.track.rng.seed = 5
+	game.owned = ["Auto", "E-rickshaw", "Car", "Bike"]
 	game.play()
 	game.next_event = 1e9
 	await drive(110)
@@ -48,5 +49,13 @@ func _initialize() -> void:
 		await shot(name)
 	game.next_language()
 	await shot("hindi")
+	game.next_language()
+	game.owned.erase("Bike")
+	game.total_coins = 100
+	game.shop.prices["vehicle_bike"] = "₹99.00"
+	game._refresh_home()
+	for i in 5:
+		await process_frame
+	await shot("locked")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
 	quit()

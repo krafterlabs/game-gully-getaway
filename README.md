@@ -8,6 +8,22 @@
 A 2.5D pothole-dodging runner for Android, built with Godot.
 
 
+## Play
+
+Swipe left or right to steer, up to hop, down to brake. Tap Horn to move cows and dogs.
+
+## Build
+
+```bash
+godot --headless --path game -s tests/test.gd
+```
+
+```bash
+sh scripts/build-android.sh debug
+```
+
+Needs Godot 4.8, JDK 17 or newer and an Android SDK (`sh scripts/setup-godot.sh` installs Godot and the SDK packages). Releasing: [docs/release.md](docs/release.md).
+
 ## Work on it
 
 ```bash

@@ -16,13 +16,12 @@ const SCENES := {
 }
 const SPAWN_AHEAD := 80.0
 const FIRST_ROW := 30.0
-const SIGNAL_STOP_SPEED := 8.0
 
 signal obstacle_hit(node: Node3D)
 signal coin_taken
 signal boost_taken(kind: String)
 signal sound_wanted(sound: String)
-signal signal_passed(obeyed: bool)
+signal signal_passed
 
 var rng := RandomNumberGenerator.new()
 var obstacles: Array[Node3D] = []
@@ -127,14 +126,6 @@ func _plan_lane_change(node: Node3D, lane: int, row: Dictionary) -> void:
 	arrow.name = "Arrow"
 	node.add_child(arrow)
 
-# Honking sends the nearest cow or dog ahead off the road.
-func honk(vehicle_x: float) -> void:
-	for node in obstacles:
-		if node.get_meta("kind") in ["cow", "dog"] and node.position.z < 0.0 and node.position.z > -30.0 and absf(node.position.x - vehicle_x) < 1.5:
-			node.set_meta("flee", 1.0 if node.position.x >= 0.0 else -1.0)
-			sound_wanted.emit("moo" if node.get_meta("kind") == "cow" else "bark")
-			return
-
 # True when a jumpable obstacle in this lane is about to arrive.
 func hop_due(vehicle_x: float, speed: float) -> bool:
 	for node in obstacles:
@@ -146,7 +137,7 @@ func hop_due(vehicle_x: float, speed: float) -> bool:
 func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool) -> void:
 	clock += delta
 	var step := speed * delta
-	_move_signals(step, speed)
+	_move_signals(step)
 	_move_items(step, delta, vehicle, magnet)
 	for node in obstacles.duplicate():
 		var before: float = node.position.z
@@ -209,11 +200,11 @@ func _move_items(step: float, delta: float, vehicle: Vector3, magnet: bool) -> v
 		if taken or node.position.z > 10.0:
 			_remove(node, items)
 
-func _move_signals(step: float, speed: float) -> void:
+func _move_signals(step: float) -> void:
 	for node in signals_ahead.duplicate():
 		var before: float = node.position.z
 		node.position.z += step
 		if before < 0.0 and node.position.z >= 0.0:
-			signal_passed.emit(speed <= SIGNAL_STOP_SPEED)
+			signal_passed.emit()
 		if node.position.z > 12.0:
 			_remove(node, signals_ahead)

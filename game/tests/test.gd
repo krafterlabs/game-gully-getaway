@@ -62,6 +62,21 @@ func _test_game() -> void:
 	game.next_vehicle(1)
 	check(game.vehicle == "E-rickshaw", "vehicle can be changed")
 	game.play()
+	check(game.state == game.State.HOME, "a locked vehicle cannot be driven")
+	game.unlock_with_coins()
+	check("E-rickshaw" not in game.owned, "no unlock without enough coins")
+	game.total_coins = 350
+	game.unlock_with_coins()
+	check("E-rickshaw" in game.owned and game.total_coins == 50, "coins unlock a vehicle")
+	game.next_vehicle(1)
+	game._on_bought("vehicle_car")
+	check("Car" in game.owned and game.chosen == "Car", "a purchase unlocks its vehicle")
+	game.play()
+	check(game.boosts.has("shield"), "the car starts with a shield")
+	game.boosts.clear()
+	game.distance = 3600.0
+	game._check_rewards()
+	check("Bike" in game.owned and game.run_coins == 50, "distance unlocks and pays a bonus")
 	game.move(-5)
 	check(game.lane == 0, "lane is clamped")
 	game.pause()
@@ -88,6 +103,18 @@ func _test_game() -> void:
 	check(game.state == game.State.RUNNING and not game.boosts.has("shield"), "shield absorbs one hit")
 	game.safe_left = 0.0
 	game.boosts.clear()
+	game.run_coins = 30
+	game.start_event("signal")
+	game.brake()
+	game.brake_left = 0.0
+	game._on_signal()
+	check(game.run_coins == 40, "braking early at a red light still counts")
+	game._on_signal()
+	check(game.run_coins == 20, "jumping a red light is fined")
+	var cached: int = game.Look._done.size()
+	for slice in game.world._slices:
+		game.world._fill(slice)
+	check(game.Look._done.size() == cached, "rebuilding scenery must not leak materials")
 	game.distance = 100.0
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
