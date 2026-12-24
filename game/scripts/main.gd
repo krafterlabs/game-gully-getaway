@@ -66,6 +66,8 @@ var height := 0.0
 var jump_velocity := 0.0
 var distance := 0.0
 var clock := 0.0
+# seconds driven in this run, which is what turns day into night
+var day_clock := 0.0
 var run_coins := 0
 var total_coins := 0
 var streak := 0
@@ -177,6 +179,7 @@ func _set_vehicle(name: String) -> void:
 	if car:
 		car.queue_free()
 	car = Vehicles.ALL[name]["scene"].instantiate()
+	Vehicles.add_headlights(car)
 	add_child(car)
 	if state == State.HOME:
 		car.position.z = HOME_Z
@@ -255,6 +258,7 @@ func _reset() -> void:
 	_camera.v_offset = 0.0
 	track.clear()
 	boosts.clear()
+	day_clock = 0.0
 	world.reset()
 	audio.stop("rain")
 	lane = 1
@@ -496,6 +500,8 @@ func _process(delta: float) -> void:
 	if boosts.has("nitro"):
 		speed *= 1.35
 	distance += speed * delta
+	day_clock += delta
+	world.set_time(day_clock)
 	world.scroll(speed * delta)
 	audio.engine_pitch(speed)
 	_check_rewards()
@@ -505,7 +511,8 @@ func _process(delta: float) -> void:
 		jump()
 	_drive(delta)
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
-		track.spawn_row(distance - track.next_row, event)
+		# the district the row will be met in
+		track.spawn_row(distance - track.next_row, event, Rules.ZONES[Rules.zone_at(track.next_row)])
 		track.next_row += Rules.row_gap(Rules.speed_at(distance))
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
 	Vehicles.roll_wheels(car, speed * delta)
@@ -645,7 +652,8 @@ func _update_event(delta: float) -> void:
 			event = ""
 			next_event = distance + track.rng.randf_range(300.0, 450.0)
 	elif distance >= next_event:
-		start_event(Rules.EVENTS[track.rng.randi_range(0, Rules.EVENTS.size() - 1)])
+		var now: Array = Rules.EVENTS_AT[Rules.time_of_day(day_clock)]
+		start_event(now[track.rng.randi_range(0, now.size() - 1)])
 
 func start_event(name: String) -> void:
 	event = name

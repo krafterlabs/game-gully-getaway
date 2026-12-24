@@ -1,4 +1,4 @@
-"""Street scenery and animals. A building's shop front faces +X, toward the road."""
+"""Street scenery. A building's shop front faces +X, toward the road."""
 import math
 import random
 
@@ -36,6 +36,13 @@ def building(mat, width, depth, floors, wall, trim, awning, seed, shop):
     box(front - 0.24, front, -half - 0.02, half + 0.02, height + 0.3, height + 0.37, frame)
     for y in (-half + 0.04, half - 0.04):
         box(-front, front - 0.2, y - 0.04, y + 0.04, height, height + 0.24, plaster)
+    greens = [mat(c, 0.75, kind="leaf") for c in ("2f8f46", "6fc243")]
+    for k in range(int(width / 0.7)):
+        y = -half + 0.35 + k * 0.7
+        if rng.random() < 0.6:
+            box(front - 0.16, front - 0.02, y - 0.09, y + 0.09, height + 0.37, height + 0.5, mat("b4532a", 0.8))
+            quads = [leaf(rng, (front - 0.09 + rng.uniform(-0.1, 0.1), y + rng.uniform(-0.12, 0.12), height + rng.uniform(0.52, 0.74)), 0.07, None) for _ in range(28)]
+            kit.add_mesh("plant", [p for q in quads for p in q], [[i * 4 + j for j in range(4)] for i in range(len(quads))], greens[k % 2])
     # ground floor shop: recess, rolling shutter, counter, goods, awning, painted board
     box(front - 0.1, front - 0.09, -half + 0.14, half - 0.14, 0.16, 1.02, mat("241a14", 0.9), 0.0)
     split = -half + width * 0.42
@@ -117,34 +124,51 @@ def leaf(rng, centre, size, material):
     return [tuple(c - tip), tuple(c + side), tuple(c + tip), tuple(c - side)]
 
 
-def tree(mat):
-    rng = random.Random(9)
+def broadleaf(mat, seed, colours, spread):
+    """A spreading street tree: flared trunk, forked limbs and clumps of leaves, darker underneath."""
+    rng = random.Random(seed)
     bark = mat("6b4428", 0.95, kind="bark")
     kit.tube([(0, 0, 0), (0.03, -0.02, 0.7), (-0.02, 0.01, 1.4), (0.05, 0.03, 1.95)], 0.13, bark, curved=True)
-    tips = [(0.55, 0.15, 2.1), (-0.55, -0.2, 2.2), (0.1, 0.55, 2.35), (0.15, -0.5, 2.3), (0.0, 0.05, 2.75), (0.4, -0.15, 2.6), (-0.35, 0.25, 2.55)]
+    for k in range(5):
+        a = k * math.tau / 5
+        kit.tube([(math.cos(a) * 0.3, math.sin(a) * 0.3, 0.0), (math.cos(a) * 0.08, math.sin(a) * 0.08, 0.35)], 0.05, bark, curved=True)
+    tips = [(0.0, 0.05, 2.85)]
+    for k in range(9):
+        a = k * math.tau / 9 + rng.uniform(-0.2, 0.2)
+        r = spread * rng.uniform(0.55, 1.0)
+        tips.append((math.cos(a) * r, math.sin(a) * r, rng.uniform(2.05, 2.6)))
     for tip in tips:
         kit.tube([(0, 0, 1.25), (tip[0] * 0.55, tip[1] * 0.55, tip[2] - 0.35), tip], 0.042, bark, curved=True)
-    shades = [mat(c, 0.75, kind="leaf") for c in ("2f8f46", "43a84f", "1f6b34", "63b93f")]
+    shades = [mat(c, 0.75, kind="leaf") for c in colours]
     quads = [[], [], [], []]
     for tip in tips:
-        for _ in range(230):
-            v = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized() * rng.uniform(0.2, 0.55)
-            shade = 3 if v.z > 0.28 else (2 if v.z < -0.18 else rng.randrange(2))
-            quads[shade].append(leaf(rng, Vector(tip) + v, 0.11, shades[shade]))
+        for _ in range(170):
+            v = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized() * rng.uniform(0.15, 0.55)
+            shade = 3 if v.z > 0.22 else (2 if v.z < -0.14 else rng.randrange(2))
+            quads[shade].append(leaf(rng, Vector(tip) + v, rng.uniform(0.08, 0.14), shades[shade]))
     for shade, group in zip(shades, quads):
         kit.add_mesh("leaves", [p for quad in group for p in quad], [[i * 4 + k for k in range(4)] for i in range(len(group))], shade)
 
 
+def tree(mat):
+    broadleaf(mat, 9, ("2f8f46", "43a84f", "1f6b34", "6fc243"), 0.75)
+
+
+def gulmohar(mat):
+    """The flame tree of Indian streets, in bloom."""
+    broadleaf(mat, 17, ("e8502a", "f4742b", "2f7d3a", "ffa12e"), 0.95)
+
+
 def palm(mat):
-    bark, green, dry = mat("8a6440", 0.95, kind="bark"), mat("2e9b4f", 0.65), mat("9a8b3a", 0.75)
+    bark, green, dry = mat("8a6440", 0.95, kind="bark"), mat("2e9b4f", 0.65, kind="leaf"), mat("9a8b3a", 0.75, kind="leaf")
     def trunk(t):
         return Vector((0.55 * t * t, 0, 3.4 * t))
     for i in range(14):
         a, b = trunk(i / 14), trunk((i + 1) / 14)
         kit.tube([tuple(a), tuple(b + (b - a) * 0.1)], 0.145 - i * 0.005, bark)
     top = trunk(1)
-    for i in range(11):
-        a = i * math.tau / 11
+    for i in range(15):
+        a = i * math.tau / 15
         out = Vector((math.cos(a), math.sin(a), 0))
         lift = 0.75 if i % 2 else 0.35
         spine = [top + out * r + Vector((0, 0, z)) for r, z in ((0, 0), (0.5, lift * 0.7), (1.05, lift * 0.6), (1.6, -0.15), (1.95, -0.75))]
@@ -165,40 +189,22 @@ def palm(mat):
         kit.lathe([(0.001, -0.14), (0.1, -0.08), (0.12, 0.02), (0.08, 0.1), (0.001, 0.13)], tuple(top + Vector((dx, dy, -0.18))), mat("7a5a22", 0.55), 16)
 
 
-def flesh(material, blobs, limbs, voxel=0.035):
-    """One smooth organic surface: balls and tapered limbs fused by remeshing."""
-    before = set(bpy.context.scene.objects)
-    for centre, scale in blobs:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=centre)
-        bpy.context.object.scale = scale
-    for a, b, r0, r1 in limbs:
-        a, b = Vector(a), Vector(b)
-        bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=r0, radius2=r1, depth=(b - a).length, location=(a + b) / 2)
-        bpy.context.object.rotation_mode = "QUATERNION"
-        bpy.context.object.rotation_quaternion = (b - a).to_track_quat("Z", "Y")
-        for end, r in ((a, r0), (b, r1)):
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=r, location=end)
-    parts = list(set(bpy.context.scene.objects) - before)
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in parts:
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    obj = bpy.context.object
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    obj.data.materials.clear()
-    obj.data.materials.append(material)
-    for kind, values in (("REMESH", {"mode": "VOXEL", "voxel_size": voxel}), ("SMOOTH", {"factor": 0.8, "iterations": 6}),
-                         ("DECIMATE", {"ratio": 0.22})):
-        mod = obj.modifiers.new(kind.lower(), kind)
-        for key, value in values.items():
-            setattr(mod, key, value)
-    return obj
-
-
 def cylinder(radius, z0, z1, material, sides=20, x=0.0, y=0.0):
     bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=radius, depth=z1 - z0, location=(x, y, (z0 + z1) / 2))
     bpy.context.object.data.materials.append(material)
+
+
+def lit_windows(mat, faces, half, z0, z1, seed, count):
+    """A scatter of bright panes just proud of the walls."""
+    rng = random.Random(seed)
+    glow = mat("ffd98a", 0.4, 0.0, 0.8)
+    for _ in range(count):
+        side = rng.randrange(faces)
+        t, z = rng.uniform(-half + 0.3, half - 0.3), rng.uniform(z0, z1)
+        d = half + 0.01
+        x0, x1, y0, y1 = [(t - 0.2, t + 0.2, -d, -d + 0.02), (t - 0.2, t + 0.2, d - 0.02, d),
+                          (-d, -d + 0.02, t - 0.2, t + 0.2), (d - 0.02, d, t - 0.2, t + 0.2)][side]
+        box(x0, x1, y0, y1, z, z + 0.45, glow)
 
 
 def slab_tower(mat):
@@ -212,6 +218,7 @@ def slab_tower(mat):
         for x0, x1, y0, y1 in ((t - 0.04, t + 0.04, -2.92, -2.86), (t - 0.04, t + 0.04, 2.86, 2.92),
                                (-2.92, -2.86, t - 0.04, t + 0.04), (2.86, 2.92, t - 0.04, t + 0.04)):
             box(x0, x1, y0, y1, 0, 22, band)
+    lit_windows(mat, 4, 2.82, 1.5, 21, 3, 90)
     box(-2.2, 2.2, -2.2, 2.2, 22, 24.5, glass)
     box(-2.3, 2.3, -2.3, 2.3, 24.5, 24.8, band)
     box(-1.2, 1.2, -1.2, 1.2, 24.8, 26.4, mat("8b97a6", 0.4, 0.7))
@@ -224,6 +231,12 @@ def round_tower(mat):
     cylinder(2.5, 0, 26, glass)
     for i in range(1, 22):
         cylinder(2.6, i * 1.2, i * 1.2 + 0.16, band)
+    rng = random.Random(5)
+    glow = mat("ffd98a", 0.4, 0.0, 0.8)
+    for _ in range(80):
+        a, z = rng.uniform(0, math.tau), rng.uniform(1.5, 24)
+        x, y = math.cos(a) * 2.5, math.sin(a) * 2.5
+        box(x - 0.14, x + 0.14, y - 0.14, y + 0.14, z, z + 0.45, glow)
     cylinder(2.0, 26, 27.4, glass)
     cylinder(2.15, 27.4, 27.7, band)
     bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=1.6, location=(0, 0, 27.6))

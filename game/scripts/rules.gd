@@ -10,6 +10,15 @@ const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
 const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
+# one day lasts this long on the road: day, dusk, night, dawn
+const DAY := 80.0
+const DUSK := 30.0
+const NIGHT := 70.0
+const DAWN := 30.0
+const CYCLE := DAY + DUSK + NIGHT + DAWN
+# what can happen at each time of day, in EVENTS names
+const EVENTS_AT := {"day": ["monsoon", "vip", "signal", "diversion", "coins"], "dusk": ["coins", "signal", "monsoon"],
+	"night": ["police", "diversion", "monsoon", "signal"], "dawn": ["diversion", "signal", "coins"]}
 # half: half length along the road. top: hop higher than this to clear it.
 const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
@@ -47,6 +56,25 @@ const BLOCKADE_CHANCE := 0.1
 # otherwise one lane is blocked, sometimes two
 const TWO_BLOCKED_CHANCE := 0.35
 const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "taxi", "car", "rickshaw", "erickshaw", "bike"]
+# In the basti the road is broken and traffic is thin: mostly potholes, small vehicles, rarely two lanes at once.
+const BASTI: Array[String] = ["pothole", "pothole", "pothole", "pothole", "pothole", "pothole", "barricade", "rickshaw", "erickshaw", "bike"]
+
+static func time_of_day(seconds: float) -> String:
+	var t := fposmod(seconds, CYCLE)
+	return "day" if t < DAY else ("dusk" if t < DAY + DUSK else ("night" if t < DAY + DUSK + NIGHT else "dawn"))
+
+# Light at this moment: x is how dark it is, y how orange the sky is. Both change smoothly.
+static func light_at(seconds: float) -> Vector2:
+	var t := fposmod(seconds, CYCLE)
+	if t < DAY:
+		return Vector2.ZERO
+	if t < DAY + DUSK:
+		var dusk := (t - DAY) / DUSK
+		return Vector2(smoothstep(0.3, 1.0, dusk), sin(PI * dusk))
+	if t < DAY + DUSK + NIGHT:
+		return Vector2(1.0, 0.0)
+	var dawn := (t - DAY - DUSK - NIGHT) / DAWN
+	return Vector2(1.0 - smoothstep(0.0, 0.7, dawn), sin(PI * dawn))
 
 static func speed_at(distance: float) -> float:
 	return minf(START_SPEED + distance * 0.01, MAX_SPEED)
@@ -55,22 +83,24 @@ static func zone_at(distance: float) -> int:
 	return int(distance / ZONE_LENGTH) % ZONES.size()
 
 # One row: lane -> obstacle kind. At least one lane is always left empty.
-static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
+static func make_row(rng: RandomNumberGenerator, event := "", district := "") -> Dictionary:
+	var rough := district == "Basti"
 	if event == "coins":
 		return {}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
-	if event == "" and rng.randf() < BLOCKADE_CHANCE:
+	if event == "" and not rough and rng.randf() < BLOCKADE_CHANCE:
 		var pair: Array = BLOCKADES[rng.randi_range(0, BLOCKADES.size() - 1)].duplicate()
 		for lane in LANES:
 			if lane != free:
 				row[lane] = pair.pop_back()
 		return row
 	var others: Array = range(LANES).filter(func(i: int) -> bool: return i != free)
-	if rng.randf() >= TWO_BLOCKED_CHANCE:
+	if rng.randf() >= (TWO_BLOCKED_CHANCE / 3.0 if rough else TWO_BLOCKED_CHANCE):
 		others.remove_at(rng.randi_range(0, others.size() - 1))
 	for lane: int in others:
-		var kind: String = COMMON[rng.randi_range(0, COMMON.size() - 1)]
+		var pool: Array[String] = BASTI if rough else COMMON
+		var kind: String = pool[rng.randi_range(0, pool.size() - 1)]
 		if event == "monsoon" and rng.randf() < 0.7:
 			kind = "pothole"
 		elif event == "police":
@@ -78,7 +108,7 @@ static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
 		elif event == "vip":
 			kind = "vip"
 		row[lane] = kind
-	if event == "" and not row.is_empty() and rng.randf() < CARRIER_CHANCE:
+	if event == "" and not rough and not row.is_empty() and rng.randf() < CARRIER_CHANCE:
 		row[row.keys()[rng.randi_range(0, row.size() - 1)]] = "carrier"
 	return row
 

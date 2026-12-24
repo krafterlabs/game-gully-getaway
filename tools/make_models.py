@@ -306,12 +306,14 @@ def export(name, build):
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_image_format="NONE")
 
 
-for _name in ("tree", "palm", "slab_tower", "round_tower", "stepped_tower"):
+for _name in ("tree", "palm", "gulmohar", "slab_tower", "round_tower", "stepped_tower"):
     MODELS[_name] = functools.partial(getattr(scenery_models, _name), mat)
 for _name, *_args in (("building_a", 3.6, 2.4, 3, "e8a15c", "fff1d6", "d9402f", 1, "शर्मा स्वीट्स"),
                       ("building_b", 2.8, 2.2, 2, "6fb7c9", "f5f0e6", "f0b429", 2, "CHAI POINT"),
                       ("building_c", 4.2, 2.6, 4, "d96c75", "ffe3c2", "2c8c7c", 3, "गुप्ता जनरल स्टोर"),
-                      ("building_d", 3.0, 2.0, 1, "c9bf9a", "8c6a4a", "3f6fb5", 4, "मोबाइल रिपेयर")):
+                      ("building_d", 3.0, 2.0, 1, "c9bf9a", "8c6a4a", "3f6fb5", 4, "मोबाइल रिपेयर"),
+                      ("building_e", 3.4, 2.4, 4, "4f9d8f", "fff4dc", "e76f51", 7, "बुक डिपो"),
+                      ("building_f", 3.2, 2.2, 2, "c4744f", "f7e1b5", "2a9d8f", 8, "JUICE CORNER")):
     MODELS[_name] = functools.partial(scenery_models.building, mat, *_args)
 for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "carrier"):
     MODELS[_name] = functools.partial(getattr(vehicle_models, _name), mat)

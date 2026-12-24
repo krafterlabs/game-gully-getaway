@@ -316,6 +316,27 @@ func _test_chase(game: Node) -> void:
 	game.run_coins = 0
 	game._fine(20)
 	check(game.total_coins == bank and game.chase.in_sight(), "a fine never takes savings")
+	# a day on the road: 3.5 minutes, no jumps in the light, and every event can happen at some time
+	check(Rules.CYCLE == 210.0 and Rules.time_of_day(10.0) == "day" and Rules.time_of_day(150.0) == "night", "a day takes three and a half minutes")
+	var before := Rules.light_at(0.0)
+	var smooth := true
+	for i in 2200:
+		var light := Rules.light_at(i * 0.1)
+		smooth = smooth and light.distance_to(before) < 0.02
+		before = light
+	check(smooth, "light never jumps")
+	for name: String in Rules.EVENTS:
+		check(name == "police" or Rules.EVENTS_AT.values().any(func(list: Array) -> bool: return name in list), name + " happens at some time of day")
+	var mix := RandomNumberGenerator.new()
+	mix.seed = 5
+	var holes := {"": 0, "Basti": 0}
+	var wheels := {"": 0, "Basti": 0}
+	for district: String in holes:
+		for i in 2000:
+			for kind: String in Rules.make_row(mix, "", district).values():
+				holes[district] += int(kind == "pothole")
+				wheels[district] += int(kind in Rules.TRAFFIC)
+	check(holes["Basti"] > holes[""] and wheels["Basti"] < wheels[""] / 2, "the basti has more potholes and less traffic")
 	game.play()
 	game.next_event = 1e9
 	# swipes work all over the screen, also over the first-run guide

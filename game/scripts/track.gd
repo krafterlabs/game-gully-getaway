@@ -79,9 +79,9 @@ func start_event(event: String) -> void:
 		lamp.position.y = 3.9
 		gantry.add_child(lamp)
 
-func spawn_row(z: float, event: String) -> void:
+func spawn_row(z: float, event: String, district := "") -> void:
 	rows += 1
-	var row := Rules.make_row(rng, event)
+	var row := Rules.make_row(rng, event, district)
 	if event == "diversion":
 		# the closed lane is coned off; one of the other two stays open
 		row.erase(closed_lane)
@@ -101,6 +101,8 @@ func spawn_row(z: float, event: String) -> void:
 			continue
 		var pace: float = Rules.PACE[lane] if moving else 1.0
 		var node := _place(kind, Vector3(lane_x(lane), 0, z * pace), obstacles, pace)
+		if kind in Rules.TRAFFIC:
+			Vehicles.add_headlights(node)
 		if moving and lane == Rules.ONCOMING:
 			node.rotation.y = PI
 	_place_coins(z, event, row)

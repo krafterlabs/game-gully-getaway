@@ -10,11 +10,13 @@ const SEGMENT := 7.0
 const SEGMENTS := 18
 # what lines the road in each zone, in Rules.ZONES order
 const HOMES := [
-	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb")],
+	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb"),
+		preload("res://models/building_e.glb")],
 	[preload("res://models/heritage.glb"), preload("res://models/heritage.glb"), preload("res://models/building_d.glb")],
-	[preload("res://models/shack.glb"), preload("res://models/shack.glb"), preload("res://models/building_d.glb")],
+	[preload("res://models/shack.glb"), preload("res://models/shack.glb"), preload("res://models/building_d.glb"),
+		preload("res://models/building_f.glb")],
 ]
-const TREES: Array[PackedScene] = [preload("res://models/tree.glb"), preload("res://models/palm.glb")]
+const TREES: Array[PackedScene] = [preload("res://models/tree.glb"), preload("res://models/palm.glb"), preload("res://models/gulmohar.glb")]
 const LAMP := preload("res://models/lamp.glb")
 const STALL := preload("res://models/stall.glb")
 const SCOOTER := preload("res://models/scooter.glb")
@@ -28,12 +30,16 @@ const FAR_STEP := 16.0
 const FAR_ROWS := 12
 const ARCH := preload("res://models/arch.glb")
 const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
+const SKY := preload("res://shaders/sky.gdshader")
 const CURVE := 0.0016
 const SUN_ENERGY := 1.15
 # keep equal to bend.gdshader: beyond this the road stops bending, or far towers swing across the view
 const BEND_REACH := 110.0
 
 var zone := 0
+var _raining := false
+# darkness and sunset colour, from Rules.light_at
+var _light := Vector2.ZERO
 var _slices: Array[Node3D] = []
 var _ground := {}
 var _labels: Array[Label3D] = []
@@ -42,7 +48,7 @@ var _landmark: Node3D
 var _rng := RandomNumberGenerator.new()
 var _env: Environment
 var _sun: DirectionalLight3D
-var _sky: ProceduralSkyMaterial
+var _sky: ShaderMaterial
 var _rain: GPUParticles3D
 var _materials := {}
 var _boxes := {}
@@ -69,19 +75,16 @@ func _ready() -> void:
 	set_zone(0)
 
 func _sky_and_light() -> void:
-	# a clean gradient, no sun disc or clouds, so the towers stand out against it
-	_sky = ProceduralSkyMaterial.new()
-	_sky.sky_top_color = Color("1f6fd6")
-	_sky.sky_horizon_color = Color("bfe6ff")
-	_sky.sky_curve = 0.12
-	_sky.ground_horizon_color = Color("bfe6ff")
-	_sky.ground_bottom_color = Color("9a8a72")
-	_sky.sun_angle_max = 0.0
+	_sky = ShaderMaterial.new()
+	_sky.shader = SKY
 	var sky := Sky.new()
 	sky.sky_material = _sky
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
+	# the sky changes through the day: keep its reflection small and spread the work over frames
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	# part sky, part warm bounce off the street, so shade does not turn navy
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_color = Color("e8ddcc")
@@ -213,7 +216,10 @@ func _fill(slice: Node3D) -> void:
 			Vector3(side * _rng.randf_range(8.8, 9.8), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
 		match (index + (1 if side > 0 else 0)) % 6:
 			0, 3:
-				_prop(TREES[1 if zone == 0 else 0], Vector3(side * 5.6, 0.1, 2.6), _rng.randf() * TAU, slice)
+				# palms by the water, flowering trees among the rest
+				var tree: int = 1 if zone == 0 else (2 if _rng.randf() < 0.4 else 0)
+				var planted := _prop(TREES[tree], Vector3(side * 5.6, 0.1, 2.6), _rng.randf() * TAU, slice)
+				planted.scale = Vector3.ONE * _rng.randf_range(0.85, 1.2)
 			1:
 				_prop(LAMP, Vector3(side * 4.4, 0.1, 0), facing, slice)
 			2:
@@ -267,12 +273,44 @@ func _build_rain() -> void:
 	add_child(_rain)
 
 func set_rain(on: bool) -> void:
+	_raining = on
 	_rain.emitting = on
-	_sun.light_energy = 0.6 if on else SUN_ENERGY
-	_env.fog_light_color = Color("8d9bab") if on else Color("cfe6fb")
-	_env.fog_depth_end = 90.0 if on else 260.0
-	_sky.energy_multiplier = 0.55 if on else 1.0
-	_env.fog_sky_affect = 0.8 if on else 0.0
+	_apply_light()
+	# a wet road shines
+	for material: ShaderMaterial in _ground:
+		material.set_shader_parameter("roughness", 0.3 if on else 1.0)
+
+func set_time(seconds: float) -> void:
+	var light := Rules.light_at(seconds)
+	# the sky is costly to redraw, so only on a visible step
+	if light.distance_to(_light) < 0.02 and not (light != _light and (light.x == 0.0 or light.x == 1.0) and light.y < 0.02):
+		return
+	_light = light
+	_apply_light()
+
+func _apply_light() -> void:
+	var night := _light.x
+	var dusk := _light.y
+	var top := Color("1f6fd6").lerp(Color("0b1238"), night).lerp(Color("4a4f96"), dusk)
+	var horizon := Color("bfe6ff").lerp(Color("2b3566"), night).lerp(Color("ff9c5c"), dusk)
+	_sky.set_shader_parameter("top", top)
+	_sky.set_shader_parameter("horizon", horizon)
+	_sky.set_shader_parameter("glow", Color("fff2cc").lerp(Color("dfe6ff"), night).lerp(Color("ffb060"), dusk))
+	# the sun sinks as it turns orange; after dark the moon stands high
+	_sky.set_shader_parameter("orb", Vector3(-0.2, lerpf(lerpf(0.26, 0.3, night), 0.1, dusk), -1.0))
+	_sky.set_shader_parameter("night", night)
+	_sky.set_shader_parameter("cloud", 0.8 if _raining else 0.45)
+	_sky.set_shader_parameter("brightness", 0.55 if _raining else 1.0)
+	_sun.light_color = Color("fff3de").lerp(Color("93a8ff"), night).lerp(Color("ffa865"), dusk)
+	_sun.light_energy = lerpf(SUN_ENERGY, 0.35, night) * (0.55 if _raining else 1.0)
+	# night keeps enough fill that obstacles stay readable
+	_env.ambient_light_color = Color("e8ddcc").lerp(Color("8290c8"), night)
+	_env.ambient_light_energy = lerpf(0.7, 0.6, night)
+	_env.fog_light_color = Color("8d9bab") if _raining else Color("cfe6fb").lerp(Color("232c52"), night).lerp(Color("f2a878"), dusk)
+	_env.fog_depth_end = 90.0 if _raining else 260.0
+	_env.fog_sky_affect = 0.8 if _raining else 0.0
+	RenderingServer.global_shader_parameter_set("night", night)
+	RenderingServer.global_shader_parameter_set("lamp_glow", lerpf(0.35, 1.8, night))
 
 # New slices take the new look as they wrap round, so the city changes as you drive into it.
 func set_zone(value: int) -> void:
@@ -280,6 +318,7 @@ func set_zone(value: int) -> void:
 	_landmark.visible = Rules.ZONES[value] == "Qila Bazaar"
 
 func reset() -> void:
+	_light = Vector2.ZERO
 	set_rain(false)
 	_travelled = 0.0
 	set_zone(0)

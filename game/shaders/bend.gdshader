@@ -5,6 +5,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 global uniform float road_curve;
+// lamps, windows and lights: faint by day, bright at night
+global uniform float lamp_glow;
 
 // vertex alpha 1.0 means this much glow; keep equal to look.gd
 const float GLOW_RANGE = 4.0;
@@ -41,6 +43,12 @@ void vertex() {
 	} else {
 		st = UV * uv_scale + vec2(0.0, scroll);
 	}
+	// roughness and metal arrive per vertex; a metal of 2 marks a leaf, which sways in the breeze
+	if (baked && UV2.y > 1.5) {
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		VERTEX.xz += vec2(sin(TIME * 1.7 + at.z * 0.6 + at.y * 2.0), cos(TIME * 1.3 + at.x + at.y)) * 0.03;
+		surface.y = 0.0;
+	}
 	float ahead = clamp((MODEL_MATRIX * vec4(VERTEX, 1.0)).z, -110.0, 0.0);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(road_curve * ahead * ahead, 0.0, 0.0, 0.0)).xyz;
 }
@@ -58,7 +66,7 @@ void fragment() {
 	}
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = 0.15;
-	EMISSION = baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy;
+	EMISSION = (baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy) * lamp_glow;
 	if (normal_strength > 0.0) {
 		NORMAL_MAP = texture(normal_tex, st).rgb;
 		NORMAL_MAP_DEPTH = normal_strength;

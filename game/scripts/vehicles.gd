@@ -35,6 +35,27 @@ static func stats(name: String, metres: int) -> Dictionary:
 	out["grip"] = minf(out["grip"], 1.0)
 	return out
 
+const BEAM := preload("res://shaders/beam.gdshader")
+static var _beam: PlaneMesh
+
+# Headlights: a pool of light on the road ahead of the bumper, which the shader shows only after dark.
+static func add_headlights(body: Node3D) -> void:
+	if not _beam:
+		_beam = PlaneMesh.new()
+		_beam.size = Vector2(2.6, 6.0)
+		_beam.subdivide_depth = 8
+		var material := ShaderMaterial.new()
+		material.shader = BEAM
+		_beam.material = material
+	var pool := MeshInstance3D.new()
+	pool.name = "Beam"
+	pool.mesh = _beam
+	# forward is -Z, and the plane's UV.y grows toward +Z
+	pool.position = Vector3(0, 0.03, -4.0)
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pool.extra_cull_margin = 14.0
+	body.add_child(pool)
+
 # Turns every wheel node by the distance covered; the radius is the height of its axle.
 static func roll_wheels(body: Node3D, distance: float) -> void:
 	for wheel: Node3D in body.find_children("wheel*", "Node3D", true, false):

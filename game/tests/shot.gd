@@ -66,6 +66,12 @@ func _initialize() -> void:
 	while carrier.position.z < 0.5:
 		await process_frame
 	await shot("deck")
+	for moment: Array in [["dusk", 95.0], ["night", 150.0], ["dawn", 195.0]]:
+		game.day_clock = moment[1]
+		for i in 3:
+			await process_frame
+		await shot(moment[0])
+	game.day_clock = 0.0
 	game.pause()
 	for i in 5:
 		await process_frame

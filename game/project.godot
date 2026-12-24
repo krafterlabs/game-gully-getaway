@@ -44,6 +44,14 @@ lights_and_shadows/directional_shadow/size.mobile=1024
 
 [shader_globals]
 
+night={
+"type": "float",
+"value": 0.0
+}
+lamp_glow={
+"type": "float",
+"value": 0.35
+}
 road_curve={
 "type": "float",
 "value": 0.0
