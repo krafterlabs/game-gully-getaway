@@ -5,6 +5,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 GAME = Path(__file__).resolve().parent.parent / "game"
 RATE = 22050
@@ -163,7 +164,19 @@ def art():
         '<circle cx="35" cy="176" r="28" fill="#1b1d22"/><circle cx="145" cy="176" r="28" fill="#1b1d22"/></g></svg>')
 
 
+def splash():
+    """The screen shown while the engine loads: the icon's road scene is left to the menu; this is the name and who made it."""
+    image = Image.new("RGB", (720, 720), (11, 110, 79))
+    draw = ImageDraw.Draw(image)
+    font = GAME / "fonts" / "baloo-latin-800.woff2"
+    for text, size, y, colour in (("Gaddha Rush", 90, 320, (255, 248, 232)), ("Krafter Labs", 46, 430, (255, 194, 28))):
+        draw.text((360, y), text, font=ImageFont.truetype(str(font), size), fill=colour, anchor="mm")
+    draw.rounded_rectangle((48, 220, 672, 500), radius=34, outline=(255, 248, 232), width=8)
+    image.save(GAME / "art" / "splash.png")
+
+
 if __name__ == "__main__":
     sounds()
     art()
+    splash()
     surfaces()

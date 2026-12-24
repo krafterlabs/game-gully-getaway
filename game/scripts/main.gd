@@ -6,6 +6,7 @@ const Audio := preload("res://scripts/audio.gd")
 const World := preload("res://scripts/world.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Track := preload("res://scripts/track.gd")
+const Chase := preload("res://scripts/chase.gd")
 const Boosts := preload("res://scripts/boosts.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const Look := preload("res://scripts/look.gd")
@@ -27,6 +28,10 @@ enum State { HOME, RUNNING, PAUSED, CRASHED }
 const JUMP_BUFFER := 0.15
 const SLAM_SPEED := 14.0
 const CRASH_TIME := 0.9
+# where the police car rides: just in view behind, or left far back
+const POLICE_CLOSE_Z := 5.7
+const POLICE_FAR_Z := 16.0
+const POLICE := preload("res://models/police.glb")
 
 var state := State.HOME
 var audio := Audio.new()
@@ -34,6 +39,14 @@ var world := World.new()
 var hud := Hud.new()
 var track := Track.new()
 var boosts := Boosts.new()
+var chase := Chase.new()
+# metres ever driven in each vehicle, which is what levels it up
+var mileage := {}
+var police: Node3D
+var caught := false
+var _skid := 0.0
+var _level_before := 0
+var _beacon: OmniLight3D
 var car: Node3D
 # the vehicle on screen; on the home screen it may be a locked one being looked at
 var vehicle := "Auto"
@@ -87,6 +100,7 @@ func _ready() -> void:
 	_camera.fov = 42
 	add_child(_camera)
 	_build_sparks()
+	_build_police()
 	_set_vehicle(vehicle)
 	hud.play_pressed.connect(play)
 	hud.home_pressed.connect(go_home)
@@ -126,6 +140,7 @@ func _load() -> void:
 		voice = cfg.get_value("player", "voice", false)
 		vehicle = cfg.get_value("player", "vehicle", vehicle)
 		owned = cfg.get_value("player", "owned", owned)
+		mileage = cfg.get_value("player", "mileage", mileage)
 		locale = cfg.get_value("player", "locale", locale)
 	if not Vehicles.ALL.has(vehicle) or vehicle not in owned:
 		vehicle = "Auto"
@@ -142,6 +157,7 @@ func _save() -> bool:
 	cfg.set_value("player", "voice", voice)
 	cfg.set_value("player", "vehicle", chosen)
 	cfg.set_value("player", "owned", owned)
+	cfg.set_value("player", "mileage", mileage)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	# written beside the save and swapped in, so a kill mid-write loses nothing
 	var files := DirAccess.open("user://")
@@ -214,7 +230,11 @@ func _refresh() -> void:
 			hud.show_legal()
 		_:
 			var stats: Dictionary = Vehicles.ALL[vehicle]
+			var metres: int = mileage.get(vehicle, 0)
+			var level := Vehicles.level(metres)
 			hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
+				"level": level, "metres": metres, "next": Vehicles.LEVEL_AT[level] if level < Vehicles.LEVEL_AT.size() else 0,
+				"gain": Vehicles.GAIN_TEXT[stats["upgrades"][level]] if level < Vehicles.LEVEL_AT.size() else "",
 				"coins": stats["coins"], "goal": stats["goal"]})
 
 # Version, then the date and commit that scripts/build-android.sh wrote.
@@ -244,6 +264,10 @@ func _reset() -> void:
 	grounded = true
 	_jump_wanted = 0.0
 	_crash_left = 0.0
+	_skid = 0.0
+	caught = false
+	police.visible = false
+	police.position = Vector3(0, 0, POLICE_FAR_Z)
 	event = ""
 	next_event = 160.0
 	brake_left = 0.0
@@ -272,8 +296,12 @@ func play() -> void:
 	_reset()
 	if vehicle == "Car":
 		boosts.start("shield", UNTIL_HIT)
+	chase.start()
+	police.position.z = POLICE_CLOSE_Z
+	police.visible = true
 	_run()
 	_start_sounds()
+	audio.play("siren")
 
 func _start_sounds() -> void:
 	audio.play("engine")
@@ -323,11 +351,35 @@ func move(step: int) -> void:
 	if state != State.RUNNING:
 		return
 	var target := clampi(lane + step, 0, Rules.LANES - 1)
-	if target != lane:
-		_close_shave()
-		lane = target
-		_lane_changed_at = clock
-		audio.play("swerve")
+	if target == lane:
+		_stumble(step)
+		return
+	_close_shave()
+	lane = target
+	_lane_changed_at = clock
+	# a loose grip carries the vehicle past the lane before it settles
+	var grip: float = _stats()["grip"] * (0.6 if event == "monsoon" else 1.0)
+	_skid = step * (1.0 - grip) * 0.7
+	audio.play("swerve")
+
+func _stats() -> Dictionary:
+	return Vehicles.stats(vehicle, mileage.get(vehicle, 0))
+
+# Swiping off the road clips the kerb: speed drops and the police close in.
+func _stumble(side: int) -> void:
+	if boosts.has("nitro") or chase.stumble_left > Chase.STUMBLE_FOR - Chase.FORGIVE:
+		return
+	_skid = side * 0.35
+	audio.play("land")
+	if chase.stumble():
+		_busted()
+		return
+	audio.play("siren")
+	hud.toast("Police behind you!")
+
+func _busted() -> void:
+	caught = true
+	crash("police")
 
 # Swerving away from a blocker at the last moment earns coins.
 func _close_shave() -> void:
@@ -344,7 +396,7 @@ func jump() -> void:
 	if not grounded:
 		_jump_wanted = JUMP_BUFFER
 		return
-	jump_velocity = Vehicles.ALL[vehicle]["hop"]
+	jump_velocity = _stats()["hop"]
 	grounded = false
 	audio.play("jump")
 
@@ -415,6 +467,7 @@ func _process(delta: float) -> void:
 		return
 	if state == State.CRASHED:
 		_tumble(delta)
+		_police_act(delta)
 	if state != State.RUNNING:
 		return
 	var boosting := boosts.has("nitro")
@@ -426,7 +479,8 @@ func _process(delta: float) -> void:
 	streak_left -= delta
 	if streak_left <= 0.0:
 		streak = 0
-	var speed := Rules.speed_at(distance)
+	chase.tick(delta)
+	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
 	if brake_left > 0.0:
 		speed *= 0.3
 	if boosts.has("nitro"):
@@ -443,16 +497,20 @@ func _process(delta: float) -> void:
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
 		track.spawn_row(distance - track.next_row, event)
 		track.next_row += Rules.row_gap(Rules.speed_at(distance))
-	track.advance(delta, speed, car.position, boosts.has("magnet"))
+	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
 	Vehicles.roll_wheels(car, speed * delta)
 	_follow(delta, speed)
+	_police_act(delta)
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.set_boosts(boosts.left)
 
 func _drive(delta: float) -> void:
-	var stats: Dictionary = Vehicles.ALL[vehicle]
+	var stats := _stats()
 	var before := car.position.x
-	car.position.x = move_toward(before, Track.lane_x(lane), stats["steer"] * delta)
+	var aim := Track.lane_x(lane) + _skid
+	car.position.x = move_toward(before, aim, stats["steer"] * delta)
+	if absf(car.position.x - aim) < 0.05:
+		_skid = move_toward(_skid, 0.0, 2.0 * delta)
 	# the road, or the deck of a car carrier
 	var floor_height := track.floor_at(car.position.x, height)
 	jump_velocity -= 27.0 * delta
@@ -468,7 +526,10 @@ func _drive(delta: float) -> void:
 				jump()
 	else:
 		grounded = false
-	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001), clock, height, jump_velocity)
+	# a quick look over the shoulder every couple of seconds while the police are close
+	var glance := chase.in_sight() and fmod(clock, 2.4) < 1.0
+	var wobble := sin(clock * 34.0) * 2.5 * chase.stumble_left
+	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001) + wobble, clock, height, jump_velocity, glance)
 
 # The camera leans into lane changes, rises with a jump and widens with speed.
 func _follow(delta: float, speed: float) -> void:
@@ -488,6 +549,32 @@ func _tumble(delta: float) -> void:
 	var shake := _crash_left / CRASH_TIME * 0.22
 	_camera.h_offset = randf_range(-shake, shake)
 	_camera.v_offset = randf_range(-shake, shake)
+
+func _build_police() -> void:
+	Look.apply(POLICE)
+	police = POLICE.instantiate()
+	police.visible = false
+	add_child(police)
+	_beacon = OmniLight3D.new()
+	_beacon.position = Vector3(0, 2.2, 0)
+	_beacon.omni_range = 6.0
+	_beacon.light_energy = 3.0
+	police.add_child(_beacon)
+
+# Follows the player's lane a little late; when it has caught them it pulls up alongside.
+func _police_act(delta: float) -> void:
+	var z := POLICE_CLOSE_Z if chase.in_sight() else POLICE_FAR_Z
+	var x := car.position.x
+	if caught:
+		z = 1.0
+		x = car.position.x + (-2.2 if car.position.x > 0.0 else 2.2)
+	elif state == State.CRASHED:
+		return
+	police.position.x = move_toward(police.position.x, x, 7.0 * delta)
+	police.position.z = move_toward(police.position.z, z, 6.0 * delta)
+	police.visible = police.position.z < POLICE_FAR_Z - 0.5
+	_beacon.light_color = Color("ff2418") if fmod(clock, 0.4) < 0.2 else Color("2b5cff")
+	Vehicles.roll_wheels(police, 14.0 * delta)
 
 # A burst of gold where a coin was picked up.
 func _build_sparks() -> void:
@@ -604,10 +691,14 @@ func crash(kind := "truck") -> void:
 	audio.play("splash" if kind == "pothole" else "crash")
 	if record:
 		audio.play("record")
-	hud.show_crash(int(distance), best, run_coins, last_rank)
+	var levelled := Vehicles.level(mileage.get(vehicle, 0)) - _level_before
+	var news: String = Vehicles.GAIN_TEXT[_stats()["upgrades"][Vehicles.level(mileage[vehicle]) - 1]] if levelled > 0 else ""
+	hud.show_crash(int(distance), best, run_coins, last_rank, caught, news)
 
 # Puts the run on the board and saves. True when it beats the best.
 func _record_run() -> bool:
+	_level_before = Vehicles.level(mileage.get(vehicle, 0))
+	mileage[vehicle] = mileage.get(vehicle, 0) + int(distance)
 	var record := int(distance) > best
 	best = maxi(best, int(distance))
 	last_rank = Scores.add(board, int(distance), run_coins, Time.get_date_string_from_system())

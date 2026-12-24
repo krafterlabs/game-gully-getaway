@@ -8,7 +8,7 @@ updatedAt: 2026-12-24
 
 - [ ] Apply the settings in `repository-settings.md`
 - [ ] Choose a license
-- [ ] Test on real Android phones: frame rate, touch, voice announcements
+- [ ] Test on real Android phones: frame rate, touch, voice announcements, small and large screens
 - [ ] Have native speakers check the translations in `game/scripts/i18n.gd`
 - [ ] Add a legal name and contact to the terms
 - [ ] Online scoreboard (needs a backend)

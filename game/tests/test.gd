@@ -75,6 +75,25 @@ func _test_rules() -> void:
 	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
 	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
 	check(Rules.deck_height(0.0) == 0.0 and Rules.deck_height(Rules.RAMP_LENGTH) == Rules.DECK_HEIGHT, "the ramp climbs to the deck")
+	var chase: RefCounted = load("res://scripts/chase.gd").new()
+	chase.start()
+	check(chase.in_sight() and chase.pace() == 1.0, "police seen at the start")
+	chase.tick(chase.INTRO)
+	check(not chase.in_sight(), "and left behind")
+	check(not chase.stumble() and chase.in_sight() and chase.pace() < 1.0, "a stumble brings them close and costs speed")
+	check(not chase.stumble(), "a double flick is one mistake")
+	chase.tick(chase.FORGIVE + 0.1)
+	check(chase.stumble(), "a second mistake while close is caught")
+	chase.start()
+	chase.stumble()
+	chase.tick(chase.CLOSE_FOR)
+	check(not chase.stumble(), "a later mistake is forgiven again")
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	check(vehicles.level(0) == 0 and vehicles.level(1500) == 1 and vehicles.level(999999) == 3, "mastery levels")
+	for name: String in vehicles.ALL:
+		var top: Dictionary = vehicles.stats(name, 999999)
+		check(top["upgrades"].size() == vehicles.LEVEL_AT.size() and top["grip"] <= 1.0, name + " upgrades")
+		check(top["hop"] >= vehicles.ALL[name]["hop"] and top["pace"] > vehicles.ALL[name]["pace"], name + " only gets better")
 	var boosts: RefCounted = load("res://scripts/boosts.gd").new()
 	boosts.start("magnet")
 	boosts.tick(Rules.BOOSTS["magnet"] - 0.1)
@@ -157,6 +176,7 @@ func _test_game() -> void:
 		game.world._fill(slice)
 	check(game.Look._done.size() == cached, "rebuilding scenery must not leak materials")
 	_test_moves(game)
+	_test_chase(game)
 	game.distance = 100.0
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
@@ -229,6 +249,32 @@ func _test_game() -> void:
 	check(game.lane == lane, "a second finger does not steer")
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+# Swiping off the road, the police and mastery.
+func _test_chase(game: Node) -> void:
+	game.go_home()
+	game.play()
+	game.boosts.clear()
+	game.next_event = 1e9
+	game.move(1)
+	game.move(1)
+	check(game.lane == 2 and game.state == game.State.RUNNING and game.chase.pace() < 1.0, "swiping off the road stumbles")
+	for i in 60:
+		game._process(0.02)
+		game.track.clear()
+	check(game.police.visible and game.police.position.z < game.POLICE_FAR_Z, "the police close in")
+	game.move(1)
+	check(game.state == game.State.CRASHED and game.caught, "twice gets you busted")
+	for i in 100:
+		game._process(0.02)
+	check(absf(game.police.position.z - 1.0) < 0.1, "they pull up alongside")
+	check(game.mileage.get(game.vehicle, 0) > 0, "the run counts toward mastery")
+	for name: String in ["Auto", "E-rickshaw", "Bike"]:
+		var body: Node3D = game.Vehicles.ALL[name]["scene"].instantiate()
+		check(body.find_child("head", true, false) != null, name + " driver can look back")
+		body.free()
+	game.play()
+	check(not game.caught and game.police.visible, "a new run starts with them behind again")
 
 # Jump, slam and the car carrier.
 func _test_moves(game: Node) -> void:

@@ -225,7 +225,7 @@ func _switch_entry(name: String) -> Array:
 	var texts: Array = {"music": ["Music on", "Music off"], "sound": ["Sound on", "Sound off"], "voice": ["Voice on", "Voice off"]}[name]
 	return [texts[0 if switches[name] else 1], func() -> void: switch_pressed.emit(name)]
 
-# vehicle: name, owned, perk, coins, goal
+# vehicle: name, owned, perk, coins, goal, level, metres, next (metres for the next level, 0 at the top), gain
 func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_clear()
 	var top := HBoxContainer.new()
@@ -251,6 +251,11 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	card.add_child(about)
 	_label(about, vehicle["name"], 38, PAINT_WHITE)
 	_note(about, vehicle["perk"] if vehicle["owned"] else tr("or drive %d m in one run") % vehicle["goal"], 24)
+	if vehicle["owned"]:
+		var progress: String = tr("Level %d") % (vehicle["level"] + 1)
+		if vehicle["next"]:
+			progress += "  •  " + tr(vehicle["gain"]) + " " + tr("in %d m") % (vehicle["next"] - vehicle["metres"])
+		_label(about, progress, 20, PAINT_WHITE, BODY).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(">", func() -> void: vehicle_pressed.emit(1), picker, false).size_flags_horizontal = Control.SIZE_FILL
 	if vehicle["owned"]:
 		_button("Play", func() -> void: play_pressed.emit(), _screen)
@@ -290,7 +295,7 @@ func show_settings(locale: String, build: String) -> void:
 	_button("Terms and privacy", _page("legal"), _screen, false)
 	_back()
 	var about := _plate(TAR, MILE_YELLOW, 3, 14, 14, _screen)
-	_note(about, tr("Version %s") % build, 22)
+	_note(about, tr("Version %s") % build + "\nKrafter Labs", 22)
 	_finish_menu()
 
 func show_legal() -> void:
@@ -314,12 +319,14 @@ func _note(parent: Node, text: String, size: int) -> void:
 	var label := _label(parent, text, size, MILE_YELLOW, BODY)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
-func show_crash(distance: int, best: int, coins: int, rank: int) -> void:
+func show_crash(distance: int, best: int, coins: int, rank: int, caught := false, upgrade := "") -> void:
 	_clear()
 	var verdict := tr("New best run!") if rank == 0 else (tr("Number %d on your board") % (rank + 1) if rank > 0 else tr("Best %d m") % best)
-	var rows := _sign_board("Dhadaam!", verdict)
+	var rows := _sign_board("Busted!" if caught else "Dhadaam!", verdict)
 	_label(rows, tr("%d m") % distance, 110, PAINT_WHITE)
 	_label(rows, tr("%d coins") % coins, 34, MILE_YELLOW, BODY)
+	if upgrade:
+		_note(rows, tr("Level up: %s") % tr(upgrade), 30)
 	_button("Play again", func() -> void: play_pressed.emit(), _screen)
 	_button("Home", func() -> void: home_pressed.emit(), _screen, false)
 	_finish_menu()

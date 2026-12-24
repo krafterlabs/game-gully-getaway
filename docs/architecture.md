@@ -26,6 +26,8 @@ Edit: [`architecture-high-level-design.drawio`](diagrams/architecture-high-level
 
 Edit: [`architecture-low-level-design.drawio`](diagrams/architecture-low-level-design.drawio)
 
+See [game design](game-design.md) for the chase and vehicle rules.
+
 ## Graphics
 
 - `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.

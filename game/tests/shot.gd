@@ -64,6 +64,22 @@ func _initialize() -> void:
 		await process_frame
 	await shot("deck")
 	game.go_home()
+	game.next_vehicle(3)
+	game.play()
+	game.next_event = 1e9
+	game.track.next_row = 1e9
+	for i in 70:
+		await process_frame
+	game.move(1)
+	game.move(1)
+	for i in 14:
+		await process_frame
+	await shot("chase")
+	game.move(1)
+	for i in 30:
+		await process_frame
+	await shot("busted")
+	game.go_home()
 	game.next_language()
 	await shot("hindi")
 	game.next_language()

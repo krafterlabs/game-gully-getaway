@@ -173,7 +173,7 @@ func hop_due(vehicle_x: float, speed: float) -> bool:
 			return true
 	return false
 
-func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool) -> void:
+func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool, width := 1.3) -> void:
 	clock += delta
 	var step := speed * delta
 	_move_signals(step)
@@ -189,7 +189,7 @@ func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool) -> void
 		# swept check, so a slow frame cannot skip past an obstacle
 		# a carrier is only a wall to a vehicle that is not up on it
 		var on_top: bool = kind == "carrier" and vehicle.y >= Rules.deck_height(before + Rules.OBSTACLES[kind]["half"]) - Rules.DECK_REACH
-		if not on_top and before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < 1.3 and Rules.hits(kind, vehicle.y, node.position.y):
+		if not on_top and before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < width and Rules.hits(kind, vehicle.y, node.position.y):
 			obstacle_hit.emit(node)
 			if not is_inside_tree() or obstacles.is_empty():
 				return

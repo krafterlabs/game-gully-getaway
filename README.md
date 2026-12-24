@@ -37,7 +37,7 @@ sh scripts/ci.sh
 | --- | --- |
 | `AGENTS.md` | guide for people and coding agents |
 | `.claude/rules/`, `.cursor/rules/` | agent rules |
-| `docs/` | [architecture](docs/architecture.md), [development](docs/development.md), [decisions](docs/adr/index.md), [TODO](docs/TODO.md), [settings](docs/repository-settings.md) |
+| `docs/` | [game design](docs/game-design.md), [architecture](docs/architecture.md), [development](docs/development.md), [decisions](docs/adr/index.md), [TODO](docs/TODO.md), [settings](docs/repository-settings.md) |
 | `.github/` | CI, PR checks and template, code owners, Dependabot |
 | `scripts/` | checks and repository settings |
 

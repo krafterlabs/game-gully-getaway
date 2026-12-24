@@ -31,8 +31,9 @@ write("architecture-low-level-design", "Low-level design (game/scripts)", {
     "main": ("main<br>states, input, camera", 320, 60), "hud": ("hud + i18n<br>screens, voice", 40, 180), "audio": ("audio<br>music and effect buses", 240, 180),
     "track": ("track<br>obstacles, traffic, coins", 440, 180), "vehicles": ("vehicles<br>stats and animation", 640, 180),
     "world": ("world<br>street, towers, sky", 840, 180), "rules": ("rules, boosts, scores<br>pure, tested", 440, 320),
-    "look": ("look + bend shader<br>PBR and road curve", 840, 320)},
-    [("main", "hud", ""), ("main", "audio", ""), ("main", "track", ""), ("main", "vehicles", ""), ("main", "world", ""),
+    "look": ("look + bend shader<br>PBR and road curve", 840, 320),
+    "chase": ("chase<br>police and stumbles, pure", 240, 320)},
+    [("main", "hud", ""), ("main", "audio", ""), ("main", "track", ""), ("main", "vehicles", ""), ("main", "world", ""), ("main", "chase", ""),
      ("track", "rules", ""), ("world", "look", ""), ("track", "look", "")])
 write("architecture-sequences", "Riding up a car carrier", {
     "m": ("main", 40, 60), "t": ("track", 300, 60), "r": ("rules", 560, 60),
