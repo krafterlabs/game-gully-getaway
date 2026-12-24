@@ -12,7 +12,7 @@ This is a test build signed with a temporary key: a later version will not insta
 
 ### Added
 
-- A police chase: swiping off the road stumbles, a second mistake gets you busted.
+- A police chase: swiping off the road or clipping a cone or pothole stumbles you; a second mistake while the police are close gets you busted.
 - Car carriers to drive up and ride, coin lines and arcs, mid-air slam, jump buffering.
 - Four vehicles with their own speed, grip and jump, each with three mastery levels.
 - A tall-tower skyline, following camera, crash tumble and a splash screen.

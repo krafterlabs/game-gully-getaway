@@ -254,7 +254,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	if vehicle["owned"]:
 		var progress: String = tr("Level %d") % (vehicle["level"] + 1)
 		if vehicle["next"]:
-			progress += "  •  " + tr(vehicle["gain"]) + " " + tr("in %d m") % (vehicle["next"] - vehicle["metres"])
+			progress += "  •  " + tr(vehicle["gain"]) + " " + (tr("in %d m") % (vehicle["next"] - vehicle["metres"])).replace(" m", "\u00a0m")
 		_label(about, progress, 20, PAINT_WHITE, BODY).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(">", func() -> void: vehicle_pressed.emit(1), picker, false).size_flags_horizontal = Control.SIZE_FILL
 	if vehicle["owned"]:

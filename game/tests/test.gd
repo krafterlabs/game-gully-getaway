@@ -269,6 +269,14 @@ func _test_chase(game: Node) -> void:
 		game._process(0.02)
 	check(absf(game.police.position.z - 1.0) < 0.1, "they pull up alongside")
 	check(game.mileage.get(game.vehicle, 0) > 0, "the run counts toward mastery")
+	game.play()
+	game.boosts.clear()
+	game._on_hit(game.track._place("cone", game.car.position, game.track.obstacles))
+	check(game.state == game.State.RUNNING and game.chase.pace() < 1.0, "a cone trips the player up")
+	for i in 40:
+		game.chase.tick(0.02)
+	game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
+	check(game.state == game.State.CRASHED and game.caught, "a second trip while they are close is caught")
 	for name: String in ["Auto", "E-rickshaw", "Bike"]:
 		var body: Node3D = game.Vehicles.ALL[name]["scene"].instantiate()
 		check(body.find_child("head", true, false) != null, name + " driver can look back")

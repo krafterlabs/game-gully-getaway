@@ -4,7 +4,7 @@
   "2": "make_media.py",
   "3": "ci.yml",
   "4": "pr.yml",
-  "5": "android.yml",
+  "5": "with",
   "6": "NNNN. Short title",
   "7": "modelkit.py",
   "8": "updates",
@@ -27,5 +27,6 @@
   "25": "CLAUDE.md",
   "26": "scenery_models.py",
   "27": "Architecture",
-  "28": "10-changelog.sh"
+  "28": "10-changelog.sh",
+  "29": "steps"
 }

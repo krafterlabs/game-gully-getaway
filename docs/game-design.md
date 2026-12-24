@@ -13,11 +13,11 @@ You are running from a police car through Mumbai, Delhi and a basti. Keep the ru
 | Input | Does |
 | --- | --- |
 | Swipe left or right | one lane over |
-| Swipe off the road | stumble: speed drops and the police close in |
+| Swipe off the road, or clip a cone or pothole | stumble: speed drops and the police close in |
 | Swipe up or tap | jump; asked just before landing, it happens on landing |
 | Swipe down | brake on the road, slam down in the air |
 
-A second stumble within 8 seconds and you are busted (`chase.gd`). A crash ends the run at once.
+A second stumble within 8 seconds and you are busted (`chase.gd`). Hitting anything bigger ends the run at once. Run clean and they drop out of sight.
 
 ## Vehicles
 
