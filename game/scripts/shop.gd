@@ -39,6 +39,8 @@ func _on_details(response: Dictionary) -> void:
 
 # shortcut: purchases are trusted on the device with no server check; verify on a server if cheating costs money.
 func _on_purchases(response: Dictionary) -> void:
+	if response.get("response_code") == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED:
+		restore()
 	if response.get("response_code") != BillingClient.BillingResponseCode.OK:
 		return
 	for purchase: Dictionary in response.get("purchases", []):
@@ -55,6 +57,11 @@ func finish(product_id: String, token: String, acknowledged: bool) -> void:
 		_client.consume_purchase(token)
 	elif not acknowledged:
 		_client.acknowledge_purchase(token)
+
+# Play may be unreachable at launch; opening the shop tries again.
+func reconnect() -> void:
+	if not _client.is_ready():
+		_client.start_connection()
 
 func buy(product_id: String) -> void:
 	if prices.has(product_id):

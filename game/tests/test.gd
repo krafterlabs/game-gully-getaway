@@ -54,6 +54,7 @@ func _test_rules() -> void:
 			check(text.count("%d") == key.count("%d"), "placeholder mismatch: " + key)
 
 func _test_game() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg.bak"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
 	var game: Node = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -155,4 +156,52 @@ func _test_game() -> void:
 		await process_frame
 	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(game.page == "settings", "back goes up one page")
+	game.go_home()
+	game.finished_runs = 0
+	game.play()
+	game.distance = 9000.0
+	game.pause()
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(game.state == game.State.RUNNING, "back on pause resumes")
+	game.pause()
+	game.go_home()
+	check(game.best == 9000, "a run left from pause is kept")
+	game._save()
+	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nbest=\"")
+	var reloaded: Node = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(reloaded.best == 9000, "a damaged save falls back to the backup")
+	reloaded.free()
+	game.next_vehicle(-game.Vehicles.ALL.keys().find(game.vehicle))
+	game.shields = 1
+	game.play()
+	game.boosts.tick(600.0)
+	check(game.boosts.has("shield"), "a bought shield waits for a hit")
+	game.boosts.clear()
+	game.safe_left = 0.0
+	game.boosts.start("nitro")
+	game.boosts.left["nitro"] = 0.001
+	game._process(0.05)
+	check(game.safe_left > 0.5, "grace after nitro")
+	game.track.clear()
+	game.start_event("signal")
+	game.track.signals_ahead[0].position.z = 2.0
+	game.brake_left = 0.0
+	game.brake()
+	check(not game.stopped_for_signal, "braking after the light does not count")
+	var second := InputEventScreenDrag.new()
+	second.index = 1
+	second.position = Vector2(600, 600)
+	var lane: int = game.lane
+	game._unhandled_input(second)
+	check(game.lane == lane, "a second finger does not steer")
+	game.distance = 10.0
+	game.total_coins = 0
+	game.revived = false
+	game.crash()
+	game._on_bought("coins_1", "late", false)
+	var offered: bool = game.hud.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return "200" in b.text)
+	check(offered, "coins bought on the crash screen offer a continue")
+	for file in ["user://save.cfg.bak", "user://save.cfg.tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))

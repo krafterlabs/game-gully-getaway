@@ -100,7 +100,7 @@ func _build_overlay() -> void:
 	_toast.add_theme_color_override("font_outline_color", TAR)
 	_toast.add_theme_constant_override("outline_size", 16)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_toast.offset_top = 250
+	_toast.offset_top = 390
 	_boosts = _label(_root, "", 30, MILE_YELLOW)
 	_boosts.add_theme_color_override("font_outline_color", TAR)
 	_boosts.add_theme_constant_override("outline_size", 10)
@@ -122,7 +122,7 @@ func toast(text: String) -> void:
 
 func set_boosts(left: Dictionary) -> void:
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}
-	_boosts.text = "\n".join(left.keys().map(func(kind: String) -> String: return "%s %d" % [tr(names[kind]), ceili(left[kind])]))
+	_boosts.text = "\n".join(left.keys().map(func(kind: String) -> String: return tr(names[kind]) if left[kind] > 999.0 else "%s %d" % [tr(names[kind]), ceili(left[kind])]))
 
 # Keeps the score clear of notches and camera holes.
 func _apply_safe_area() -> void:
@@ -190,8 +190,20 @@ func _button(text: String, action: Callable, parent: Node, primary := true) -> B
 	button.pressed.connect(func() -> void:
 		tapped.emit()
 		action.call())
+	button.resized.connect(_fit.bind(button), CONNECT_DEFERRED)
 	parent.add_child(button)
 	return button
+
+func _fit(button: Button) -> void:
+	var font := button.get_theme_font("font")
+	if not button.has_meta("size"):
+		button.set_meta("size", button.get_theme_font_size("font_size"))
+	var font_size: int = button.get_meta("size")
+	var room := button.size.x - 28
+	while font_size > 14 and Array(tr(button.text).split("\n")).any(
+			func(line: String) -> bool: return font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room):
+		font_size -= 2
+	button.add_theme_font_size_override("font_size", font_size)
 
 func _clear() -> void:
 	for child in _screen.get_children():
@@ -287,7 +299,7 @@ func show_shop(coins: int, shields: int, prices: Dictionary, ads_removed: bool) 
 	shield.disabled = coins < Rules.SHIELD_PRICE
 	_row([["Restore", func() -> void: restore_pressed.emit()], ["Back", func() -> void: back_pressed.emit()]])
 	var note := _plate(TAR, MILE_YELLOW, 3, 14, 14, _screen)
-	_note(note, "Coins and shields stay only on this phone and are lost if you uninstall. Vehicles and Remove ads come back with your Google account.", 22)
+	_note(note, "Coins, shields and everything in a coin pack are lost if you uninstall. Vehicles and Remove ads bought on their own come back.", 22)
 	_finish_menu()
 	_ad_slot.hide()
 	_screen.offset_bottom = -20
@@ -369,13 +381,13 @@ func show_board(board: Array, highlight: int) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	grid.add_theme_constant_override("h_separation", 34)
+	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", -6)
 	rows.add_child(grid)
 	for i in board.size():
 		var color := MILE_YELLOW if i == highlight else PAINT_WHITE
 		for text in ["%d" % (i + 1), tr("%d m") % board[i]["distance"], tr("%d coins") % board[i]["coins"], board[i]["date"]]:
-			_label(grid, text, 32, color, BODY).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_label(grid, text, 25, color, BODY).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_back()
 	_finish_menu()
 

@@ -16,6 +16,7 @@ const Shop := preload("res://scripts/shop.gd")
 const HOME_Z := -4.0
 const BONUS_EVERY := 500.0
 const BONUS_COINS := 50
+const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
 	"animals": "Animals crossing", "signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
@@ -122,7 +123,12 @@ func _ready() -> void:
 func _load() -> void:
 	var cfg := ConfigFile.new()
 	var locale := OS.get_locale_language()
-	if cfg.load(SAVE_PATH) == OK:
+	# a damaged or missing save falls back to the one before it
+	var loaded := cfg.load(SAVE_PATH) == OK
+	if not loaded:
+		cfg = ConfigFile.new()
+		loaded = cfg.load(SAVE_PATH + ".bak") == OK
+	if loaded:
 		best = cfg.get_value("player", "best", 0)
 		total_coins = cfg.get_value("player", "coins", 0)
 		board = cfg.get_value("player", "board", [])
@@ -154,10 +160,15 @@ func _save() -> bool:
 	cfg.set_value("player", "shields", shields)
 	cfg.set_value("player", "use_shield", use_shield)
 	cfg.set_value("player", "granted", granted)
-	if cfg.save(SAVE_PATH) != OK:
+	# written beside the save and swapped in, so a kill mid-write loses nothing
+	var files := DirAccess.open("user://")
+	if cfg.save(SAVE_PATH + ".tmp") != OK or not files:
 		push_warning("could not save progress")
 		return false
-	return true
+	var check := ConfigFile.new()
+	if check.load(SAVE_PATH) == OK:
+		files.rename(SAVE_PATH, SAVE_PATH + ".bak")
+	return files.rename(SAVE_PATH + ".tmp", SAVE_PATH) == OK
 
 func _set_vehicle(name: String) -> void:
 	vehicle = name
@@ -243,13 +254,15 @@ func _on_bought(product_id: String, token: String, acknowledged: bool) -> void:
 	# finish only what is safely on disk; anything else comes back on the next start
 	if _save():
 		shop.finish(product_id, token, acknowledged)
-	if state == State.HOME:
-		_set_vehicle(vehicle)
+	if gold:
+		_paint_gold()
 	_refresh()
 
 func open_page(name: String) -> void:
 	if state == State.HOME or (state == State.CRASHED and name == "board"):
 		page = name
+		if name == "shop":
+			shop.reconnect()
 		_refresh()
 
 # Back from a menu page to where it was opened from.
@@ -265,6 +278,8 @@ func back() -> void:
 func _refresh() -> void:
 	if state == State.PAUSED:
 		hud.show_pause()
+	if state == State.CRASHED and page == "home":
+		_show_crash()
 	if state != State.HOME and not (state == State.CRASHED and page == "board"):
 		return
 	hud.no_ads = no_ads
@@ -311,6 +326,8 @@ func _reset() -> void:
 	car.rotation = Vector3.ZERO
 
 func go_home() -> void:
+	if state == State.PAUSED:
+		_record_run()
 	_reset()
 	state = State.HOME
 	audio.stop("engine")
@@ -339,10 +356,10 @@ func _after_interstitial() -> void:
 func _start_run() -> void:
 	_reset()
 	if vehicle == "Car":
-		boosts.start("shield")
+		boosts.start("shield", UNTIL_HIT)
 	elif use_shield and shields > 0:
 		shields -= 1
-		boosts.start("shield")
+		boosts.start("shield", UNTIL_HIT)
 		_save()
 	_run()
 	_start_sounds()
@@ -410,7 +427,7 @@ func brake() -> void:
 		brake_left = BRAKE_SECONDS
 		audio.play("brake")
 		# any brake after the light shows up counts, however early
-		stopped_for_signal = not track.signals_ahead.is_empty()
+		stopped_for_signal = track.signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -419,6 +436,8 @@ func _notification(what: int) -> void:
 		# Android back: pause a run, leave a menu, quit from home
 		if state == State.RUNNING:
 			pause()
+		elif state == State.PAUSED:
+			resume()
 		elif page != "home":
 			back()
 		elif state == State.HOME:
@@ -437,6 +456,8 @@ func _unhandled_input(input: InputEvent) -> void:
 		brake()
 	elif input.is_action_pressed("ui_cancel"):
 		pause()
+	elif (input is InputEventScreenTouch or input is InputEventScreenDrag) and input.index != 0:
+		return
 	elif input is InputEventScreenTouch:
 		if input.pressed:
 			_touch_start = input.position
@@ -463,7 +484,10 @@ func _process(delta: float) -> void:
 		return
 	if state != State.RUNNING:
 		return
+	var boosting := boosts.has("nitro")
 	boosts.tick(delta)
+	if boosting and not boosts.has("nitro"):
+		safe_left = 1.0
 	safe_left -= delta
 	brake_left -= delta
 	streak_left -= delta
@@ -585,6 +609,15 @@ func crash(kind := "truck") -> void:
 	if state != State.RUNNING:
 		return
 	state = State.CRASHED
+	var record := _record_run()
+	_stop_sounds()
+	audio.play("splash" if kind == "pothole" else "crash")
+	if record:
+		audio.play("record")
+	_show_crash()
+
+# Puts the run on the board and saves. True when it beats the best.
+func _record_run() -> bool:
 	if not revived:
 		finished_runs += 1
 	var record := int(distance) > best
@@ -594,11 +627,7 @@ func crash(kind := "truck") -> void:
 		board.remove_at(last_rank)
 	last_rank = Scores.add(board, int(distance), run_coins, Time.get_date_string_from_system())
 	_save()
-	_stop_sounds()
-	audio.play("splash" if kind == "pothole" else "crash")
-	if record:
-		audio.play("record")
-	_show_crash()
+	return record
 
 func _show_crash() -> void:
 	page = "home"
