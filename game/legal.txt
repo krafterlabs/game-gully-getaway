@@ -1,5 +1,5 @@
 TERMS AND PRIVACY
-Gaddha Rush • Last updated 24 December 2026
+Gully Getaway • Last updated 24 December 2026
 Published by [LEGAL NAME] • Contact: [CONTACT EMAIL]
 
 THE SHORT VERSION
@@ -25,7 +25,7 @@ Never play while walking, driving or riding.
 These terms are governed by the laws of India. Courts at your place of residence keep any jurisdiction consumer law gives them.
 
 MADE BY
-Gaddha Rush is made by Krafter Labs, with Godot Engine.
+Gully Getaway is made by Krafter Labs, with Godot Engine.
 
 Godot Engine, Copyright (c) 2014-present Godot Engine contributors, Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur. MIT License.
 

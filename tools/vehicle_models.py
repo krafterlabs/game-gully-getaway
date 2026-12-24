@@ -322,7 +322,7 @@ def bike(mat):
         kit.tube([(x * 0.36, 0.37, 1.1), (x * 0.38, 0.42, 1.08)], 0.05, c["black"])
         kit.tube([(x * 0.13, -0.34, 0.95), (x * 0.23, 0.1, 0.9), (x * 0.22, 0.2, 0.46)], 0.085, jeans)
         kit.shell([(0.12, 0.36), (0.12, 0.5), (0.26, 0.5), (0.38, 0.42), (0.38, 0.36)], 0.13, boot, 0.04).location.x = x * 0.22
-    kit.text("GADDHA RUSH", 0.055, (0, -0.375, 1.3), c["white"])
+    kit.text("GULLY GETAWAY", 0.046, (0, -0.375, 1.3), c["white"])
 
 
 def truck(mat):

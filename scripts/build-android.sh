@@ -1,7 +1,8 @@
 #!/bin/sh
-# Usage: sh scripts/build-android.sh debug|release
-# debug   -> build/gaddha-rush.apk, signed with a throwaway key
-# release -> build/gaddha-rush.aab for Play, signed with your key from
+# Usage: sh scripts/build-android.sh debug|apk|release
+# debug   -> build/gully-getaway.apk, signed with a throwaway key
+# apk     -> build/gully-getaway.apk, optimised, signed with a throwaway key (test builds)
+# release -> build/gully-getaway.aab for Play, signed with your key from
 #            GODOT_ANDROID_KEYSTORE_RELEASE_PATH, _USER and _PASSWORD
 set -eu
 cd "$(dirname "$0")/.."
@@ -35,14 +36,19 @@ printf '%s %s\n' "$(date -u +%Y-%m-%d)" "$(git rev-parse --short HEAD 2>/dev/nul
 [ -d game/android/build ] || install_template=--install-android-build-template
 
 case "$kind" in
-  debug) "$godot" --headless --path game ${install_template:-} --export-debug Android ../build/gaddha-rush.apk ;;
+  debug) "$godot" --headless --path game ${install_template:-} --export-debug Android ../build/gully-getaway.apk ;;
+  apk)
+    GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$key" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey \
+      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android \
+      "$godot" --headless --path game ${install_template:-} --export-release Android ../build/gully-getaway.apk
+    ;;
   release)
     : "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:?}" "${GODOT_ANDROID_KEYSTORE_RELEASE_USER:?}" "${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:?}"
     if grep -qE '\[(LEGAL NAME|CONTACT EMAIL)\]' game/legal.txt; then
       echo "Fill in your legal name and contact email in game/legal.txt and docs/legal/." >&2
       exit 1
     fi
-    "$godot" --headless --path game ${install_template:-} --export-release "Android Play" ../build/gaddha-rush.aab
+    "$godot" --headless --path game ${install_template:-} --export-release "Android Play" ../build/gully-getaway.aab
     ;;
-  *) echo "usage: sh scripts/build-android.sh debug|release" >&2; exit 1 ;;
+  *) echo "usage: sh scripts/build-android.sh debug|apk|release" >&2; exit 1 ;;
 esac

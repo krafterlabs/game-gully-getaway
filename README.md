@@ -1,4 +1,4 @@
-# Gaddha Rush
+# Gully Getaway
 
 [![ci](https://github.com/krafterlabs/game-pothole-escaper/actions/workflows/ci.yml/badge.svg)](https://github.com/krafterlabs/game-pothole-escaper/actions/workflows/ci.yml)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-blue)](docs/development.md)
@@ -9,6 +9,8 @@ A 2.5D pothole-dodging runner for Android, built with Godot.
 
 
 ## Play
+
+Download the APK from [Releases](../../releases). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 Swipe left or right to steer, up to hop, down to brake (or to slam down mid-air). Drive up car carriers to ride their decks.
 

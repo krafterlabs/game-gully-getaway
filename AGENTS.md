@@ -1,4 +1,4 @@
-# Gaddha Rush
+# Gully Getaway
 
 The cross-tool guide. `CLAUDE.md` and `.cursor/rules/` point here.
 

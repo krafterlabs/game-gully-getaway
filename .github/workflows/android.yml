@@ -38,6 +38,8 @@ jobs:
         run: sh scripts/build-android.sh debug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gaddha-rush-debug-apk
-          path: build/gaddha-rush.apk
+          name: gully-getaway-debug-apk
+          path: build/gully-getaway.apk
           if-no-files-found: error
+          # each APK is large; private repositories on the Free plan get 500 MB
+          retention-days: 3
