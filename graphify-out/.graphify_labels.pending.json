@@ -10,7 +10,7 @@
   "8": "updates",
   "9": "Architecture documents",
   "10": "pull_request_template.md",
-  "11": "make_diagrams.py",
+  "11": "fetch_textures.py",
   "12": "Architecture",
   "13": "00-base.sh",
   "14": "diagrams.md",
@@ -25,5 +25,6 @@
   "23": "pre-push",
   "24": "apply-repo-settings.sh",
   "25": "CLAUDE.md",
-  "26": "assemble"
+  "26": "assemble",
+  "27": "with"
 }

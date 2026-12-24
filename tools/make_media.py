@@ -141,35 +141,9 @@ def fbm(size, octaves=6):
     return (out - out.min()) / (out.max() - out.min())
 
 
-def surface(name, colour, height, rough, strength):
-    from PIL import Image
-    art = GAME / "art"
-    Image.fromarray(np.clip(colour, 0, 255).astype(np.uint8)).save(art / f"{name}_albedo.png")
-    Image.fromarray(normal_map(height, strength)).save(art / f"{name}_normal.png")
-    Image.fromarray(np.clip(rough * 255, 0, 255).astype(np.uint8)).save(art / f"{name}_rough.png")
-
-
 def surfaces():
-    size = 512
-    grain, patches = rng.random((size, size)), fbm(size)
-    # asphalt: aggregate stones, worn smoother in places
-    stones = np.clip(fbm(size, 2) * 1.6 - 0.3, 0, 1)
-    grey = 52 + stones * 46 + (patches - 0.5) * 34 + (grain > 0.985) * 60
-    surface("asphalt", np.dstack([grey, grey, grey + 5]), stones + grain * 0.35, 0.95 - patches * 0.35, 2.2)
-    # pavers: staggered interlocking blocks
-    y, x = np.mgrid[0:size, 0:size]
-    row = y // 64
-    joint = (y % 64 < 4) | ((x + row * 64) % 128 < 4)
-    shade = rng.uniform(-18, 18, (8, 5))[row, ((x + row * 64) // 128) % 4]
-    stone = 150 + shade + (patches - 0.5) * 40 + (grain - 0.5) * 18 - joint * 55
-    surface("paver", np.dstack([stone + 8, stone - 2, stone - 14]), np.where(joint, 0.0, 1.0) + patches * 0.3, 0.9 - patches * 0.15, 3.0)
-    # dirt and grass verge
-    green = np.clip((fbm(size) - 0.45) * 4, 0, 1)[..., None]
-    soil = np.array([137, 111, 78]) + ((grain - 0.5) * 36)[..., None]
-    grass = np.array([104, 139, 62]) + ((grain - 0.5) * 50)[..., None]
-    surface("verge", soil * (1 - green) + grass * green, fbm(size, 3) + grain * 0.3, np.ones((size, size)), 2.0)
-    # detail normal shared by painted walls, bark, cloth and leaves
-    from PIL import Image
+    """The fine bump shared by plaster and bark. Road and ground are photos: tools/fetch_textures.py."""
+    rng = np.random.default_rng(7)
     Image.fromarray(normal_map(fbm(256, 3) + rng.random((256, 256)) * 0.2, 2.5)).save(GAME / "art" / "rough_normal.png")
 
 

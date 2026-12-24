@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqxdquluyisbt"
-path="res://.godot/imported/asphalt_normal.png-b5dc55c84a99bb59e93f56807dbb67f8.ctex"
+uid="uid://6iiqnaasye64"
+path.s3tc="res://.godot/imported/paver_rough.jpg-5ec1bcf7a187594d43fd2a2289370710.s3tc.ctex"
+path.etc2="res://.godot/imported/paver_rough.jpg-5ec1bcf7a187594d43fd2a2289370710.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://art/asphalt_normal.png"
-dest_files=["res://.godot/imported/asphalt_normal.png-b5dc55c84a99bb59e93f56807dbb67f8.ctex"]
+source_file="res://art/paver_rough.jpg"
+dest_files=["res://.godot/imported/paver_rough.jpg-5ec1bcf7a187594d43fd2a2289370710.s3tc.ctex", "res://.godot/imported/paver_rough.jpg-5ec1bcf7a187594d43fd2a2289370710.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -24,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

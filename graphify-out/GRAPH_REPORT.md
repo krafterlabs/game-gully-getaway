@@ -1,18 +1,18 @@
 # Graph Report - game-pothole-escaper  (2026-12-24)
 
 ## Corpus Check
-- 44 files · ~22,765 words
+- 45 files · ~22,635 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 208 file(s) not represented in the graph (top: .import 109, .glb 36, .uid 16)
-- WARNING: 208 of 327 files seen (64%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 210 file(s) not represented in the graph (top: .import 110, .glb 36, .uid 16)
+- WARNING: 210 of 330 files seen (64%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 312 nodes · 502 edges · 27 communities (13 shown, 14 thin omitted)
+- 318 nodes · 506 edges · 28 communities (14 shown, 14 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 16 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c4197f91`
+- Built from commit: `3ef174df`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -28,6 +28,7 @@
 - updates
 - Architecture documents
 - pull_request_template.md
+- fetch_textures.py
 - Architecture
 - 00-base.sh
 - diagrams.md
@@ -41,6 +42,7 @@
 - CREDITS.md
 - apply-repo-settings.sh
 - assemble
+- with
 
 ## God Nodes (most connected - your core abstractions)
 1. `mat()` - 20 edges
@@ -49,10 +51,10 @@
 4. `tube()` - 15 edges
 5. `hatch()` - 15 edges
 6. `lathe()` - 14 edges
-7. `shell()` - 11 edges
-8. `rickshaw()` - 11 edges
+7. `sounds()` - 11 edges
+8. `shell()` - 11 edges
 9. `erickshaw()` - 11 edges
-10. `sounds()` - 11 edges
+10. `rickshaw()` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `pothole()` --calls--> `add_mesh()`  [EXTRACTED]
@@ -69,7 +71,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (27 total, 14 thin omitted)
+## Communities (28 total, 14 thin omitted)
 
 ### Community 0 - "make_models.py"
 Cohesion: 0.17
@@ -80,8 +82,8 @@ Cohesion: 0.07
 Nodes (22): Git, Contributing, Branches, Commits, Development strategy, Releases and versioning, Review and merge, Terms, privacy and refunds (+14 more)
 
 ### Community 2 - "make_media.py"
-Cohesion: 0.22
-Nodes (17): art(), engine(), fbm(), horn(), house_ad(), mix(), music(), noise() (+9 more)
+Cohesion: 0.20
+Nodes (16): art(), engine(), fbm(), horn(), house_ad(), mix(), music(), noise() (+8 more)
 
 ### Community 3 - "ci.yml"
 Cohesion: 0.09
@@ -92,8 +94,8 @@ Cohesion: 0.09
 Nodes (21): runs-on, steps, timeout-minutes, PR_AUTHOR, PR_BODY, PR_TITLE, jobs, conventions (+13 more)
 
 ### Community 5 - "android.yml"
-Cohesion: 0.06
-Nodes (31): runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, env, GODOT_VERSION (+23 more)
+Cohesion: 0.11
+Nodes (16): concurrency, cancel-in-progress, group, env, GODOT_VERSION, name, on, pull_request (+8 more)
 
 ### Community 6 - "NNNN. Short title"
 Cohesion: 0.12
@@ -123,9 +125,13 @@ Nodes (11): Before you finish, Code map, Gaddha Rush, Rules, Architecture, Domai
 Cohesion: 0.40
 Nodes (4): export(), assemble(), bake_ao(), _select()
 
+### Community 27 - "with"
+Cohesion: 0.13
+Nodes (15): runs-on, steps, timeout-minutes, jobs, apk, name, run, uses (+7 more)
+
 ## Knowledge Gaps
 - **1 isolated node(s):** `XDG_CONFIG_HOME`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 147 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 150 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -144,4 +150,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `pr.yml` be split into smaller, more focused modules?**
   _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
 - **Should `android.yml` be split into smaller, more focused modules?**
-  _Cohesion score 0.058823529411764705 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._

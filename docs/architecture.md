@@ -32,6 +32,7 @@ Edit: [`architecture-low-level-design.drawio`](diagrams/architecture-low-level-d
 - `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.
 - Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Mobile renderer has none.
 - Wheels are separate `wheel*` nodes pivoting at the axle, turned by `vehicles.gd`.
+- Road, pavement, ground and sky are CC0 photos from Poly Haven (`tools/fetch_textures.py`).
 
 ## Sequences
 

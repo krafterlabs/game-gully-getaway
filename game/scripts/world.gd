@@ -59,11 +59,10 @@ func _ready() -> void:
 	set_zone(0)
 
 func _sky_and_light() -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("1f78e0")
-	sky_material.sky_horizon_color = Color("bfe3ff")
-	sky_material.ground_horizon_color = Color("bfe3ff")
-	sky_material.ground_bottom_color = Color("9a8a72")
+	# a photographed sky: it is both the backdrop and what paint and glass reflect
+	var sky_material := PanoramaSkyMaterial.new()
+	sky_material.panorama = preload("res://art/sky.hdr")
+	sky_material.energy_multiplier = 0.9
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	_env = Environment.new()
@@ -117,10 +116,13 @@ func _material(color: Color, rough := 0.9) -> ShaderMaterial:
 func _surface(name: String, width: float, x: float, y: float, tile: float) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = Look.SHADER
-	material.set_shader_parameter("albedo_tex", load("res://art/%s_albedo.png" % name))
-	material.set_shader_parameter("normal_tex", load("res://art/%s_normal.png" % name))
-	material.set_shader_parameter("rough_tex", load("res://art/%s_rough.png" % name))
+	material.set_shader_parameter("albedo_tex", load("res://art/%s_albedo.jpg" % name))
+	material.set_shader_parameter("normal_tex", load("res://art/%s_normal.jpg" % name))
+	material.set_shader_parameter("rough_tex", load("res://art/%s_rough.jpg" % name))
 	material.set_shader_parameter("normal_strength", 1.0)
+	if name == "asphalt":
+		# the photo is pale concrete grey; obstacles read better against dark road
+		material.set_shader_parameter("albedo", Color(0.6, 0.62, 0.68))
 	material.set_shader_parameter("roughness", 1.0)
 	material.set_shader_parameter("uv_scale", Vector2(width / tile, LENGTH / tile))
 	_ground[material] = tile

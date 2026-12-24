@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wck4igjyaogn"
-path="res://.godot/imported/asphalt_rough.png-bb0c344856ec08a9fedc4cb97abee7dc.ctex"
+uid="uid://bqebj5ruo52ox"
+path="res://.godot/imported/sky.hdr-8fae5ee6aef8fdeabc2def03ce5fae8a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/asphalt_rough.png"
-dest_files=["res://.godot/imported/asphalt_rough.png-bb0c344856ec08a9fedc4cb97abee7dc.ctex"]
+source_file="res://art/sky.hdr"
+dest_files=["res://.godot/imported/sky.hdr-8fae5ee6aef8fdeabc2def03ce5fae8a.ctex"]
 
 [params]
 
