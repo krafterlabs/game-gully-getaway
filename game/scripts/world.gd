@@ -27,7 +27,7 @@ const FAR_PACE := 0.6
 const FAR_STEP := 16.0
 const FAR_ROWS := 12
 const ARCH := preload("res://models/arch.glb")
-const SIGNS := [["HORN OK\nPLEASE", "मुंबई\nलोकल", "BEST\nBUS"], ["दिल्ली\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
+const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
 const CURVE := 0.0016
 # keep equal to bend.gdshader: beyond this the road stops bending, or far towers swing across the view
 const BEND_REACH := 110.0
@@ -85,7 +85,7 @@ func _sky_and_light() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_color = Color("e8ddcc")
 	_env.ambient_light_sky_contribution = 0.45
-	_env.ambient_light_energy = 0.9
+	_env.ambient_light_energy = 0.7
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.12
 	_env.adjustment_contrast = 1.05
@@ -93,9 +93,6 @@ func _sky_and_light() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.95
 	_env.tonemap_white = 4.0
-	_env.glow_enabled = true
-	_env.glow_intensity = 0.4
-	_env.glow_hdr_threshold = 1.1
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_light_color = Color("cfe6fb")
@@ -108,11 +105,11 @@ func _sky_and_light() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-48, -32, 0)
 	_sun.light_color = Color("fff3de")
-	_sun.light_energy = 1.7
+	_sun.light_energy = 1.15
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.2
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 55.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 35.0
 	add_child(_sun)
 
 # Cached: scenery is rebuilt all the time, and Look keeps every material it converts.
@@ -135,7 +132,7 @@ func _surface(name: String, width: float, x: float, y: float, tile: float) -> vo
 	material.set_shader_parameter("normal_strength", 1.0)
 	if name == "asphalt":
 		# the photo is pale concrete grey; obstacles read better against dark road
-		material.set_shader_parameter("albedo", Color(0.6, 0.62, 0.68))
+		material.set_shader_parameter("albedo", Color(0.45, 0.47, 0.53))
 	material.set_shader_parameter("roughness", 1.0)
 	material.set_shader_parameter("uv_scale", Vector2(width / tile, LENGTH / tile))
 	_ground[material] = tile
@@ -279,7 +276,7 @@ func set_rain(on: bool) -> void:
 # New slices take the new look as they wrap round, so the city changes as you drive into it.
 func set_zone(value: int) -> void:
 	zone = value
-	_landmark.visible = Rules.ZONES[value] == "Delhi"
+	_landmark.visible = Rules.ZONES[value] == "Qila Bazaar"
 
 func reset() -> void:
 	set_rain(false)

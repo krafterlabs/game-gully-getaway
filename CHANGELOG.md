@@ -2,6 +2,28 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [0.3.0] - 2026-12-24
+
+**Install:** take the `arm64` APK; `armv7` is for old phones. Signed with a temporary key: uninstall 0.2.0 first, which loses its scores.
+
+### Added
+
+- A logo, a new interface with icons and switches, and a first-run swipe guide.
+- Traffic that drives your way or comes at you.
+- Bars showing how long each power-up and road event has left.
+
+### Changed
+
+- Barricades can be jumped by all but the car. Hitting one damages you; a second ends the run. Potholes and cones only slow you.
+- Rows block one or two lanes. Speed rises more gently, and events come less often.
+- A crash skids instead of flipping.
+- Lighter renderer, capped at 60 frames a second, and one smaller APK per processor type.
+- Places and number plates are made up.
+
+### Removed
+
+- Cows, dogs, the bouncing barrier and the spoken voice.
+
 ## [0.2.0] - 2026-12-24
 
 First release as **Gully Getaway**.

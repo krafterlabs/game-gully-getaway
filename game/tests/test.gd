@@ -39,24 +39,33 @@ func _test_models() -> void:
 		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
 		drawn.free()
 
-# Random traffic: every vehicle that pulls out ends in a real lane and never closes the last gap.
+# Traffic drives at its lane's pace, and whatever arrives together still leaves a lane open.
 func _test_traffic() -> void:
 	var track: Node3D = load("res://scripts/track.gd").new()
 	root.add_child(track)
 	track.rng.seed = 3
-	var pulled := 0
-	for i in 600:
-		track.spawn_row(-80.0, "")
-		var lanes := {}
+	var far := Vector3(100, 0, 0)
+	var next := 30.0
+	var travelled := 0.0
+	var oncoming := 0
+	for frame in 4000:
+		var speed := Rules.speed_at(travelled)
+		travelled += speed * 0.05
+		if travelled + track.SPAWN_AHEAD >= next:
+			track.spawn_row(travelled - next, "")
+			next += Rules.row_gap(speed)
+		track.advance(0.05, speed, far, false)
+		var blocked := {}
 		for node: Node3D in track.obstacles:
-			var x: float = node.get_meta("to") if node.has_meta("to") else node.position.x
-			check(absf(x) <= Rules.LANE_WIDTH + 0.01, "obstacle ends on the road")
-			lanes[roundi(x / Rules.LANE_WIDTH)] = true
-			if absf(node.position.x) > 4.0:
-				pulled += 1
-		check(lanes.size() < Rules.LANES, "a lane stays open")
-		track.clear()
-	check(pulled > 20, "vehicles pull out from the kerb")
+			var kind: String = node.get_meta("kind")
+			if node.rotation.y != 0.0:
+				oncoming += 1
+			if Rules.OBSTACLES[kind]["top"] > 1.0 and absf(node.position.z) < Rules.OBSTACLES[kind]["half"] + 0.8:
+				blocked[roundi(node.position.x / Rules.LANE_WIDTH)] = true
+		if blocked.size() >= Rules.LANES:
+			check(false, "traffic blocked every lane at frame %d" % frame)
+			break
+	check(oncoming > 0, "some traffic comes the other way")
 	track.queue_free()
 
 func _test_rules() -> void:
@@ -70,8 +79,7 @@ func _test_rules() -> void:
 				break
 	check(Rules.speed_at(1e9) == Rules.MAX_SPEED, "speed is capped")
 	check(Rules.hits("pothole", 0.0) and not Rules.hits("pothole", 1.0), "pothole can be hopped")
-	check(Rules.hits("barricade", 1.5) and Rules.hits("cow", 1.5), "blockers cannot be hopped")
-	check(not Rules.hits("bouncer", 0.0, 2.5), "a bouncing barrier in the air can be driven under")
+	check(Rules.hits("truck", 1.5) and not Rules.hits("barricade", 1.5) and Rules.hits("barricade", 0.0), "a barricade can be hopped, a truck cannot")
 	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
 	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
 	check(Rules.deck_height(0.0) == 0.0 and Rules.deck_height(Rules.RAMP_LENGTH) == Rules.DECK_HEIGHT, "the ramp climbs to the deck")
@@ -136,7 +144,7 @@ func _test_game() -> void:
 	game.boosts.clear()
 	game.distance = 3600.0
 	game._check_rewards()
-	check("Bike" in game.owned and game.run_coins == 50, "distance unlocks and pays a bonus")
+	check("Bike" in game.owned and game.run_coins == game.BONUS_COINS, "distance unlocks and pays a bonus")
 	game.move(-5)
 	check(game.lane == 0, "lane is clamped")
 	game.pause()
@@ -147,15 +155,6 @@ func _test_game() -> void:
 		for i in 5:
 			game.track.spawn_row(-40.0 - i * 10.0, name)
 		await process_frame
-	for i in 3000:
-		game.track.clear()
-		game.track.spawn_row(-40.0, "")
-		var taken := {}
-		for node in game.track.obstacles:
-			taken[node.get_meta("to", node.position.x)] = true
-		if taken.size() >= Rules.LANES:
-			check(false, "traffic blocked every lane")
-			break
 	game.track.clear()
 	game.boosts.start("shield")
 	var cone: Node3D = game.track._place("cone", game.car.position, game.track.obstacles)
@@ -197,7 +196,7 @@ func _test_game() -> void:
 	check(game.page == "home", "settings leads home")
 	var gear: Button = game.hud.find_child("Gear", true, false)
 	check(gear != null, "settings is reachable from home")
-	for name in ["music", "sound", "voice"]:
+	for name in ["music", "sound"]:
 		var was: bool = game.hud.switches[name]
 		game.toggle(name)
 		check(game.hud.switches[name] != was, name + " switches")
@@ -216,7 +215,7 @@ func _test_game() -> void:
 	game._save()
 	var reloaded: Node = load("res://scripts/main.gd").new()
 	reloaded._load()
-	check(not reloaded.audio.music_on and reloaded.audio.sound_on and reloaded.voice, "switches are remembered")
+	check(not reloaded.audio.music_on and reloaded.audio.sound_on, "switches are remembered")
 	reloaded.free()
 	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nbest=\"")
 	reloaded = load("res://scripts/main.gd").new()
@@ -276,7 +275,28 @@ func _test_chase(game: Node) -> void:
 	for i in 40:
 		game.chase.tick(0.02)
 	game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
-	check(game.state == game.State.CRASHED and game.caught, "a second trip while they are close is caught")
+	check(game.state == game.State.RUNNING and not game.caught, "potholes and cones only slow you")
+	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	check(game.state == game.State.RUNNING and game.damaged, "the first barricade only damages")
+	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	check(game.state == game.State.CRASHED, "the second wrecks")
+	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]
+	check(clears.call("Bike") and clears.call("Auto") and not clears.call("Car"), "all but the car can hop a barricade")
+	game.play()
+	game.next_event = 1e9
+	# swipes work all over the screen, also over the first-run guide
+	for swipe: Array in [[Vector2(360, 1100), Vector2(-80, 0), 0], [Vector2(360, 1100), Vector2(80, 0), 1], [Vector2(150, 1100), Vector2(80, 0), 2]]:
+		var press := InputEventScreenTouch.new()
+		press.position = swipe[0]
+		press.pressed = true
+		root.push_input(press, true)
+		var drag := InputEventScreenDrag.new()
+		drag.position = swipe[0] + swipe[1]
+		root.push_input(drag, true)
+		press = InputEventScreenTouch.new()
+		press.position = drag.position
+		root.push_input(press, true)
+		check(game.lane == swipe[2], "a swipe changes to lane %d" % swipe[2])
 	for name: String in ["Auto", "E-rickshaw", "Bike"]:
 		var body: Node3D = game.Vehicles.ALL[name]["scene"].instantiate()
 		check(body.find_child("head", true, false) != null, name + " driver can look back")

@@ -28,7 +28,7 @@ for adr in docs/adr/[0-9]*.md; do
 done
 
 # Third-party actions run with this repository's token: pin them to a commit.
-unpinned="$(grep -rhE '^[[:space:]]*(-[[:space:]]+)?uses:' .github/workflows |
+unpinned="$(grep -rhE '^[[:space:]]*(-[[:space:]]+)?uses:' .github/workflows .github/actions |
   grep -vE 'uses:[[:space:]]+(\./|[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$))' || true)"
 [ -z "$unpinned" ] || fail "pin these actions to a full commit SHA:
 $unpinned"

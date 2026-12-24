@@ -4,20 +4,17 @@ extends RefCounted
 const LANES := 3
 const LANE_WIDTH := 2.2
 const START_SPEED := 12.0
-const MAX_SPEED := 30.0
+const MAX_SPEED := 24.0
 const ZONE_LENGTH := 500.0
-const ZONES: Array[String] = ["Mumbai", "Delhi", "Basti"]
-const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "animals", "signal", "diversion"]
+const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
+const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
 # half: half length along the road. top: hop higher than this to clear it.
 const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
-	"dog": {"half": 0.4, "top": 0.7},
 	"cone": {"half": 0.3, "top": 0.8},
-	"barricade": {"half": 0.6, "top": 9.0},
-	"bouncer": {"half": 0.6, "top": 9.0},
-	"cow": {"half": 0.5, "top": 9.0},
+	"barricade": {"half": 0.5, "top": 1.0},
 	"taxi": {"half": 1.3, "top": 9.0},
 	"police": {"half": 1.3, "top": 9.0},
 	"vip": {"half": 1.3, "top": 9.0},
@@ -29,22 +26,30 @@ const OBSTACLES := {
 	# a car carrier with its ramp down: drive up it and ride the deck
 	"carrier": {"half": 4.5, "top": 9.0},
 }
-# small things trip the player up; anything else ends the run
+# Cones and potholes only slow you. A barricade damages the vehicle, and a second one wrecks it.
+# Anything on wheels ends the run.
 const SOFT: Array[String] = ["cone", "pothole"]
+const BREAKABLE: Array[String] = ["barricade"]
 const RAMP_LENGTH := 4.0
 const DECK_HEIGHT := 1.6
 # how far below the deck a vehicle may be and still be carried up rather than crash
 const DECK_REACH := 1.0
 const CARRIER_CHANCE := 0.1
-# anything with wheels that can drive, change lane or pull out from the kerb
+# anything with wheels: it drives
 const TRAFFIC: Array[String] = ["taxi", "car", "rickshaw", "erickshaw", "bike", "truck"]
+# How fast each lane closes on the player, against the road: two lanes drive your way, the right one comes at you.
+# A row is placed that many times farther off, so it still arrives together and a lane is always open.
+const PACE: Array[float] = [0.75, 0.75, 1.3]
+const ONCOMING := 2
 # what two lanes of a blockade are made of
-const BLOCKADES := [["barricade", "barricade"], ["truck", "cone"], ["barricade", "cone"], ["car", "cone"], ["cow", "cow"]]
-const BLOCKADE_CHANCE := 0.12
-const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "cow", "taxi", "car", "rickshaw", "erickshaw", "bike", "dog", "bouncer"]
+const BLOCKADES := [["barricade", "barricade"], ["truck", "cone"], ["barricade", "cone"], ["car", "cone"]]
+const BLOCKADE_CHANCE := 0.1
+# otherwise one lane is blocked, sometimes two
+const TWO_BLOCKED_CHANCE := 0.35
+const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "taxi", "car", "rickshaw", "erickshaw", "bike"]
 
 static func speed_at(distance: float) -> float:
-	return minf(START_SPEED + distance * 0.015, MAX_SPEED)
+	return minf(START_SPEED + distance * 0.01, MAX_SPEED)
 
 static func zone_at(distance: float) -> int:
 	return int(distance / ZONE_LENGTH) % ZONES.size()
@@ -53,8 +58,6 @@ static func zone_at(distance: float) -> int:
 static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
 	if event == "coins":
 		return {}
-	if event == "animals":
-		return {rng.randi_range(0, LANES - 1): "dog" if rng.randf() < 0.6 else "cow"}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
 	if event == "" and rng.randf() < BLOCKADE_CHANCE:
@@ -63,9 +66,10 @@ static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
 			if lane != free:
 				row[lane] = pair.pop_back()
 		return row
-	for lane in LANES:
-		if lane == free or rng.randf() >= 0.65:
-			continue
+	var others: Array = range(LANES).filter(func(i: int) -> bool: return i != free)
+	if rng.randf() >= TWO_BLOCKED_CHANCE:
+		others.remove_at(rng.randi_range(0, others.size() - 1))
+	for lane: int in others:
 		var kind: String = COMMON[rng.randi_range(0, COMMON.size() - 1)]
 		if event == "monsoon" and rng.randf() < 0.7:
 			kind = "pothole"
@@ -80,16 +84,14 @@ static func make_row(rng: RandomNumberGenerator, event := "") -> Dictionary:
 
 # Time between rows stays roughly constant as speed rises.
 static func row_gap(speed: float) -> float:
-	return speed * 0.95
+	return speed * 1.1
 
 # Height of a carrier's surface, `along` metres from the foot of its ramp.
 static func deck_height(along: float) -> float:
 	return DECK_HEIGHT * clampf(along / RAMP_LENGTH, 0.0, 1.0)
 
-# Is a vehicle of this hop height touching the obstacle? lift is the obstacle's own bounce.
-static func hits(kind: String, height: float, lift := 0.0) -> bool:
-	if lift > 1.7:
-		return false
+# Is a vehicle of this hop height touching the obstacle?
+static func hits(kind: String, height: float) -> bool:
 	return height < OBSTACLES[kind]["top"]
 
 static func multiplier(streak: int) -> int:

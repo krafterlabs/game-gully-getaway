@@ -23,6 +23,10 @@ func tick(delta: float) -> void:
 	close_left = maxf(close_left - delta, 0.0)
 	stumble_left = maxf(stumble_left - delta, 0.0)
 
+# A knock that costs speed but does not call the police.
+func slow() -> void:
+	stumble_left = STUMBLE_FOR
+
 # True when this mistake gets the player caught.
 func stumble() -> bool:
 	if stumble_left > STUMBLE_FOR - FORGIVE:

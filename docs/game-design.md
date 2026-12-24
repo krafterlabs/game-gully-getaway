@@ -6,18 +6,30 @@ updatedAt: 2026-12-24
 
 # Game design
 
-You are running from a police car through Mumbai, Delhi and a basti. Keep the rules few and readable.
+You are running from a police car through Neel Bay, Qila Bazaar and a basti. All places and number plates are made up. Keep the rules few and readable.
 
 ## Controls
 
 | Input | Does |
 | --- | --- |
 | Swipe left or right | one lane over |
-| Swipe off the road, or clip a cone or pothole | stumble: speed drops and the police close in |
+| Swipe off the road | stumble: speed drops and the police close in |
 | Swipe up or tap | jump; asked just before landing, it happens on landing |
 | Swipe down | brake on the road, slam down in the air |
 
-A second stumble within 8 seconds and you are busted (`chase.gd`). Hitting anything bigger ends the run at once. Run clean and they drop out of sight.
+## Traffic
+
+Only vehicles move. The left and middle lanes drive your way; the right lane comes at you. A row blocks one lane, sometimes two, and arrives together whatever each lane's pace, so a lane is always open (`rules.gd`).
+
+## Hits
+
+| You hit | Result |
+| --- | --- |
+| Pothole or cone | slower for a moment |
+| Barricade | damaged and slower; a second one ends the run. All but the car can jump it |
+| Any vehicle | the run ends |
+
+Swiping off the road twice within 8 seconds gets you busted (`chase.gd`). Power-ups and road events show a draining bar.
 
 ## Vehicles
 
@@ -27,7 +39,7 @@ Each trades something (`vehicles.gd`). Grip below 1 carries the vehicle past its
 | --- | --- | --- | --- |
 | Auto | near misses pay double | nothing stands out | jump, grip, speed |
 | E-rickshaw | long boosters, steady | slow | lane change, jump, speed |
-| Car | fast, starts shielded | skids, slow to turn | grip, lane change, speed |
+| Car | fast, starts shielded | skids, slow to turn, cannot jump barricades | grip, lane change, speed |
 | Bike | narrow, quick, jumps high | skids | jump, grip, speed |
 
 Levels come from total metres driven in that vehicle: 1,500, 5,000 and 12,000.

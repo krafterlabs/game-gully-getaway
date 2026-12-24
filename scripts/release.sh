@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publishes build/gully-getaway.apk as a GitHub pre-release, with its CHANGELOG.md section as the notes.
+# Publishes the per-processor APKs as a GitHub release, with its CHANGELOG.md section as the notes.
 # Usage: sh scripts/release.sh [--notes-only]
 set -eu
 cd "$(dirname "$0")/.."
@@ -10,9 +10,14 @@ if [ "${1:-}" = --notes-only ]; then
   printf '%s\n' "$notes"
   exit
 fi
-apk="build/gully-getaway-$version.apk"
-cp build/gully-getaway.apk "$apk"
-(cd build && sha256sum "$(basename "$apk")" >"$(basename "$apk").sha256")
+files=""
+for abi in arm64 armv7; do
+  name="gully-getaway-$version-$abi.apk"
+  cp "build/gully-getaway-$abi.apk" "build/$name"
+  (cd build && sha256sum "$name" >"$name.sha256")
+  files="$files build/$name build/$name.sha256"
+done
 # fails rather than overwrite when this version is already released
-gh release create "v$version" "$apk" "$apk.sha256" --target "$(git rev-parse HEAD)" \
-  --title "Gully Getaway $version" --notes "$notes" --prerelease
+# shellcheck disable=SC2086
+gh release create "v$version" $files --target "$(git rev-parse HEAD)" \
+  --title "Gully Getaway $version" --notes "$notes" --latest

@@ -15,11 +15,11 @@ const I18n := preload("res://scripts/i18n.gd")
 const HOME_Z := -4.0
 const CAMERA_AT := Vector3(0, 4.7, 7.2)
 const BONUS_EVERY := 500.0
-const BONUS_COINS := 50
+const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"animals": "Animals crossing", "signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
+	"signal": "Red light! Swipe down", "diversion": "Road work: lane closed"}
 const EVENT_SECONDS := 11.0
 const BRAKE_SECONDS := 2.0
 
@@ -44,6 +44,9 @@ var chase := Chase.new()
 var mileage := {}
 var police: Node3D
 var caught := false
+# a barricade has been driven through: one more wrecks the vehicle
+var damaged := false
+var _smoke: CPUParticles3D
 var _skid := 0.0
 var _level_before := 0
 var _beacon: OmniLight3D
@@ -70,14 +73,13 @@ var board: Array = []
 var last_rank := -1
 var event := ""
 var event_left := 0.0
-var next_event := 160.0
+var next_event := 300.0
 var brake_left := 0.0
 var safe_left := 0.0
 var stopped_for_signal := false
 var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
 var _swiped := false
-var voice := false
 var grounded := true
 var _jump_wanted := 0.0
 var _crash_left := 0.0
@@ -137,7 +139,6 @@ func _load() -> void:
 		var muted: bool = cfg.get_value("player", "muted", false)
 		audio.music_on = cfg.get_value("player", "music", not muted)
 		audio.sound_on = cfg.get_value("player", "sound", not muted)
-		voice = cfg.get_value("player", "voice", false)
 		vehicle = cfg.get_value("player", "vehicle", vehicle)
 		owned = cfg.get_value("player", "owned", owned)
 		mileage = cfg.get_value("player", "mileage", mileage)
@@ -154,7 +155,6 @@ func _save() -> bool:
 	cfg.set_value("player", "board", board)
 	cfg.set_value("player", "music", audio.music_on)
 	cfg.set_value("player", "sound", audio.sound_on)
-	cfg.set_value("player", "voice", voice)
 	cfg.set_value("player", "vehicle", chosen)
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "mileage", mileage)
@@ -269,7 +269,10 @@ func _reset() -> void:
 	police.visible = false
 	police.position = Vector3(0, 0, POLICE_FAR_Z)
 	event = ""
-	next_event = 160.0
+	next_event = 300.0
+	damaged = false
+	if _smoke:
+		_smoke.emitting = false
 	brake_left = 0.0
 	safe_left = 0.0
 	stopped_for_signal = false
@@ -330,22 +333,20 @@ func resume() -> void:
 		_run()
 		_start_sounds()
 
-# The music, sound and voice switches.
+# The music and sound switches.
 func toggle(name: String) -> void:
 	match name:
 		"music":
 			audio.music_on = not audio.music_on
 		"sound":
 			audio.sound_on = not audio.sound_on
-		"voice":
-			voice = not voice
 	audio.apply_switches()
 	_tell_hud_switches()
 	_save()
 	_refresh()
 
 func _tell_hud_switches() -> void:
-	hud.switches = {"music": audio.music_on, "sound": audio.sound_on, "voice": voice}
+	hud.switches = {"music": audio.music_on, "sound": audio.sound_on}
 
 func move(step: int) -> void:
 	if state != State.RUNNING:
@@ -450,7 +451,7 @@ func _unhandled_input(input: InputEvent) -> void:
 	elif input is InputEventScreenDrag and not _swiped:
 		# act as soon as the finger has moved far enough, not on release
 		var swipe: Vector2 = input.position - _touch_start
-		if swipe.length() >= 45:
+		if swipe.length() >= 36:
 			_swiped = true
 			if absf(swipe.x) > absf(swipe.y):
 				move(int(signf(swipe.x)))
@@ -484,7 +485,7 @@ func _process(delta: float) -> void:
 	if brake_left > 0.0:
 		speed *= 0.3
 	if boosts.has("nitro"):
-		speed *= 1.6
+		speed *= 1.35
 	distance += speed * delta
 	world.scroll(speed * delta)
 	audio.engine_pitch(speed)
@@ -502,7 +503,9 @@ func _process(delta: float) -> void:
 	_follow(delta, speed)
 	_police_act(delta)
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
-	hud.set_boosts(boosts.left)
+	if _smoke:
+		_smoke.position = car.position + Vector3(0, 1.0, 0.8)
+	hud.set_timers(boosts.left, event, event_left / EVENT_SECONDS, damaged)
 
 func _drive(delta: float) -> void:
 	var stats := _stats()
@@ -538,14 +541,16 @@ func _follow(delta: float, speed: float) -> void:
 	var pace := inverse_lerp(Rules.START_SPEED, Rules.MAX_SPEED, speed)
 	_camera.fov = lerpf(_camera.fov, 42.0 + 6.0 * clampf(pace, 0.0, 1.4), ease_in * 0.4)
 
-# The wreck flips through the air and the screen shakes, then both settle.
+# The wreck jolts, slews sideways and comes to rest leaning, nose down; the screen shakes.
 func _tumble(delta: float) -> void:
 	if _crash_left <= 0.0:
 		return
 	_crash_left = maxf(_crash_left - delta, 0.0)
 	var done := 1.0 - _crash_left / CRASH_TIME
-	car.position.y = height * (1.0 - done) + 1.4 * sin(PI * done)
-	car.rotation = Vector3(-TAU * done, car.rotation.y, 0.5 * sin(PI * done))
+	var settle := 1.0 - pow(1.0 - done, 3.0)
+	var side := 1.0 if car.position.x <= 0.0 else -1.0
+	car.position.y = height * (1.0 - settle) + 0.35 * sin(PI * done)
+	car.rotation = Vector3(-0.14 * settle, 0.8 * side * settle, 0.2 * side * settle + 0.12 * sin(done * 20.0) * (1.0 - done))
 	var shake := _crash_left / CRASH_TIME * 0.22
 	_camera.h_offset = randf_range(-shake, shake)
 	_camera.v_offset = randf_range(-shake, shake)
@@ -605,7 +610,7 @@ func _check_rewards() -> void:
 	if distance >= next_bonus:
 		next_bonus += BONUS_EVERY
 		_add_coins(BONUS_COINS)
-		hud.toast("Bonus +50 coins!")
+		hud.toast("Bonus +20 coins!")
 		audio.play("bell")
 	for name: String in Vehicles.ALL:
 		if name not in owned and distance >= Vehicles.ALL[name]["goal"]:
@@ -628,7 +633,7 @@ func _update_event(delta: float) -> void:
 				world.set_rain(false)
 				audio.stop("rain")
 			event = ""
-			next_event = distance + track.rng.randf_range(120.0, 220.0)
+			next_event = distance + track.rng.randf_range(300.0, 450.0)
 	elif distance >= next_event:
 		start_event(Rules.EVENTS[track.rng.randi_range(0, Rules.EVENTS.size() - 1)])
 
@@ -678,11 +683,48 @@ func _on_hit(node: Node3D) -> void:
 			audio.play("shield")
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
 		return
-	if node.get_meta("kind") in Rules.SOFT:
+	var kind: String = node.get_meta("kind")
+	if kind in Rules.SOFT or (kind in Rules.BREAKABLE and not damaged):
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
-		_stumble(0)
+		if kind in Rules.BREAKABLE:
+			_damage()
+		else:
+			chase.slow()
+			audio.play("splash" if kind == "pothole" else "land")
 		return
-	crash(node.get_meta("kind"))
+	crash(kind)
+
+func _damage() -> void:
+	damaged = true
+	chase.slow()
+	audio.play("crash")
+	hud.toast("Damaged! Do not hit another")
+	if not _smoke:
+		_smoke = _build_smoke()
+	_smoke.emitting = true
+
+func _build_smoke() -> CPUParticles3D:
+	var puff := SphereMesh.new()
+	puff.radius = 0.14
+	puff.height = 0.28
+	puff.radial_segments = 6
+	puff.rings = 3
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.25, 0.25, 0.28)
+	grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.material = grey
+	var smoke := CPUParticles3D.new()
+	smoke.mesh = puff
+	smoke.amount = 10
+	smoke.lifetime = 0.8
+	smoke.direction = Vector3(0, 1, 1)
+	smoke.spread = 20.0
+	smoke.gravity = Vector3(0, 1.0, 4.0)
+	smoke.initial_velocity_min = 1.0
+	smoke.initial_velocity_max = 2.0
+	smoke.position = Vector3(0, 1.0, 0.8)
+	add_child(smoke)
+	return smoke
 
 func crash(kind := "truck") -> void:
 	if state != State.RUNNING:

@@ -12,7 +12,7 @@ const ALL := {
 	"E-rickshaw": {"scene": preload("res://models/erickshaw.glb"), "steer": 12.0, "hop": 9.2, "pace": 0.92, "grip": 0.95, "width": 1.3,
 		"lean": 0.02, "turn": 0.015, "coins": 300, "goal": 800, "perk": "Boosters last longer",
 		"upgrades": ["steer", "hop", "pace"]},
-	"Car": {"scene": preload("res://models/car.glb"), "steer": 12.5, "hop": 9.3, "pace": 1.12, "grip": 0.6, "width": 1.3,
+	"Car": {"scene": preload("res://models/car.glb"), "steer": 12.5, "hop": 7.0, "pace": 1.12, "grip": 0.6, "width": 1.3,
 		"lean": 0.006, "turn": 0.025, "coins": 1500, "goal": 2000, "perk": "Starts with a shield",
 		"upgrades": ["grip", "steer", "pace"]},
 	"Bike": {"scene": preload("res://models/bike.glb"), "steer": 18.0, "hop": 10.0, "pace": 1.08, "grip": 0.7, "width": 1.0,

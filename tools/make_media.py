@@ -106,12 +106,6 @@ def sounds():
     save("record", mix(1.2, [(i * 0.12, pluck(f, 0.7), 1) for i, f in enumerate((587, 740, 880, 1175, 1175))]), 0.7)
     x = t(1.6)
     save("siren", np.sin(2 * np.pi * np.cumsum(760 + 260 * np.sin(2 * np.pi * 1.25 * x)) / RATE) * np.minimum(1, (1.6 - x) * 8), 0.35)
-    x = t(0.14)
-    bark = (np.sign(np.sin(2 * np.pi * (520 * x - 900 * x * x))) * 0.6 + noise(len(x), 3)) * np.sin(np.pi * x / 0.14)
-    save("bark", mix(0.45, [(0, bark, 1), (0.22, bark, 0.8)]), 0.5)
-    x = t(0.9)
-    save("moo", sum(np.sin(2 * np.pi * f * np.cumsum(1 - 0.18 * x) / RATE) / n for n, f in enumerate((150, 300, 450, 600), 1))
-         * np.sin(np.pi * x / 0.9), 0.6)
     x = t(0.5)
     save("brake", (np.sin(2 * np.pi * 2300 * x) * 0.3 + noise(len(x), 4)) * np.sin(np.pi * x / 0.5), 0.3)
     save("power", mix(0.6, [(i * 0.07, tone(f, 0.3, 10), 1) for i, f in enumerate((523, 659, 784, 1047, 1319))]), 0.55)
@@ -164,19 +158,91 @@ def art():
         '<circle cx="35" cy="176" r="28" fill="#1b1d22"/><circle cx="145" cy="176" r="28" fill="#1b1d22"/></g></svg>')
 
 
+def emblem(size, background=True, car=True):
+    """The logo: an auto rickshaw head-on under police lights. Drawn large and shrunk, so edges stay smooth."""
+    big = 1024
+    image = Image.new("RGBA", (big, big), (255, 194, 28, 255) if background else (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    ink, green, cream = (29, 31, 46), (22, 154, 71), (255, 248, 236)
+    if background:
+        draw.polygon([(392, 0), (632, 0), (1024, 1024), (0, 1024)], fill=(58, 61, 78))
+        for y, h, w in ((40, 90, 14), (210, 130, 20)):
+            draw.rectangle((512 - w, y, 512 + w, y + h), fill=cream)
+    if car:
+        draw.pieslice((262, 190, 502, 430), 180, 360, fill=(224, 57, 47), outline=ink, width=18)
+        draw.pieslice((522, 190, 762, 430), 180, 360, fill=(43, 92, 255), outline=ink, width=18)
+        for x in (232, 676):
+            draw.rounded_rectangle((x, 710, x + 116, 850), radius=44, fill=ink)
+        draw.rounded_rectangle((226, 420, 798, 780), radius=110, fill=green, outline=ink, width=26)
+        draw.rounded_rectangle((200, 300, 824, 480), radius=90, fill=(255, 214, 60), outline=ink, width=26)
+        draw.rounded_rectangle((306, 450, 718, 610), radius=44, fill=(170, 220, 255), outline=ink, width=22)
+        for x in (330, 694):
+            draw.ellipse((x - 56, 640, x + 56, 752), fill=cream, outline=ink, width=18)
+        draw.rounded_rectangle((440, 668, 584, 730), radius=20, fill=cream, outline=ink, width=14)
+    return image.resize((size, size), Image.LANCZOS)
+
+
 def splash():
-    """The screen shown while the engine loads: the icon's road scene is left to the menu; this is the name and who made it."""
-    image = Image.new("RGB", (720, 720), (11, 110, 79))
+    """The screen shown while the engine loads: logo, name and maker."""
+    image = Image.new("RGB", (720, 720), (29, 31, 46))
+    mask = Image.new("L", (300, 300), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 299, 299), radius=66, fill=255)
+    image.paste(emblem(300).convert("RGB"), (210, 90), mask)
     draw = ImageDraw.Draw(image)
     font = GAME / "fonts" / "baloo-latin-800.woff2"
-    for text, size, y, colour in (("Gully Getaway", 76, 320, (255, 248, 232)), ("Krafter Labs", 46, 430, (255, 194, 28))):
+    for text, size, y, colour in (("Gully Getaway", 82, 480, (255, 248, 236)), ("Krafter Labs", 40, 580, (255, 194, 28))):
         draw.text((360, y), text, font=ImageFont.truetype(str(font), size), fill=colour, anchor="mm")
-    draw.rounded_rectangle((48, 220, 672, 500), radius=34, outline=(255, 248, 232), width=8)
     image.save(GAME / "art" / "splash.png")
+    badge = emblem(192)
+    badge.putalpha(mask.resize((192, 192), Image.LANCZOS))
+    badge.save(GAME / "art" / "icon.png")
+    # Android crops an adaptive icon to its middle two thirds, so the car is drawn smaller
+    front = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+    car = emblem(360, background=False)
+    front.paste(car, (36, 36), car)
+    front.save(GAME / "art" / "icon_fg.png")
+    emblem(432, car=False).save(GAME / "art" / "icon_bg.png")
+
+
+# One icon family: 64 units, white, 7-unit round strokes. The game tints them.
+ICONS = {
+    "gear": '<circle cx="32" cy="32" r="10"/><path d="M32 6v9M32 49v9M6 32h9M49 32h9M13.6 13.6l6.4 6.4M44 44l6.4 6.4M50.4 13.6L44 20M20 44l-6.4 6.4"/><circle cx="32" cy="32" r="18"/>',
+    "trophy": '<path d="M20 10h24v14a12 12 0 0 1-24 0zM20 14H9v4a11 11 0 0 0 12 11M44 14h11v4a11 11 0 0 1-12 11M32 37v12M22 55h20"/>',
+    "flag": '<path d="M15 57V8M15 11h35l-9 11 9 11H15"/>',
+    "pause": '<path d="M23 14v36M41 14v36"/>',
+    "play": '<path d="M19 11l34 21-34 21z" fill="#fff"/>',
+    "left": '<path d="M40 12L19 32l21 20"/>',
+    "right": '<path d="M24 12l21 20-21 20"/>',
+    "up": '<path d="M12 40l20-21 20 21"/>',
+    "down": '<path d="M12 24l20 21 20-21"/>',
+    "sides": '<path d="M22 18L8 32l14 14M42 18l14 14-14 14M8 32h48"/>',
+    "close": '<path d="M16 16l32 32M48 16L16 48"/>',
+    "lock": '<rect x="14" y="28" width="36" height="28" rx="6"/><path d="M21 28v-8a11 11 0 0 1 22 0v8"/>',
+    "music": '<path d="M24 46V14l28-6v32"/><circle cx="17" cy="46" r="7" fill="#fff"/><circle cx="45" cy="40" r="7" fill="#fff"/>',
+    "sound": '<path d="M10 25h10l13-11v36L20 39H10z"/><path d="M42 23a13 13 0 0 1 0 18M49 15a24 24 0 0 1 0 34"/>',
+    "globe": '<circle cx="32" cy="32" r="24"/><path d="M8 32h48M32 8c-16 14-16 34 0 48M32 8c16 14 16 34 0 48"/>',
+    "page": '<path d="M16 7h22l12 12v38H16zM37 8v12h12M24 32h18M24 43h18"/>',
+    "home": '<path d="M9 31L32 11l23 20M16 27v28h32V27"/>',
+    "retry": '<path d="M50 24a20 20 0 1 0 2 14M52 9v16H36"/>',
+}
+
+
+def icons():
+    (GAME / "art" / "icons").mkdir(exist_ok=True)
+    for name, body in ICONS.items():
+        (GAME / "art" / "icons" / f"{name}.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64" fill="none" '
+            f'stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">{body}</svg>\n')
+    # the coin keeps its own colours
+    (GAME / "art" / "icons" / "coin.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64">'
+        '<circle cx="32" cy="32" r="28" fill="#ffc21c" stroke="#b97800" stroke-width="6"/>'
+        '<path d="M32 18v28" stroke="#fff3c4" stroke-width="9" stroke-linecap="round"/></svg>\n')
 
 
 if __name__ == "__main__":
     sounds()
     art()
     splash()
+    icons()
     surfaces()

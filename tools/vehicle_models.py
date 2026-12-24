@@ -104,7 +104,7 @@ def rickshaw(mat):
         lamp(c, x, -1.16, 0.53, 0.14, 0.08, c["amber"])
         kit.panel([(x - 0.13, -1.1, 0.06), (x + 0.13, -1.1, 0.06), (x + 0.13, -1.1, 0.34), (x - 0.13, -1.1, 0.34)], c["rubber"])
         kit.lathe([(0.001, -0.004), (0.05, -0.004), (0.05, 0.004), (0.001, 0.004)], (x, -1.12, 0.22), c["tail"], 16)
-    plate(c, mat, -1.185, 0.39, "MH 01 GR 2026")
+    plate(c, mat, -1.185, 0.39, "GG 01 RUN 26")
     kit.tube([(-0.68, -1.1, 0.26), (-0.6, -1.21, 0.25), (0.6, -1.21, 0.25), (0.68, -1.1, 0.26)], 0.032, c["chrome"], curved=True)
     kit.tube([(0.36, -0.8, 0.27), (0.36, -1.24, 0.25)], 0.05, c["steel"])
     # nose furniture
@@ -174,7 +174,7 @@ def erickshaw(mat):
     for x in (-0.5, 0.5):
         lamp(c, x, -1.11, 0.62, 0.15, 0.13, c["tail"])
         lamp(c, x, -1.11, 0.47, 0.13, 0.07, c["amber"])
-    plate(c, mat, -1.14, 0.47, "DL 1E 4207", "2e9b4f")
+    plate(c, mat, -1.14, 0.47, "GG 1E 4207", "2e9b4f")
     kit.tube([(-0.64, -1.04, 0.3), (-0.56, -1.16, 0.3), (0.56, -1.16, 0.3), (0.64, -1.04, 0.3)], 0.028, c["chrome"], curved=True)
     kit.lathe([(0.001, -0.02), (0.085, -0.01), (0.1, 0.03), (0.001, 0.05)], (0.0, 1.14, 0.78), c["head"], 24)
     for x in (-0.66, 0.66):
@@ -185,7 +185,7 @@ def erickshaw(mat):
         kit.tube([(x, 0.98, 0.3), (x, 0.88, 0.72)], 0.025, c["chrome"])
 
 
-def hatch(mat, colour, number="MH 02 CD 7781", beacon=False, stripe=None, sign=None, flags=False):
+def hatch(mat, colour, number="GG 02 CD 7781", beacon=False, stripe=None, sign=None, flags=False):
     """Hatchback/SUV shared by the player's car and the taxi, police and VIP traffic."""
     c = palette(mat)
     paint = mat(colour, 0.16, 0.45, kind="paint")
@@ -262,15 +262,15 @@ def car(mat):
 
 
 def taxi(mat):
-    hatch(mat, "17181c", "MH 01 AT 9090", stripe="ffc400", sign="TAXI")
+    hatch(mat, "17181c", "GG 01 AT 9090", stripe="ffc400", sign="TAXI")
 
 
 def police(mat):
-    hatch(mat, "eef0ee", "MH 01 PA 0100", beacon=True, stripe="1f3a93")
+    hatch(mat, "eef0ee", "GG 01 PA 0100", beacon=True, stripe="1f3a93")
 
 
 def vip(mat):
-    hatch(mat, "0a0b0f", "DL 2C VIP 1", beacon=True, flags=True)
+    hatch(mat, "0a0b0f", "GG 2C VIP 1", beacon=True, flags=True)
 
 
 def bike(mat):
@@ -308,7 +308,7 @@ def bike(mat):
     kit.tube([(0, 1.02, 0.5), (0, 0.92, 0.68), (0, 0.72, 0.73), (0, 0.5, 0.66)], 0.055, red, curved=True)
     kit.tube([(0, -0.78, 0.75), (0, -0.96, 0.66), (0, -1.05, 0.5)], 0.05, c["black"], curved=True)
     lamp(c, 0.0, -0.98, 0.82, 0.15, 0.07, c["tail"])
-    plate(c, mat, -1.075, 0.62, "KA 05 MJ 11", "f4f2ea")
+    plate(c, mat, -1.075, 0.62, "GG 05 MJ 11", "f4f2ea")
     # rider
     kit.shell([(-0.42, 0.93), (-0.3, 1.36), (-0.14, 1.55), (0.06, 1.52), (0.0, 1.25), (-0.16, 0.92)], 0.44, jacket, 0.12)
     kit.shell([(-0.46, 0.88), (-0.46, 1.02), (-0.14, 1.04), (-0.12, 0.89)], 0.36, jeans, 0.06)
@@ -390,7 +390,7 @@ def carrier(mat):
     # cab, kept below the deck so nothing on top can hit it
     kit.shell([(3.25, 0.55), (3.25, 1.52), (4.1, 1.52), (4.45, 1.1), (4.5, 0.55)], 1.75, cab, 0.09)
     kit.panel([(-0.7, 4.14, 1.46), (0.7, 4.14, 1.46), (0.7, 4.4, 1.14), (-0.7, 4.4, 1.14)], mat("5f8aa6", 0.03, 0.6), 0.03)
-    plate(c, mat, -0.72, 0.62, "GJ 05 RR 2026")
+    plate(c, mat, -0.72, 0.62, "GG 05 RR 2026")
     for x in (-0.68, 0.68):
         lamp(c, x, -0.7, 0.62, 0.16, 0.12, c["tail"])
     for x, side in ((-0.82, "l"), (0.82, "r")):

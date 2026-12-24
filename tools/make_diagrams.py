@@ -28,7 +28,7 @@ write("architecture-high-level-design", "High-level design", {
     "play": ("Google Play<br>(manual upload)", 320, 330)},
     [("player", "game", "swipes, taps"), ("game", "save", "scores, settings"), ("game", "speech", "announcements"), ("ci", "play", "owner uploads a signed build")])
 write("architecture-low-level-design", "Low-level design (game/scripts)", {
-    "main": ("main<br>states, input, camera", 320, 60), "hud": ("hud + i18n<br>screens, voice", 40, 180), "audio": ("audio<br>music and effect buses", 240, 180),
+    "main": ("main<br>states, input, camera", 320, 60), "hud": ("hud + i18n<br>screens, timers", 40, 180), "audio": ("audio<br>music and effect buses", 240, 180),
     "track": ("track<br>obstacles, traffic, coins", 440, 180), "vehicles": ("vehicles<br>stats and animation", 640, 180),
     "world": ("world<br>street, towers, sky", 840, 180), "rules": ("rules, boosts, scores<br>pure, tested", 440, 320),
     "look": ("look + bend shader<br>PBR and road curve", 840, 320),
