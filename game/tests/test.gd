@@ -458,6 +458,7 @@ func _test_chase(game: Node) -> void:
 		for i in 60:
 			blocked = blocked or game.track.spawn_row(-80.0, "police").has(wanted)
 		check(wanted >= 0 and not blocked, "the lane a %s asks for stays clear" % asked)
+	_test_nothing_vanishes(game)
 	var cached: int = 0
 	game.track.start_event("signal")
 	cached = game.Look._done.size()
@@ -539,6 +540,25 @@ func _test_chase(game: Node) -> void:
 		body.free()
 	game.play()
 	check(not game.caught and game.police.visible, "a new run starts with them behind again")
+
+# A red light or portal appearing takes nothing off the road, and its lane is still clear on arrival.
+func _test_nothing_vanishes(game: Node) -> void:
+	for asked: String in ["signal", "portal"]:
+		game.track.clear()
+		var ahead: Array = []
+		for lane in Rules.LANES:
+			ahead.append(game.track._place("taxi", Vector3(game.Track.lane_x(lane), 0, -60.0 - lane * 30.0), game.track.obstacles, Rules.PACE[lane]))
+		game.track.start_event(asked)
+		check(ahead.all(func(n: Node3D) -> bool: return n in game.track.obstacles), "nothing vanishes when a %s appears" % asked)
+		var wanted: int = game.track._wanted_lane()
+		var mark: Node3D = (game.track.items if asked == "portal" else game.track.signals_ahead).filter(func(n: Node3D) -> bool: return n.has_meta("lane"))[0]
+		var clear := true
+		while mark.position.z < 0.0:
+			game.track.advance(0.05, Rules.MAX_SPEED, Vector3(100, 0, 0), false)
+			for node: Node3D in ahead:
+				if node in game.track.obstacles:
+					clear = clear and not (absf(node.position.x - game.Track.lane_x(wanted)) < 0.1 and mark.position.z > -12.0 and absf(node.position.z - mark.position.z) < 6.0)
+		check(clear, "the lane a %s asks for is clear on arrival" % asked)
 
 # Jump, slam and the car carrier.
 func _test_moves(game: Node) -> void:

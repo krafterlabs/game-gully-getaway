@@ -78,23 +78,23 @@ func start_event(event: String) -> void:
 	elif event == "portal":
 		var gate := _gate()
 		var lane := rng.randi_range(0, Rules.LANES - 1)
-		gate.position = Vector3(lane_x(lane), 1.2, -70)
+		gate.position = Vector3(lane_x(lane), 1.2, -_beyond(lane, 70.0))
 		gate.set_meta("kind", "portal")
+		gate.set_meta("lane", lane)
 		gate.set_meta("pace", 1.0)
 		add_child(gate)
 		items.append(gate)
-		_clear_lane(lane)
 	elif event == "bonus":
 		# the other side has no traffic
 		for node in obstacles:
 			node.queue_free()
 		obstacles.clear()
 	elif event == "signal":
-		var gantry := _place("signal", Vector3(0, 0, -70), signals_ahead)
 		# the one lane the police wave through
 		green_lane = rng.randi_range(0, 2)
+		var gantry := _place("signal", Vector3(0, 0, -_beyond(green_lane, 70.0)), signals_ahead)
+		gantry.set_meta("lane", green_lane)
 		_dress(gantry, green_lane)
-		_clear_lane(green_lane)
 
 func _gate() -> Node3D:
 	if not _ring:
@@ -158,18 +158,18 @@ func _flat(colour: String) -> ShaderMaterial:
 
 # The lane a red light or a portal asks the player to take; -1 when there is none ahead.
 func _wanted_lane() -> int:
-	if signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0):
-		return green_lane
-	for node in items:
-		if node.get_meta("kind") == "portal" and node.position.z < 0.0:
-			return int(round(node.position.x / Rules.LANE_WIDTH)) + 1
+	for node in signals_ahead + items:
+		if node.has_meta("lane") and node.position.z < 0.0:
+			return node.get_meta("lane")
 	return -1
 
-# Nothing already on its way may stand in the lane being asked for. The closest rows are left alone.
-func _clear_lane(lane: int) -> void:
-	for node in obstacles.duplicate():
-		if node.position.z < -25.0 and absf(node.position.x - lane_x(lane)) < 0.1:
-			_remove(node, obstacles)
+# How far off something must appear so that all now ahead in this lane has gone by before the
+# player reaches it: nothing has to vanish, and there is still time to steer in.
+func _beyond(lane: int, least: float) -> float:
+	for node in obstacles:
+		if absf(node.position.x - lane_x(lane)) < 0.1:
+			least = maxf(least, -node.position.z / node.get_meta("pace") + Rules.SPEED_CAP * Rules.MIN_REACT)
+	return least
 
 func spawn_row(z: float, event: String, district := "") -> Dictionary:
 	rows += 1
