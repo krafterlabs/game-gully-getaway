@@ -27,6 +27,7 @@ Screen reader support (AccessKit) stays.
 
 ## Consequences
 
+- The universal APK drops from 68.4 to 51.8 MiB.
 - A build with an uncached engine takes much longer.
 - Using something that was left out fails on the phone, not in the headless tests, which run on the full editor. Turn it on in the script in the same change.
 - A new Godot version needs new checksums in the script.
