@@ -59,6 +59,34 @@ def engine():
     return fire * (body + noise(len(x), 6) * 1.6) + 0.15 * body
 
 
+def whine():
+    """The e-rickshaw's motor: a clean electric tone with a little gear noise."""
+    x = t(1.0)
+    tones = np.sin(2 * np.pi * 310 * x) + 0.5 * np.sin(2 * np.pi * 620 * x) + 0.25 * np.sin(2 * np.pi * 1240 * x)
+    return tones * (0.85 + 0.15 * np.sin(2 * np.pi * 8 * x)) + noise(len(x), 3) * 0.3
+
+
+def car_engine():
+    x = t(1.0)
+    body = sum(np.sin(2 * np.pi * f * x) / n for n, f in enumerate((90, 180, 270, 360), 1))
+    return body * (0.75 + 0.25 * np.sin(2 * np.pi * 30 * x)) + noise(len(x), 12) * 1.2
+
+
+def bike_engine():
+    # one big cylinder: slow, sharp thumps
+    x = t(1.0)
+    fire = np.exp(-((x * 16) % 1) * 9)
+    body = sum(np.sin(2 * np.pi * f * x) / n for n, f in enumerate((80, 160, 240, 320, 400), 1))
+    return fire * (body * 1.4 + noise(len(x), 4) * 2.0) + 0.1 * body
+
+
+def night():
+    """Crickets and a far-off hum, for after dark."""
+    x = t(4.0)
+    chirp = np.sin(2 * np.pi * 4200 * x) * (np.sin(2 * np.pi * 28 * x) > 0) * (np.sin(2 * np.pi * 1.5 * x) > 0.55)
+    return chirp * 0.35 + noise(len(x), 60) * 1.5
+
+
 def music():
     beat = 0.25
     scale = [293.7, 311.1, 370.0, 392.0, 440.0, 466.2, 554.4, 587.3]  # raga Bhairav on D
@@ -90,8 +118,13 @@ def horn():
 
 def sounds():
     save("engine", engine(), 0.55)
+    save("engine_e_rickshaw", whine(), 0.3)
+    save("engine_car", car_engine(), 0.5)
+    save("engine_bike", bike_engine(), 0.6)
+    save("night", night(), 0.3)
     save("music", music(), 0.7)
-    save("coin", mix(0.4, [(0, tone(1318, 0.2, 16), 1), (0.06, tone(1760, 0.3, 12), 1), (0.06, tone(3520, 0.2, 25), 0.3)]), 0.6)
+    # a bright two-note chime with a ringing upper partial
+    save("coin", mix(0.45, [(0, tone(1318, 0.2, 16), 0.9), (0, tone(1318 * 2.76, 0.1, 40), 0.25), (0.05, tone(1976, 0.4, 9), 1), (0.05, tone(1976 * 2.76, 0.2, 28), 0.2)]), 0.55)
     x = t(0.25)
     save("jump", np.sin(2 * np.pi * (240 * x + 900 * x * x)) * np.exp(-7 * x), 0.5)
     x = t(0.2)
@@ -100,7 +133,10 @@ def sounds():
     save("swerve", noise(len(x), 3) * np.sin(np.pi * x / 0.18), 0.25)
     x = t(1.1)
     glass = sum(tone(f, 1.1, 9) for f in (2093, 2637, 3322)) * 0.2
-    save("crash", noise(len(x), 3) * np.exp(-5 * x) * 2 + tone(48, 1.1, 4) * 2 + glass, 0.85)
+    crunch = noise(len(x), 3) * np.exp(-5 * x) * 2 + tone(48, 1.1, 4) * 2 + glass
+    # bits clattering down afterwards
+    bits = [(0.25 + rng.random() * 0.6, tone(600 + rng.random() * 2400, 0.08, 45), 0.35) for _ in range(14)]
+    save("crash", crunch + mix(1.1, bits), 0.85)
     save("splash", noise(int(RATE * 0.7), 5) * np.exp(-6 * t(0.7)) * np.minimum(1, t(0.7) * 40) + tone(60, 0.7, 9), 0.8)
     save("horn", horn(), 0.4)
     save("click", tone(900, 0.06, 60), 0.4)

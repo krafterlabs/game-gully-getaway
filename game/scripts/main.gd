@@ -19,7 +19,7 @@ const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed"}
+	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Portal ahead!", "bonus": "Bonus road!"}
 const EVENT_SECONDS := 11.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED }
@@ -33,8 +33,10 @@ const SWIPE := 36.0
 const POLICE_CLOSE_Z := 5.0
 const POLICE_FAR_Z := 16.0
 const REVIVE_COST := 100
-# a quiet stretch of coins greets each new district
-const CALM := 60.0
+const Stages := preload("res://scripts/stages.gd")
+# this far without a knock earns a shield
+const CLEAN_METRES := 700.0
+const BONUS_SECONDS := 15.0
 const Missions := preload("res://scripts/missions.gd")
 const POLICE := preload("res://models/police.glb")
 
@@ -88,7 +90,10 @@ var scores := Scores.new()
 var last_rank := -1
 var event := ""
 var event_left := 0.0
-var next_event := 300.0
+# seconds into the run at which the next stage event starts
+var next_event := Stages.EVENT_AT
+var stage := 1
+var _clean_from := 0.0
 var safe_left := 0.0
 var _lane_changed_at := -10.0
 var _touch_start := Vector2.ZERO
@@ -290,7 +295,9 @@ func _reset() -> void:
 	police.visible = false
 	police.position = Vector3(0, 0, POLICE_FAR_Z)
 	event = ""
-	next_event = 300.0
+	next_event = Stages.EVENT_AT
+	stage = 1
+	_clean_from = 0.0
 	damaged = false
 	revived = false
 	progress = {}
@@ -329,6 +336,7 @@ func play() -> void:
 	audio.play("siren")
 
 func _start_sounds() -> void:
+	audio.set_engine(vehicle)
 	audio.play("engine")
 	audio.play("music")
 	if event == "monsoon":
@@ -505,6 +513,7 @@ func _process(delta: float) -> void:
 	distance += speed * delta
 	day_clock += delta
 	world.set_time(day_clock)
+	audio.set_night(Rules.light_at(day_clock).x)
 	world.scroll(speed * delta)
 	world.set_tunnel(distance)
 	audio.engine_pitch(speed)
@@ -517,7 +526,7 @@ func _process(delta: float) -> void:
 	_drive(delta)
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
 		# the district the row will be met in
-		var coins_only := fposmod(track.next_row, Rules.ZONE_LENGTH) < CALM and track.next_row > Rules.ZONE_LENGTH
+		var coins_only := Stages.is_calm(day_clock)
 		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)])
 		track.next_row += Rules.row_gap(Rules.speed_at(distance), _stats()["pace"])
 		if "carrier" in row.values():
@@ -651,24 +660,43 @@ func _update_zone() -> void:
 		audio.play("bell")
 
 func _update_event(delta: float) -> void:
+	if stage != Rules.stage_at(day_clock):
+		stage = Rules.stage_at(day_clock)
+		hud.toast(tr("Stage %d") % stage)
+		audio.play("record")
 	if event:
 		event_left -= delta
 		if event_left <= 0.0:
-			if event == "monsoon":
-				world.set_rain(false)
-				audio.stop("rain")
-			event = ""
-			next_event = distance + track.rng.randf_range(300.0, 450.0)
-	elif distance >= next_event:
-		var now: Array = Rules.EVENTS_AT[Rules.time_of_day(day_clock)]
-		start_event(now[track.rng.randi_range(0, now.size() - 1)])
+			_end_event()
+	elif day_clock >= next_event:
+		next_event += Rules.STAGE_SECONDS
+		var due := Stages.event(stage)
+		if due:
+			start_event(due)
+	# staying out of trouble earns a shield
+	if distance - _clean_from >= CLEAN_METRES:
+		_clean_from = distance
+		if not boosts.has("shield"):
+			boosts.start("shield")
+			hud.toast("Clean driving: shield")
+			audio.play("shield")
+
+func _end_event() -> void:
+	if event == "monsoon":
+		world.set_rain(false)
+		audio.stop("rain")
+	elif event == "bonus":
+		world.set_bonus(false)
+	event = ""
 
 func start_event(name: String) -> void:
 	event = name
-	event_left = EVENT_SECONDS
+	event_left = BONUS_SECONDS if name == "bonus" else EVENT_SECONDS
 	track.start_event(name)
 	hud.toast(EVENT_NAMES[name])
 	audio.play("bell")
+	if name == "bonus":
+		world.set_bonus(true)
 	if name == "monsoon":
 		world.set_rain(true)
 		audio.play("rain")
@@ -695,6 +723,10 @@ func _on_coin() -> void:
 	_sparks.restart()
 
 func _on_boost(kind: String) -> void:
+	if kind == "portal":
+		_end_event()
+		start_event("bonus")
+		return
 	boosts.start(kind, 1.5 if vehicle == "E-rickshaw" else 1.0)
 	audio.play("power")
 	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
@@ -720,6 +752,7 @@ func _on_hit(node: Node3D) -> void:
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
 		return
 	var kind: String = node.get_meta("kind")
+	_clean_from = distance
 	if kind in Rules.SOFT or (kind in Rules.BREAKABLE and not damaged):
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
 		if kind in Rules.BREAKABLE:

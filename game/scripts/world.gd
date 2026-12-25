@@ -38,6 +38,7 @@ const BEND_REACH := 110.0
 
 var zone := 0
 var _raining := false
+var _bonus := false
 var _tunnel: Node3D
 # darkness and sunset colour, from Rules.light_at
 var _light := Vector2.ZERO
@@ -326,6 +327,11 @@ func set_rain(on: bool) -> void:
 	for material: ShaderMaterial in _ground:
 		material.set_shader_parameter("roughness", 0.3 if on else 1.0)
 
+# through a portal the sky turns violet
+func set_bonus(on: bool) -> void:
+	_bonus = on
+	_apply_light()
+
 func set_time(seconds: float) -> void:
 	var light := Rules.light_at(seconds)
 	# the sky is costly to redraw, so only on a visible step
@@ -339,6 +345,9 @@ func _apply_light() -> void:
 	var dusk := _light.y
 	var top := Color("1f6fd6").lerp(Color("0b1238"), night).lerp(Color("4a4f96"), dusk)
 	var horizon := Color("bfe6ff").lerp(Color("2b3566"), night).lerp(Color("ff9c5c"), dusk)
+	if _bonus:
+		top = Color("3a1466")
+		horizon = Color("ff6fd0")
 	_sky.set_shader_parameter("top", top)
 	_sky.set_shader_parameter("horizon", horizon)
 	_sky.set_shader_parameter("glow", Color("fff2cc").lerp(Color("dfe6ff"), night).lerp(Color("ffb060"), dusk))
@@ -365,6 +374,7 @@ func set_zone(value: int) -> void:
 
 func reset() -> void:
 	_light = Vector2.ZERO
+	_bonus = false
 	set_rain(false)
 	_travelled = 0.0
 	set_zone(0)

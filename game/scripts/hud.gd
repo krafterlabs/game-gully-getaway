@@ -147,7 +147,8 @@ func toast(text: String) -> void:
 func set_timers(boosts: Dictionary, event: String, part: float, damaged := false) -> void:
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop",
 		"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed"}
+		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint",
+		"portal": "Portal ahead!", "bonus": "Bonus road!"}
 	var running := {}
 	for kind: String in boosts:
 		_full[kind] = maxf(_full.get(kind, 0.0), boosts[kind])

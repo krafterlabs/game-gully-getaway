@@ -14,7 +14,7 @@ const MIN_REACT := 0.9
 const CARRIER_GAP := 5.0
 const ZONE_LENGTH := 500.0
 const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
-const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion"]
+const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion", "festival", "checkpoint", "portal", "bonus"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
 # a stage lasts this long; the run counts them for the board
@@ -25,9 +25,6 @@ const DUSK := 30.0
 const NIGHT := 70.0
 const DAWN := 30.0
 const CYCLE := DAY + DUSK + NIGHT + DAWN
-# what can happen at each time of day, in EVENTS names
-const EVENTS_AT := {"day": ["monsoon", "vip", "signal", "diversion", "coins"], "dusk": ["coins", "signal", "monsoon"],
-	"night": ["police", "diversion", "monsoon", "signal"], "dawn": ["diversion", "signal", "coins"]}
 # half: half length along the road. top: hop higher than this to clear it.
 const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
@@ -97,7 +94,7 @@ static func zone_at(distance: float) -> int:
 # One row: lane -> obstacle kind. At least one lane is always left empty.
 static func make_row(rng: RandomNumberGenerator, event := "", district := "") -> Dictionary:
 	var rough := district == "Basti"
-	if event == "coins":
+	if event in ["coins", "festival", "bonus"]:
 		return {}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
@@ -108,7 +105,7 @@ static func make_row(rng: RandomNumberGenerator, event := "", district := "") ->
 				row[lane] = pair.pop_back()
 		return row
 	var others: Array = range(LANES).filter(func(i: int) -> bool: return i != free)
-	if rng.randf() >= (TWO_BLOCKED_CHANCE / 3.0 if rough else TWO_BLOCKED_CHANCE):
+	if event != "checkpoint" and rng.randf() >= (TWO_BLOCKED_CHANCE / 3.0 if rough else TWO_BLOCKED_CHANCE):
 		others.remove_at(rng.randi_range(0, others.size() - 1))
 	for lane: int in others:
 		var pool: Array[String] = BASTI if rough else COMMON
@@ -117,6 +114,8 @@ static func make_row(rng: RandomNumberGenerator, event := "", district := "") ->
 			kind = "pothole"
 		elif event == "police":
 			kind = "police" if rng.randf() < 0.5 else "cone"
+		elif event == "checkpoint":
+			kind = "barricade"
 		elif event == "vip":
 			kind = "vip"
 		row[lane] = kind

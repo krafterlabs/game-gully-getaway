@@ -324,8 +324,16 @@ func _test_chase(game: Node) -> void:
 		smooth = smooth and light.distance_to(before) < 0.02
 		before = light
 	check(smooth, "light never jumps")
+	var Stages: GDScript = load("res://scripts/stages.gd")
 	for name: String in Rules.EVENTS:
-		check(name == "police" or Rules.EVENTS_AT.values().any(func(list: Array) -> bool: return name in list), name + " happens at some time of day")
+		check(name == "bonus" or name in Stages.TABLE, name + " has a stage")
+	var clock_fits := true
+	for stage in range(1, 25):
+		var hour: String = Rules.time_of_day((stage - 1) * Rules.STAGE_SECONDS + Stages.EVENT_AT)
+		var due: String = Stages.event(stage)
+		clock_fits = clock_fits and (due not in ["police", "checkpoint"] or hour == "night") and (due != "vip" or hour == "day")
+	check(clock_fits, "police work nights, convoys drive by day")
+	check(Stages.TABLE.size() * Rules.STAGE_SECONDS >= 600.0, "a run has ten minutes of stages")
 	var mix := RandomNumberGenerator.new()
 	mix.seed = 5
 	var holes := {"": 0, "Basti": 0}
@@ -380,6 +388,27 @@ func _test_chase(game: Node) -> void:
 	check(not game.can_revive(), "only one continue a run")
 	game.page = "home"
 	game.go_home()
+	game.play()
+	game.day_clock = Stages.EVENT_AT
+	game._update_event(0.02)
+	check(game.event == "" and game.next_event == Stages.EVENT_AT + Rules.STAGE_SECONDS, "the first stage is for learning")
+	game.day_clock = Rules.STAGE_SECONDS + Stages.EVENT_AT
+	game._update_event(0.02)
+	check(game.stage == 2 and game.event == "festival", "the second stage is a festival")
+	game.start_event("portal")
+	game._on_boost("portal")
+	check(game.event == "bonus" and game.track.obstacles.is_empty() and game.event_left == game.BONUS_SECONDS, "a portal leads to the bonus road")
+	game.play()
+	game.boosts.clear()
+	game.distance = game.CLEAN_METRES
+	game._update_event(0.02)
+	check(game.boosts.has("shield"), "clean driving earns a shield")
+	var engines := {}
+	for name: String in game.Vehicles.ALL:
+		game.audio.set_engine(name)
+		engines[game.audio.players["engine"].stream] = true
+	check(engines.size() == game.Vehicles.ALL.size(), "every vehicle sounds different")
+	game.audio.set_engine(game.vehicle)
 	game.play()
 	game.next_event = 1e9
 	# swipes work all over the screen, also over the first-run guide

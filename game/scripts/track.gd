@@ -72,6 +72,32 @@ func _remove(node: Node3D, list: Array[Node3D]) -> void:
 func start_event(event: String) -> void:
 	if event == "diversion":
 		closed_lane = 0 if rng.randf() < 0.5 else 2
+	elif event == "portal":
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.95
+		torus.outer_radius = 1.25
+		var light := StandardMaterial3D.new()
+		light.albedo_color = Color("b36bff")
+		light.emission_enabled = true
+		light.emission = Color("8a3cff")
+		light.emission_energy_multiplier = 2.0
+		torus.material = light
+		ring.mesh = torus
+		ring.rotation.x = PI / 2
+		var gate := Node3D.new()
+		gate.add_child(ring)
+		var lane := rng.randi_range(0, Rules.LANES - 1)
+		gate.position = Vector3(lane_x(lane), 1.2, -70)
+		gate.set_meta("kind", "portal")
+		gate.set_meta("pace", 1.0)
+		add_child(gate)
+		items.append(gate)
+	elif event == "bonus":
+		# the other side has no traffic
+		for node in obstacles:
+			node.queue_free()
+		obstacles.clear()
 	elif event == "signal":
 		var gantry := _place("signal", Vector3(0, 0, -70), signals_ahead)
 		var lamp := OmniLight3D.new()
@@ -148,14 +174,18 @@ func _place_coins(z: float, event: String, row: Dictionary) -> void:
 			for i in 5:
 				_coin(lane, 0.8 + Rules.DECK_HEIGHT, z * Rules.PACE[lane] - 3.2 + i * 1.3, Rules.PACE[lane])
 			return
-	if event != "coins":
+	var shower := event in ["coins", "bonus"]
+	if not shower:
 		for lane: int in row:
 			if Rules.OBSTACLES[row[lane]]["top"] <= 1.0 and rng.randf() < 0.45:
 				for i in 5:
 					_coin(lane, 0.8 + 1.4 * sin(PI * i / 4.0), z + (i - 2) * 1.2)
 				return
-	if event == "coins" or rng.randf() < 0.6:
-		for lane: int in (free if event == "coins" else [free[rng.randi_range(0, free.size() - 1)]]):
+	if event == "festival" and rows % 3 == 0:
+		var gift: String = Rules.BOOSTS.keys()[rng.randi_range(0, Rules.BOOSTS.size() - 1)]
+		_place(gift, Vector3(lane_x(free[rng.randi_range(0, free.size() - 1)]), 1.0, z), items)
+	elif shower or event == "festival" or rng.randf() < 0.6:
+		for lane: int in (free if shower else [free[rng.randi_range(0, free.size() - 1)]]):
 			for i in 6:
 				_coin(lane, 0.8, z + (i - 2.5) * 1.35)
 	elif rows % 7 == 3:
@@ -232,7 +262,7 @@ func _move_items(step: float, delta: float, vehicle: Vector3, magnet: bool) -> v
 		# coins rock instead of spinning, so their face never goes edge-on
 		if kind == "coin":
 			node.rotation.y = 0.8 * sin(clock * 5.0 + node.position.z * 0.4)
-		else:
+		elif kind != "portal":
 			node.rotate_y(4.0 * delta)
 		if magnet and kind == "coin" and node.position.z > -14.0 and node.position.z < 2.0:
 			node.position = node.position.move_toward(vehicle + Vector3(0, 0.8, 0), 30.0 * delta)

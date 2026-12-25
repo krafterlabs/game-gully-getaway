@@ -81,6 +81,16 @@ func _initialize() -> void:
 	for i in 3:
 		await process_frame
 	await shot("tunnel")
+	game.track.clear()
+	game.track.next_row = game.distance + 12.0
+	game.start_event("portal")
+	for i in 40:
+		await process_frame
+	await shot("portal")
+	game.start_event("bonus")
+	for i in 40:
+		await process_frame
+	await shot("bonus")
 	game.resume()
 	game.go_home()
 	game.next_vehicle(3)
