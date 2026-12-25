@@ -11,7 +11,7 @@ const TABLE: Array[String] = [
 	"", "festival", "police",
 	"signal", "monsoon", "checkpoint",
 	"vip", "diversion", "portal",
-	"coins", "signal", "police",
+	"coins", "crossing", "police",
 ]
 
 static func event(stage: int) -> String:

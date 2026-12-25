@@ -19,7 +19,8 @@ const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Portal ahead!", "bonus": "Bonus road!"}
+	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Portal ahead!", "bonus": "Bonus road!",
+	"crossing": "Train! Take the open lane"}
 const EVENT_SECONDS := 11.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED }

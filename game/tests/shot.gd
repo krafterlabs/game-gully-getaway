@@ -36,6 +36,16 @@ func _initialize() -> void:
 	game.start_event("diversion")
 	await drive(60)
 	await shot("delhi")
+	game.track.clear()
+	game.track.next_row = game.distance + 30.0
+	game.start_event("crossing")
+	await drive(20)
+	await shot("crossing-far")
+	while game.track.signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < -14.0):
+		await drive(1)
+	await shot("crossing")
+	game.track.clear()
+	game.track.next_row = game.distance + 30.0
 	game.distance = 1005.0
 	await drive(150)
 	game.start_event("monsoon")

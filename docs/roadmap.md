@@ -22,7 +22,6 @@ The owner asked for it all in one pull request ([#8](https://github.com/krafterl
 ## Left open
 
 - Smooth drawing between ticks and the warm-up at load are built; both still need a check on a phone.
-- Rail gate crossing: players cannot stop any more, so there is nothing to hold for.
 - Trimmed engine in CI, and with it encryption; encryption also needs a key kept as a CI secret, which `.claude/rules/security.md` rules out today.
 - Frame rate, touch gestures and notification pause on a real phone.
 
@@ -69,7 +68,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] A calm stretch with coins after each stage
 - [x] Checkpoint at each stage and one continue per run (D6)
 - [x] Shields earned by clean driving
-- [ ] Crossings: zebra and rail gate, warned early, hold down to stop, traffic clears, police wait
+- [x] Crossings: zebra and rail gate, warned early, passed by steering
 - [x] Fines for jumping a light or crossing, from run coins only; with no coins, the police come closer
 - [x] Three missions at a time that every vehicle can finish
 - [x] Tunnels between districts

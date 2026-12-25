@@ -220,6 +220,32 @@ def signal():
         box((0.36, 0.3, 0.9), (x, 0, 3.9), mat("15151a", 0.6), 0.06)
 
 
+def gate():
+    # one lane of a closed level crossing: a striped boom with a skirt, on two posts
+    red, white, black = mat("d62828", 0.6), mat("fff8e7", 0.6), mat("1b1d22", 0.9)
+    for x in (-1.02, 1.02):
+        box((0.16, 0.5, 1.2), (x, 0, 0.6), black, 0.03)
+        ball(0.09, (x, 0, 1.3), mat("ff2418", 0.3, 0.0, 2.0))
+    for i in range(6):
+        box((0.34, 0.14, 0.2), (-0.85 + i * 0.34, 0, 1.0), red if i % 2 == 0 else white, 0.02)
+        box((0.05, 0.05, 0.55), (-0.85 + i * 0.34, 0, 0.62), red, 0.01)
+    box((2.0, 0.06, 0.07), (0, 0, 0.36), white, 0.01)
+
+
+def wagon():
+    # a goods wagon seen side on: it lies across the road, one lane wide
+    body, dark, steel = mat("8c3b2a", 0.6, 0.2), mat("26262c", 0.9), mat("5b626d", 0.4, 0.8)
+    box((2.05, 1.7, 1.9), (0, 0, 1.6), body, 0.08)
+    box((2.12, 1.8, 0.14), (0, 0, 2.6), dark, 0.05)
+    for x in (-0.68, -0.23, 0.23, 0.68):
+        box((0.09, 1.78, 1.8), (x, 0, 1.6), body, 0.02)
+    box((2.15, 1.5, 0.2), (0, 0, 0.55), dark, 0.04)
+    for x in (-0.65, 0.65):
+        for y in (-0.72, 0.72):
+            cyl(0.27, 0.1, (x, y, 0.3), steel, 16, (math.pi / 2, 0, 0), bevel=0.02)
+    box((0.22, 0.25, 0.14), (1.1, 0, 0.6), steel, 0.02)
+
+
 def pickup(colour, shape):
     glow = mat(colour, 0.2, 0.3, 1.4)
     ring(0.5, 0.05, (0, 0, 0), mat("fff8e7", 0.2, 0.0, 0.8), (math.pi / 2, 0, 0))
@@ -319,7 +345,7 @@ for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "car
     MODELS[_name] = functools.partial(getattr(vehicle_models, _name), mat)
 
 MODELS.update({
-    "cone": cone, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
+    "cone": cone, "gate": gate, "wagon": wagon, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
     "magnet": lambda: pickup("e63946", magnet_shape), "shield": lambda: pickup("2a9dff", shield_shape),
     "nitro": lambda: pickup("ffd000", bolt_shape), "double": lambda: pickup("ffae00", double_shape),
     "autohop": lambda: pickup("3ddc84", hop_shape),

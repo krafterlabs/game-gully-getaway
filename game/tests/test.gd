@@ -449,7 +449,7 @@ func _test_chase(game: Node) -> void:
 	for i in 100:
 		lanes += int(game.world.is_gully(i * Rules.ZONE_LENGTH / 100.0))
 	check(lanes > 10 and lanes < 50 and not game.world.is_gully(10.0), "part of each district is gully")
-	for asked: String in ["signal", "portal"]:
+	for asked: String in ["signal", "portal", "crossing"]:
 		game.play()
 		game.track.clear()
 		game.track.start_event(asked)
@@ -459,6 +459,7 @@ func _test_chase(game: Node) -> void:
 			blocked = blocked or game.track.spawn_row(-80.0, "police").has(wanted)
 		check(wanted >= 0 and not blocked, "the lane a %s asks for stays clear" % asked)
 	_test_nothing_vanishes(game)
+	_test_crossing(game)
 	var cached: int = 0
 	game.track.start_event("signal")
 	cached = game.Look._done.size()
@@ -543,7 +544,7 @@ func _test_chase(game: Node) -> void:
 
 # A red light or portal appearing takes nothing off the road, and its lane is still clear on arrival.
 func _test_nothing_vanishes(game: Node) -> void:
-	for asked: String in ["signal", "portal"]:
+	for asked: String in ["signal", "portal", "crossing"]:
 		game.track.clear()
 		var ahead: Array = []
 		for lane in Rules.LANES:
@@ -553,12 +554,39 @@ func _test_nothing_vanishes(game: Node) -> void:
 		var wanted: int = game.track._wanted_lane()
 		var mark: Node3D = (game.track.items if asked == "portal" else game.track.signals_ahead).filter(func(n: Node3D) -> bool: return n.has_meta("lane"))[0]
 		var clear := true
+		var through := false
 		while mark.position.z < 0.0:
 			game.track.advance(0.05, Rules.MAX_SPEED, Vector3(100, 0, 0), false)
 			for node: Node3D in ahead:
 				if node in game.track.obstacles:
-					clear = clear and not (absf(node.position.x - game.Track.lane_x(wanted)) < 0.1 and mark.position.z > -12.0 and absf(node.position.z - mark.position.z) < 6.0)
+					var shut: bool = absf(node.position.x - game.Track.lane_x(wanted)) > 0.1
+					through = through or (asked == "crossing" and shut and node.position.z < mark.position.z)
+					clear = clear and not (not shut and mark.position.z > -12.0 and absf(node.position.z - mark.position.z) < 6.0)
 		check(clear, "the lane a %s asks for is clear on arrival" % asked)
+		check(not through, "no traffic drives through a shut gate")
+
+# A shut crossing is passed by steering: the open lane is safe, the others end the run.
+func _test_crossing(game: Node) -> void:
+	for lane in Rules.LANES:
+		game.go_home()
+		game.play()
+		game.boosts.clear()
+		game.next_event = 1e9
+		game.track.clear()
+		game.start_event("crossing")
+		var open: int = game.track._wanted_lane()
+		var gates: Array = game.track.obstacles.filter(func(n: Node3D) -> bool: return n.get_meta("kind") == "gate")
+		check(open >= 0 and gates.size() == Rules.LANES - 1, "a crossing leaves one lane open")
+		check(game.track.spawn_row(-100.0, "crossing").is_empty(), "nothing comes from beyond a shut crossing")
+		game.lane = lane
+		game.car.position.x = game.Track.lane_x(lane)
+		for i in 200:
+			if game.state == game.State.RUNNING:
+				game.track.advance(0.05, Rules.MAX_SPEED, game.car.position, false)
+		check((game.state == game.State.RUNNING) == (lane == open), "crossing in lane %d, open lane %d" % [lane, open])
+	game.go_home()
+	game.play()
+	game.next_event = 1e9
 
 # Jump, slam and the car carrier.
 func _test_moves(game: Node) -> void:

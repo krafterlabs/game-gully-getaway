@@ -30,9 +30,10 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each opens with 6 s of co
 | 1–3 | none, festival, police |
 | 4–6 | red light, monsoon, barricade checkpoint |
 | 7–9 | VIP convoy, road work, portal to a 15 s bonus road |
-| 10–12 | coin festival, red light, police |
+| 10–12 | coin festival, rail crossing, police |
 
 - A day lasts 210 s: lamps, windows and headlights follow it.
+- At a rail crossing, gates and a goods train shut two lanes: steer into the open one at the edge. A shut gate ends the run; a shield or nitro knocks it aside.
 - At a red light, the green lane pays 10 coins; any other costs 20, from this run only.
 - 700 m without a knock earns a shield.
 - One continue per run, for 100 coins.
@@ -44,7 +45,7 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each opens with 6 s of co
 | --- | --- |
 | Pothole or cone | slower for a moment |
 | Barricade | damaged and slower; a second one ends the run. All but the car can jump it |
-| Any vehicle | the run ends |
+| Any vehicle or shut gate | the run ends |
 
 Swiping off the road twice within 8 seconds gets you busted (`chase.gd`). Power-ups and road events show a draining bar.
 

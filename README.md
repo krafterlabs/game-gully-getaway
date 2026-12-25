@@ -26,7 +26,7 @@ A free 2.5D endless runner for Android: you are running from a police car throug
 | Swipe up or tap | jump |
 | Swipe down | slam down from the air |
 
-The game sets the speed; you only steer and jump. At a red light, be in the green lane.
+The game sets the speed; you only steer and jump. At a red light, be in the green lane. At a rail crossing, take the open lane.
 
 **Get away:** keep running clean and the police fall behind.
 

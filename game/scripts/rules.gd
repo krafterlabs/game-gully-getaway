@@ -14,7 +14,7 @@ const MIN_REACT := 0.9
 const CARRIER_GAP := 5.0
 const ZONE_LENGTH := 500.0
 const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
-const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion", "festival", "checkpoint", "portal", "bonus"]
+const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion", "festival", "checkpoint", "portal", "bonus", "crossing"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
 # a stage lasts this long; the run counts them for the board
@@ -30,6 +30,8 @@ const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
 	"cone": {"half": 0.3, "top": 0.8},
 	"barricade": {"half": 0.5, "top": 1.05},
+	# a shut level crossing, train behind: steer to the open lane
+	"gate": {"half": 0.3, "top": 9.0},
 	"taxi": {"half": 1.4, "top": 9.0},
 	"police": {"half": 1.4, "top": 9.0},
 	"vip": {"half": 1.4, "top": 9.0},
