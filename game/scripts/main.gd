@@ -42,8 +42,13 @@ const Stages := preload("res://scripts/stages.gd")
 # this far without a knock earns a shield
 const CLEAN_METRES := 700.0
 const BONUS_SECONDS := 15.0
-# seconds of driving until a damaged vehicle mends itself
-const REPAIR_AFTER := 12.0
+# seconds without a hit until wear starts to drain, how fast it drains, and what a coin mends
+const REPAIR_AFTER := 6.0
+const REPAIR_RATE := 5.0
+const COIN_REPAIR := 2.0
+const SHAKE_FOR := 0.35
+# wear from which the vehicle smokes
+const SMOKING := 50.0
 const BLINK_FOR := 1.0
 const BLINK_PERIOD := 0.3
 # the automatic horn sounds no more often than this
@@ -63,7 +68,8 @@ var mileage := {}
 var police: Node3D
 var caught := false
 # a barricade has been driven through: one more wrecks the vehicle
-var damaged := false
+var damage := 0.0
+var _shake_left := 0.0
 var _repair_left := 0.0
 var _blink_side := 0
 var _blink_left := 0.0
@@ -354,7 +360,8 @@ func _reset() -> void:
 	next_event = Stages.EVENT_AT
 	stage = 1
 	_clean_from = 0.0
-	damaged = false
+	damage = 0.0
+	_shake_left = 0.0
 	revived = false
 	progress = {}
 	_done = {}
@@ -578,10 +585,12 @@ func _physics_process(delta: float) -> void:
 	if streak_left <= 0.0:
 		streak = 0
 	chase.tick(delta)
-	if damaged:
+	if damage > 0.0:
 		_repair_left -= delta
 		if _repair_left <= 0.0:
-			_repair()
+			_mend(REPAIR_RATE * delta)
+	_shake_left = maxf(_shake_left - delta, 0.0)
+	_camera.h_offset = sin(_shake_left * 90.0) * 0.3 * _shake_left
 	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
 	if boosts.has("nitro"):
 		speed *= Rules.NITRO
@@ -615,7 +624,8 @@ func _physics_process(delta: float) -> void:
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	if _smoke:
 		_smoke.position = car.position + Vector3(0, 1.0, 0.8)
-	hud.set_timers(boosts.left, event, event_part(), damaged)
+	hud.set_timers(boosts.left, event, event_part())
+	hud.set_damage(damage / Rules.FULL, _camera.unproject_position(car.position + Vector3(0, 2.9, 0)))
 
 func _drive(delta: float) -> void:
 	var stats := _stats()
@@ -837,6 +847,7 @@ func _on_coin() -> void:
 	var multiplier := Rules.multiplier(streak)
 	_add_coins((multiplier + (1 if vehicle == "Bike" else 0)) * (2 if boosts.has("double") else 1))
 	audio.coin(multiplier)
+	_mend(COIN_REPAIR)
 	_sparks.position = car.position + Vector3(0, 1.0, 0)
 	_sparks.reset_physics_interpolation()
 	_sparks.restart()
@@ -866,15 +877,17 @@ func _on_hit(node: Node3D) -> void:
 	_clean_from = distance
 	var kind: String = node.get_meta("kind")
 	var protected := boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield")
-	# a hole stays in the road: it splashes and slows once, and no shield is spent on it
+	var wear := Rules.wear(kind, Vehicles.ALL[vehicle]["size"])
+	# a hole stays in the road: it counts once, and no shield covers it or is spent on it
 	if kind == "pothole":
 		if not node.has_meta("splashed"):
 			node.set_meta("splashed", true)
-			if not protected:
-				chase.slow()
 			audio.play("splash")
+			if not boosts.has("nitro") and safe_left <= 0.0:
+				chase.slow()
+				_damage(wear)
 		return
-	# nitro and the shield knock the obstacle off the road instead of ending the run
+	# nitro and the shield knock the obstacle off the road instead
 	if protected:
 		if boosts.has("shield") and not boosts.has("nitro") and safe_left <= 0.0:
 			boosts.use("shield")
@@ -882,15 +895,13 @@ func _on_hit(node: Node3D) -> void:
 			audio.play("shield")
 		_knock_aside(node)
 		return
-	if kind in Rules.SOFT or (kind in Rules.BREAKABLE and not damaged):
-		_knock_aside(node)
-		if kind in Rules.BREAKABLE:
-			_damage()
-		else:
-			chase.slow()
-			audio.play("land")
+	if wear >= Rules.FULL:
+		crash(kind)
 		return
-	crash(kind)
+	_knock_aside(node)
+	chase.slow()
+	audio.play("crash" if wear > 0 else "land")
+	_damage(wear)
 
 # A barricade breaks into planks; anything else tumbles off the road in one piece.
 func _knock_aside(node: Node3D) -> void:
@@ -899,18 +910,30 @@ func _knock_aside(node: Node3D) -> void:
 		effects.planks(node.position)
 		node.visible = false
 
-func _damage() -> void:
-	damaged = true
+# A full bar stops the vehicle where the police can take it.
+func _damage(wear: int) -> void:
+	if wear <= 0:
+		return
+	var before := damage
+	damage = minf(damage + wear, Rules.FULL)
 	_repair_left = REPAIR_AFTER
-	chase.slow()
-	audio.play("crash")
-	hud.toast("Damaged! Do not hit another")
-	_start_smoke()
+	_shake_left = SHAKE_FOR
+	if damage >= Rules.FULL:
+		_camera.h_offset = 0.0
+		hud.set_damage(1.0, _camera.unproject_position(car.position + Vector3(0, 2.9, 0)))
+		_busted()
+	elif damage >= SMOKING and before < SMOKING:
+		hud.toast("Damaged! Do not hit another")
+		_start_smoke()
 
-func _repair() -> void:
-	damaged = false
-	_smoke.emitting = false
-	hud.toast("Repaired!")
+func _mend(amount: float) -> void:
+	if damage <= 0.0:
+		return
+	damage = maxf(damage - amount, 0.0)
+	if damage < SMOKING and _smoke.emitting:
+		_smoke.emitting = false
+	if damage == 0.0:
+		hud.toast("Repaired!")
 
 func _start_smoke() -> void:
 	_smoke.position = car.position + Vector3(0, 1.0, 0.8)
@@ -978,7 +1001,8 @@ func revive() -> void:
 	track.clear()
 	track.next_row = distance + Track.FIRST_ROW
 	caught = false
-	damaged = false
+	damage = 0.0
+	_shake_left = 0.0
 	if _smoke:
 		_smoke.emitting = false
 	chase.start()

@@ -57,6 +57,7 @@ var _timers: VBoxContainer
 var _full := {}
 var _toast: Label
 var _toast_left := 0.0
+var _damage_bar: ProgressBar
 
 func _ready() -> void:
 	_root = Control.new()
@@ -108,6 +109,16 @@ func _build_run_hud() -> void:
 	_toast = _outlined(_run, "", 52, PAPER)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_toast.offset_top = 330
+	_damage_bar = ProgressBar.new()
+	_damage_bar.size = Vector2(120, 16)
+	_damage_bar.show_percentage = false
+	_damage_bar.max_value = 1.0
+	_damage_bar.step = 0.0
+	_damage_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_damage_bar.add_theme_stylebox_override("background", _style(Color(INK, 0.8), 8, 0))
+	_damage_bar.add_theme_stylebox_override("fill", _style(MARIGOLD, 8, 0))
+	_damage_bar.hide()
+	_run.add_child(_damage_bar)
 	_build_coach()
 
 # The first-run guide: three swipes, low on the screen where the thumb already is.
@@ -135,6 +146,13 @@ func _process(delta: float) -> void:
 	_toast_left -= delta
 	_toast.modulate.a = clampf(_toast_left * 3.0, 0.0, 1.0)
 
+# The wear bar over the vehicle, shown only while there is wear. part is 0 to 1, at is on screen.
+func set_damage(part: float, at: Vector2) -> void:
+	_damage_bar.visible = part > 0.0
+	_damage_bar.value = part
+	_damage_bar.position = at - _damage_bar.size / 2
+	_damage_bar.modulate = Color.WHITE if part < 0.5 else Color(1.0, 0.45, 0.35)
+
 # A short announcement over the road, popping in.
 func toast(text: String) -> void:
 	_toast.text = tr(text)
@@ -144,7 +162,7 @@ func toast(text: String) -> void:
 	create_tween().tween_property(_toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # What is running and how long it has left: one bar each, draining. part is the event's share still to go.
-func set_timers(boosts: Dictionary, event: String, part: float, damaged := false) -> void:
+func set_timers(boosts: Dictionary, event: String, part: float) -> void:
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop",
 		"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
 		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint",
@@ -157,8 +175,6 @@ func set_timers(boosts: Dictionary, event: String, part: float, damaged := false
 		running[kind] = [tr(names[kind]) + ("" if lasting else "  %d" % ceili(boosts[kind])), 1.0 if lasting else boosts[kind] / _full[kind]]
 	if event:
 		running[event] = [tr(names[event]), part]
-	if damaged:
-		running["damaged"] = [tr("Damaged"), 1.0]
 	for kind: String in _full.keys():
 		if not boosts.has(kind):
 			_full.erase(kind)
@@ -500,7 +516,7 @@ func show_help() -> void:
 	_clear(true)
 	var rows := _sheet("How to play")
 	for move: Array in [["sides", "Swipe left or right to change lane"], ["up", "Swipe up or tap to jump"],
-			["flag", "At a red light, be in the green lane"], ["flag", "Potholes and cones slow you. Two barricades or one vehicle end the run"]]:
+			["flag", "At a red light, be in the green lane"], ["flag", "Potholes and hits damage you. A full bar or a big vehicle ends the run"]]:
 		var row := _row(rows)
 		_picture(row, move[0], 56, INK)
 		var words := _note(row, move[1], 28, INK)

@@ -67,9 +67,11 @@ Home, vehicle card, leaderboard (top 10, overall and per vehicle), settings (mus
 | You hit | Result |
 | --- | --- |
 | Cone | slower for a moment |
-| Pothole | a splash and slower for a moment (no slowing while protected); it stays in the road and uses up no shield |
-| Barricade | damaged and slower; a second one ends the run. 12 s of driving repairs it. All but the car can jump it |
+| Pothole | 25 damage, a splash and slower for a moment; it stays in the road. A shield does not cover it; nitro flies over it |
+| Barricade | 40 damage and slower. All but the car can jump it |
 | Any vehicle or shut gate | the run ends |
+
+Damage is a bar over the vehicle, full at 100 (`rules.gd`). Ramming a **smaller** vehicle adds 50: bike, then auto and e-rickshaw, then car, then truck. A vehicle your size or bigger ends the run at once. A full bar stops you and you are busted. Damage drains after 6 s without a hit, and each coin repairs 2. From 50 the vehicle smokes. Whenever a knock slows you, the police show behind for a moment without catching you.
 
 Swiping off the road twice within 8 seconds gets you busted (`chase.gd`). A shield or nitro knocks aside whatever it hits. Boosters and road events show a draining bar.
 

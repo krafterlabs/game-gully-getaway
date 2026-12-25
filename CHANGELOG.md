@@ -2,6 +2,15 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [0.5.0] - 2026-12-25
+
+**Uninstall the old version first.** Each release is signed with a new temporary key, so it will not install over an older version, and uninstalling loses your scores.
+
+- A damage bar over your vehicle. Potholes, barricades and ramming smaller vehicles fill it; full means busted.
+- Ramming a smaller vehicle no longer ends the run. A vehicle your size or bigger still does.
+- Damage drains after a few clean seconds, and coins repair it. The police show behind you when a knock slows you.
+- A shield no longer protects against potholes.
+
 ## [0.4.0] - 2026-12-25
 
 **Install**

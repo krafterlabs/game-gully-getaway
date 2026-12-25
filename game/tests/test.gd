@@ -321,7 +321,7 @@ func _test_game() -> void:
 	check(game.lane == lane, "a second finger does not steer")
 	_test_pothole(game)
 	_test_signals(game)
-	_test_repair(game)
+	_test_damage(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
@@ -346,7 +346,7 @@ func _test_pothole(game: Node) -> void:
 			game.track.advance(1.0 / 60.0, 12.0, game.car.position, false)
 			slows += int(game.chase.stumble_left > before)
 		check(hole.position.x == game.car.position.x and hole.position.y == 0.0 and hole.rotation == Vector3.ZERO, "the pothole stays in the road " + held)
-		check(game.state == game.State.RUNNING and slows == (0 if held else 1), "and slows once unless protected " + held)
+		check(game.state == game.State.RUNNING and slows == (0 if held == "nitro" else 1), "and slows once, shield or not; nitro flies over " + held)
 		check(not held or game.boosts.has(held), "and uses up no " + held)
 
 # Amber blinkers on a lane change, and a horn at a vehicle ahead.
@@ -386,32 +386,42 @@ func _test_signals(game: Node) -> void:
 	game._honk(game.HORN_GAP)
 	check(horn.playing, "and again after a while")
 
-# A damaged vehicle mends itself after a while on the road.
-func _test_repair(game: Node) -> void:
+# Wear comes from holes, barricades and smaller vehicles; a full bar is the police's catch.
+func _test_damage(game: Node) -> void:
+	check(Rules.wear("bike", 2) == Rules.RAM_WEAR and Rules.wear("rickshaw", 2) == Rules.FULL and Rules.wear("truck", 3) == Rules.FULL,
+		"only a smaller vehicle can be rammed")
+	check(Rules.wear("bike", 1) == Rules.FULL and Rules.wear("gate", 3) == Rules.FULL and Rules.wear("cone", 1) == 0, "the bike rams nothing")
 	_fresh_run(game)
-	game._damage()
+	game.vehicle = "Auto"
+	var bike: Node3D = game.track._place("bike", game.car.position, game.track.obstacles)
+	game._on_hit(bike)
+	check(game.state == game.State.RUNNING and game.damage == 50.0 and bike.has_meta("flee"), "an auto knocks a bike away")
+	check(game._smoke.emitting and game.chase.in_sight() and game.chase.close_left == 0.0, "it smokes and the police show, without a catch")
+	for i in 3:
+		game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
+	check(game.state == game.State.CRASHED and game.caught and game.damage == 100.0, "potholes fill the bar and get you busted")
+	_fresh_run(game)
+	check(game.damage == 0.0, "a new run starts whole")
+	for i in 3:
+		game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
+	check(game.damage == 75.0 and game.state == game.State.RUNNING, "three potholes are survived")
+	game._on_coin()
+	check(game.damage == 73.0, "a coin mends a little")
 	game.pause()
-	game._physics_process(game.REPAIR_AFTER)
-	check(game.damaged, "no repair while paused")
+	game._physics_process(20.0)
+	check(game.damage == 73.0, "no repair while paused")
 	game.resume()
-	for i in int((game.REPAIR_AFTER - 1.0) * 60):
+	for i in int((game.REPAIR_AFTER - 0.5) * 60):
 		game._physics_process(1.0 / 60.0)
-	check(game.damaged and game._smoke.emitting, "still damaged at eleven seconds")
-	for i in 90:
+	check(game.damage == 73.0, "no drain straight after a hit")
+	for i in 16 * 60:
 		game._physics_process(1.0 / 60.0)
-	check(not game.damaged and not game._smoke.emitting, "repaired after twelve")
-	game._damage()
-	for i in 6 * 60:
-		game._physics_process(1.0 / 60.0)
+	check(game.damage == 0.0 and not game._smoke.emitting, "then it drains away")
+	game._damage(90)
 	game.total_coins = game.REVIVE_COST
 	game.crash()
 	game.revive()
-	game.track.next_row = 1e9
-	game._damage()
-	game._physics_process(7.0)
-	check(game.damaged, "a new knock after a revive waits the full time")
-	_fresh_run(game)
-	check(not game.damaged, "a new run starts whole")
+	check(game.damage == 0.0, "a continue starts whole")
 
 # Rules move on 60 Hz ticks only; the engine draws between them, except across a jump.
 func _test_fixed_step(game: Node) -> void:
@@ -471,7 +481,7 @@ func _test_warm_up(game: Node, warmed: Dictionary) -> void:
 		for i in 20:
 			game.track.spawn_row(-40.0 - i * 10.0, name)
 		_materials(game.track, used)
-	game._damage()
+	game._damage(50)
 	game._on_coin()
 	game.crash()
 	game.world.set_tunnel(Rules.ZONE_LENGTH)
@@ -511,12 +521,14 @@ func _test_chase(game: Node) -> void:
 		game.chase.tick(0.02)
 	game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
 	check(game.state == game.State.RUNNING and not game.caught, "potholes and cones only slow you")
+	game.damage = 0.0
 	var broken: Node3D = game.track._place("barricade", game.car.position, game.track.obstacles)
 	game._on_hit(broken)
-	check(game.state == game.State.RUNNING and game.damaged, "the first barricade only damages")
+	check(game.state == game.State.RUNNING and game.damage == Rules.WEAR["barricade"], "a barricade only damages")
 	check(not broken.visible, "and breaks into planks")
-	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
-	check(game.state == game.State.CRASHED, "the second wrecks")
+	for i in 2:
+		game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	check(game.state == game.State.CRASHED, "more of them finish the vehicle")
 	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]
 	check(clears.call("Bike") and clears.call("Auto") and not clears.call("Car"), "all but the car can hop a barricade")
 	# auto hop clears what it jumps for, and the jump is the same at 20 and 60 frames a second

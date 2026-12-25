@@ -19,11 +19,11 @@ Raise `config/version` and `version/code`, add the version's section to [CHANGEL
 Check a download:
 
 ```bash
-sha256sum -c gully-getaway-0.4.0.apk.sha256
+sha256sum -c gully-getaway-0.5.0.apk.sha256
 ```
 
 ```bash
-gh attestation verify gully-getaway-0.4.0.apk --repo krafterlabs/game-gully-getaway
+gh attestation verify gully-getaway-0.5.0.apk --repo krafterlabs/game-gully-getaway
 ```
 
 ## itch.io
