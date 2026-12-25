@@ -14,7 +14,10 @@ if [ ! -x "$godot" ] || [ ! -f "$dir/version.txt" ]; then
 
   curl -sfL -o "$work/$editor" "$base/$editor"
   curl -sfL -o "$work/$templates" "$base/$templates"
-  curl -sfL "$base/SHA512-SUMS.txt" | grep -E " ($editor|$templates)\$" >"$work/sums"
+  # pinned here, not fetched beside the files, so a swapped download cannot bring its own checksum
+  printf '%s  %s\n' \
+    3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b "$editor" \
+    1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307 "$templates" >"$work/sums"
   (cd "$work" && sha512sum -c sums)
 
   mkdir -p "$HOME/.local/bin" "$dir"

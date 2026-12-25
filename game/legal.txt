@@ -1,6 +1,6 @@
 TERMS AND PRIVACY
 Gully Getaway • Last updated 25 December 2026
-Published by [LEGAL NAME] • Contact: [CONTACT EMAIL]
+Published by Harshit Bargujar (Krafter Labs) • Contact: https://harshitbargujar.in
 
 THE SHORT VERSION
 • The game is free. It has no ads and sells nothing.
@@ -26,7 +26,10 @@ Never play while walking, driving or riding.
 These terms are governed by the laws of India. Courts at your place of residence keep any jurisdiction consumer law gives them.
 
 MADE BY
-Gully Getaway is made by Krafter Labs, with Godot Engine.
+Gully Getaway is made by Harshit Bargujar, Krafter Labs, with Godot Engine.
+Website: https://harshitbargujar.in
+
+Also includes FreeType (FreeType License; portions copyright © The FreeType Project, www.freetype.org) and Mbed TLS (Apache License 2.0).
 
 Godot Engine, Copyright (c) 2014-present Godot Engine contributors, Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur. MIT License.
 

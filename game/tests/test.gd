@@ -257,6 +257,12 @@ func _test_progression() -> void:
 # Help is complete, and no screen is wider than its column in any language.
 func _test_screens(game: Node) -> void:
 	game.go_home()
+	var legal := FileAccess.get_file_as_string("res://legal.txt")
+	check("[" not in legal and "Harshit Bargujar" in legal, "the terms name the publisher")
+	game.open_page("settings")
+	var site: Button = game.hud.find_child("Website", true, false)
+	check(site != null and "https://" + site.text == game.hud.WEBSITE, "settings link to the developer's website")
+	game.back()
 	game.open_page("help")
 	var help: Array = game.hud.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	check("Swipe down in the air to land early" in help and "At a rail crossing, take the open lane" in help, "help covers swipe down and the crossing")
