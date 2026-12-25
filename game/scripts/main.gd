@@ -357,7 +357,7 @@ func pause() -> void:
 		state = State.PAUSED
 		_save()
 		_stop_sounds()
-		hud.show_pause()
+		hud.show_pause(mission_lines())
 
 func resume() -> void:
 	if state == State.PAUSED:
@@ -539,7 +539,7 @@ func _process(delta: float) -> void:
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	if _smoke:
 		_smoke.position = car.position + Vector3(0, 1.0, 0.8)
-	hud.set_timers(boosts.left, event, event_left / EVENT_SECONDS, damaged)
+	hud.set_timers(boosts.left, event, event_part(), damaged)
 
 func _drive(delta: float) -> void:
 	var stats := _stats()
@@ -690,9 +690,16 @@ func _end_event() -> void:
 		world.set_bonus(false)
 	event = ""
 
+func _event_seconds() -> float:
+	return BONUS_SECONDS if event == "bonus" else EVENT_SECONDS
+
+# how much of the running event is left, 1 to 0
+func event_part() -> float:
+	return event_left / _event_seconds()
+
 func start_event(name: String) -> void:
 	event = name
-	event_left = BONUS_SECONDS if name == "bonus" else EVENT_SECONDS
+	event_left = _event_seconds()
 	track.start_event(name)
 	hud.toast(EVENT_NAMES[name])
 	audio.play("bell")
@@ -707,11 +714,12 @@ func _add_coins(amount: int) -> void:
 	total_coins = maxi(total_coins + amount, 0)
 
 # Fines come out of this run's coins, never the savings. With nothing to take, the police close in.
-func _fine(amount: int) -> void:
+func _fine(amount: int) -> int:
 	var paid := mini(amount, run_coins)
 	_add_coins(-paid)
 	if paid == 0:
 		chase.close_left = Chase.CLOSE_FOR
+	return paid
 
 func _on_coin() -> void:
 	progress["coins"] = progress.get("coins", 0) + 1
@@ -736,9 +744,10 @@ func _on_signal() -> void:
 	var obeyed := lane == track.green_lane
 	if obeyed:
 		_add_coins(10)
+		hud.toast("Right lane! +10 coins")
 	else:
-		_fine(20)
-	hud.toast("Right lane! +10 coins" if obeyed else "Challan! -20 coins")
+		var paid := _fine(20)
+		hud.toast(tr("Challan! -%d coins") % paid if paid else "Police behind you!")
 	audio.play("coin" if obeyed else "siren")
 
 func _on_hit(node: Node3D) -> void:

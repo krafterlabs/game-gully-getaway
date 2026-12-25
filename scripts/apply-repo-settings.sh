@@ -22,8 +22,8 @@ gh api --method PUT 'repos/{owner}/{repo}/topics' -f 'names[]=godot' -f 'names[]
   -f 'names[]=android-game' -f 'names[]=endless-runner' -f 'names[]=mobile-game' -f 'names[]=blender' -f 'names[]=india' \
   --jq '.names'
 
-# No direct pushes; a pull request needs the code owner's approval. Only an admin can merge without it, and only through a pull request.
-id="$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "Protect master") | .id')"
+# No direct pushes; a pull request needs the code owner's approval. The file mirrors the live rule, bypass list included.
+id="$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "protect-master") | .id')"
 gh api --method "$([ -n "$id" ] && echo PUT || echo POST)" "repos/{owner}/{repo}/rulesets${id:+/$id}" \
   --input .github/ruleset-master.json --jq '{name, enforcement}'
 
