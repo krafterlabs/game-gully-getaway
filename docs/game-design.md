@@ -42,7 +42,7 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each after the first open
 - Coins and pothole rims glow at night.
 - One continue per run, for 100 coins. It carries on from where you crashed.
 - Three missions: metres, coins and close shaves. Each pays 50 coins and 50 XP, then asks for more. The pause screen shows them.
-- Stages get harder up to stage 9: top speed rises from 24 to 26 m/s, two blocked lanes from 35% to 65% of rows, blockades from 10% to 25%, and rows close from 1.45 s apart towards the floor below. A lane is always open and there are always 0.9 s to react.
+- Stages get harder up to stage 9: top speed rises from 24 to 26 m/s, two blocked lanes from 35% to 65% of rows, blockades from 10% to 25%, and the time between rows drops from 1.1 s to 0.9 s, never below the floor below. A lane is always open and there are always 0.9 s to react.
 
 ## Score
 

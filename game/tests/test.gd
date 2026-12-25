@@ -232,7 +232,8 @@ func _test_progression() -> void:
 		"the car is toughest and no vehicle is weaker than before")
 	check(Rules.hardness(1) == 0.0 and Rules.hardness(Rules.RAMP_STAGES + 1) == 1.0 and Rules.hardness(99) == 1.0, "stages ramp up")
 	check(Rules.speed_at(1e9, 1.0) > Rules.MAX_SPEED and Rules.speed_at(1e9, 1.0) <= Rules.SPEED_CAP, "later stages are faster, within the cap")
-	check(Rules.row_gap(20.0, 1.0, 1.0) < Rules.row_gap(20.0, 1.0, 0.0), "later rows are tighter")
+	check(is_equal_approx(Rules.row_gap(Rules.MAX_SPEED), Rules.MAX_SPEED * 1.1), "the first stage spaces rows as 0.5.0 did")
+	check(Rules.row_gap(26.0, 1.0, 1.0) < Rules.row_gap(26.0, 1.0, 0.0), "later rows are tighter at speed")
 	var rng := RandomNumberGenerator.new()
 	var two := [0, 0]
 	var walls := [0, 0]

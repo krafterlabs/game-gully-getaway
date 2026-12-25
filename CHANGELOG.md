@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- The early stages no longer leave more room between obstacle rows than 0.5.0 did. Later stages close rows up further.
+
 ## [0.6.0] - 2026-12-25
 
 **Uninstall the old version first.** Each release is still signed with a new temporary key, so neither installing over the old app nor the new in-game update button will work yet. Uninstalling loses your scores. This is a test build: the new, smaller engine has not been tried on a phone.
