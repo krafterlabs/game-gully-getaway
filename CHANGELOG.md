@@ -2,7 +2,9 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-25
+
+**Uninstall the old version first.** Each release is still signed with a new temporary key, so neither installing over the old app nor the new in-game update button will work yet. Uninstalling loses your scores. This is a test build: the new, smaller engine has not been tried on a phone.
 
 - A smaller download: about 52 MB instead of 68 MB.
 - The home screen shows when a newer version is out. Tap to download it, check it and install it. It works only over a version signed with the same key; while releases use temporary keys, Android refuses the update, and uninstalling loses your scores.
