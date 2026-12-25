@@ -299,6 +299,7 @@ func _test_game() -> void:
 	check(game.lane == lane, "a second finger does not steer")
 	_test_pothole(game)
 	_test_signals(game)
+	_test_repair(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
@@ -363,6 +364,32 @@ func _test_signals(game: Node) -> void:
 	game._honk(game.HORN_GAP)
 	check(horn.playing, "and again after a while")
 
+# A damaged vehicle mends itself after a while on the road.
+func _test_repair(game: Node) -> void:
+	_fresh_run(game)
+	game._damage()
+	game.pause()
+	game._physics_process(game.REPAIR_AFTER)
+	check(game.damaged, "no repair while paused")
+	game.resume()
+	for i in int((game.REPAIR_AFTER - 1.0) * 60):
+		game._physics_process(1.0 / 60.0)
+	check(game.damaged and game._smoke.emitting, "still damaged at eleven seconds")
+	for i in 90:
+		game._physics_process(1.0 / 60.0)
+	check(not game.damaged and not game._smoke.emitting, "repaired after twelve")
+	game._damage()
+	for i in 6 * 60:
+		game._physics_process(1.0 / 60.0)
+	game.total_coins = game.REVIVE_COST
+	game.crash()
+	game.revive()
+	game.track.next_row = 1e9
+	game._damage()
+	game._physics_process(7.0)
+	check(game.damaged, "a new knock after a revive waits the full time")
+	_fresh_run(game)
+	check(not game.damaged, "a new run starts whole")
 
 # Rules move on 60 Hz ticks only; the engine draws between them, except across a jump.
 func _test_fixed_step(game: Node) -> void:

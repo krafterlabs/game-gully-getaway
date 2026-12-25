@@ -42,6 +42,7 @@ const Stages := preload("res://scripts/stages.gd")
 const CLEAN_METRES := 700.0
 const BONUS_SECONDS := 15.0
 # seconds of driving until a damaged vehicle mends itself
+const REPAIR_AFTER := 12.0
 const BLINK_FOR := 1.0
 const BLINK_PERIOD := 0.3
 # the automatic horn sounds no more often than this
@@ -62,6 +63,7 @@ var police: Node3D
 var caught := false
 # a barricade has been driven through: one more wrecks the vehicle
 var damaged := false
+var _repair_left := 0.0
 var _blink_side := 0
 var _blink_left := 0.0
 var _horn_left := 0.0
@@ -574,6 +576,10 @@ func _physics_process(delta: float) -> void:
 	if streak_left <= 0.0:
 		streak = 0
 	chase.tick(delta)
+	if damaged:
+		_repair_left -= delta
+		if _repair_left <= 0.0:
+			_repair()
 	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
 	if boosts.has("nitro"):
 		speed *= Rules.NITRO
@@ -893,10 +899,16 @@ func _knock_aside(node: Node3D) -> void:
 
 func _damage() -> void:
 	damaged = true
+	_repair_left = REPAIR_AFTER
 	chase.slow()
 	audio.play("crash")
 	hud.toast("Damaged! Do not hit another")
 	_start_smoke()
+
+func _repair() -> void:
+	damaged = false
+	_smoke.emitting = false
+	hud.toast("Repaired!")
 
 func _start_smoke() -> void:
 	_smoke.position = car.position + Vector3(0, 1.0, 0.8)

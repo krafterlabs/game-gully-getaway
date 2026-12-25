@@ -30,7 +30,7 @@ The game sets the speed; you only steer and jump. At a red light, be in the gree
 
 **Get away:** keep running clean and the police fall behind.
 
-**Get caught:** swipe off the road twice while the police are close. Hitting a vehicle ends the run. A barricade damages you once; the second ends it. Potholes and cones only slow you.
+**Get caught:** swipe off the road twice while the police are close. Hitting a vehicle ends the run. A barricade damages you; a second before the 12 s repair ends the run. Potholes and cones only slow you.
 
 **Pick a ride:** auto, e-rickshaw, car or bike. Each has one strength and one weakness, its own engine sound, and gets better the more you drive it. Unlock them with coins or a long run.
 

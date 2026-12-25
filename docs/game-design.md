@@ -47,7 +47,7 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each opens with 6 s of co
 | --- | --- |
 | Cone | slower for a moment |
 | Pothole | a splash and slower for a moment; it stays in the road and uses up no shield |
-| Barricade | damaged and slower; a second one ends the run. All but the car can jump it |
+| Barricade | damaged and slower; a second one ends the run. 12 s of driving repairs it. All but the car can jump it |
 | Any vehicle or shut gate | the run ends |
 
 Swiping off the road twice within 8 seconds gets you busted (`chase.gd`). Power-ups and road events show a draining bar.
