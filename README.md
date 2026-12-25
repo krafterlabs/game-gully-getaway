@@ -8,7 +8,7 @@
 <!-- description -->
 A free 2.5D endless runner for Android: you are running from a police car through busy desi streets. Built with Godot.
 
-**[Download the APK](../../releases)** (Android 7.0 or newer; take `arm64`, or `armv7` for an old phone) • [What changed](CHANGELOG.md)
+**[Download the APK](../../releases)** (Android 7.0 or newer; one file for every phone) • [What changed](CHANGELOG.md)
 
 | Home | Neel Bay | Qila Bazaar | Basti in the rain |
 | --- | --- | --- | --- |

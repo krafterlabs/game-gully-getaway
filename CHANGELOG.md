@@ -2,21 +2,29 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-25
+
+**Install:** one APK for every phone. Signed with a temporary key: uninstall 0.3.0 first, which loses its scores.
 
 ### Added
 
 - A rail crossing you pass by steering into the open lane.
 - Drivers move, and jumps, lane changes, crashes and broken barricades are animated.
+- Turn indicators and an automatic horn.
+- Damage repairs itself after a while.
 
 ### Changed
 
 - The game runs at a steady 60 Hz and loads its graphics up front.
 - Rounder vehicle panels with glossier paint.
+- One APK for every phone instead of one per processor type.
+- Faster rendering, aiming at 60 frames a second.
 
 ### Fixed
 
 - Traffic no longer vanishes when a red light or portal appears.
+- Potholes stay on the road.
+- Potholes and coins are readable at night.
 
 ## [0.3.0] - 2026-12-24
 

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Usage: sh scripts/build-android.sh debug|apk|release
 # debug   -> build/gully-getaway.apk, signed with a throwaway key
-# apk     -> build/gully-getaway-arm64.apk and -armv7.apk, optimised; signed with your key if the variables below are
-#            set, else with a throwaway key (test builds)
+# apk     -> build/gully-getaway.apk for every phone, optimised; signed with your key if the variables
+#            below are set, else with a throwaway key (test builds)
 # release -> build/gully-getaway.aab for Play, signed with your key from
 #            GODOT_ANDROID_KEYSTORE_RELEASE_PATH, _USER and _PASSWORD
 set -eu
@@ -46,17 +46,6 @@ case "$kind" in
       GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$pass" \
       "$godot" --headless --path game ${install_template:-} --export-release Android ../build/gully-getaway.apk
 
-    # one download per processor type: each leaves out the other's engine library
-    tools="$(find "$sdk/build-tools" -name zipalign -type f | sort -V | tail -1 | xargs dirname)"
-    export STORE_PASS="$pass"
-    for abi in arm64:armeabi-v7a armv7:arm64-v8a; do
-      out="build/gully-getaway-${abi%:*}.apk"
-      cp build/gully-getaway.apk "$out.tmp"
-      zip -qd "$out.tmp" "lib/${abi#*:}/*"
-      "$tools/zipalign" -f -p 4 "$out.tmp" "$out"
-      "$tools/apksigner" sign --ks "$store" --ks-key-alias "$user" --ks-pass env:STORE_PASS --key-pass env:STORE_PASS "$out"
-      rm -f "$out.tmp" "$out.idsig"
-    done
     ;;
   release)
     : "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:?}" "${GODOT_ANDROID_KEYSTORE_RELEASE_USER:?}" "${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:?}"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publishes the per-processor APKs as a GitHub release, with its CHANGELOG.md section as the notes.
+# Publishes the APK as a GitHub release, with its CHANGELOG.md section as the notes.
 # Usage: sh scripts/release.sh [--notes-only]
 set -eu
 cd "$(dirname "$0")/.."
@@ -10,14 +10,9 @@ if [ "${1:-}" = --notes-only ]; then
   printf '%s\n' "$notes"
   exit
 fi
-files=""
-for abi in arm64 armv7; do
-  name="gully-getaway-$version-$abi.apk"
-  cp "build/gully-getaway-$abi.apk" "build/$name"
-  (cd build && sha256sum "$name" >"$name.sha256")
-  files="$files build/$name build/$name.sha256"
-done
+name="gully-getaway-$version.apk"
+cp build/gully-getaway.apk "build/$name"
+(cd build && sha256sum "$name" >"$name.sha256")
 # fails rather than overwrite when this version is already released
-# shellcheck disable=SC2086
-gh release create "v$version" $files --target "$(git rev-parse HEAD)" \
+gh release create "v$version" "build/$name" "build/$name.sha256" --target "$(git rev-parse HEAD)" \
   --title "Gully Getaway $version" --notes "$notes" --latest
