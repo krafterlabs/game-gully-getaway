@@ -378,6 +378,8 @@ func _sheet(title: String, closable := true) -> VBoxContainer:
 	panel.add_child(rows)
 	var head := _row(rows)
 	var name := _label(head, title, 52, INK)
+	# a long title in another language wraps, so it cannot widen the sheet
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if closable:
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -560,7 +562,8 @@ func show_settings(locale: String, build: String) -> void:
 func show_help() -> void:
 	_clear(true)
 	var rows := _sheet("How to play")
-	for move: Array in [["sides", "Swipe left or right to change lane"], ["up", "Swipe up or tap to jump"],
+	for move: Array in [["sides", "Swipe left or right to change lane"], ["up", "Swipe up or tap to jump"], ["down", "Swipe down in the air to land early"],
+			["flag", "At a rail crossing, take the open lane"],
 			["flag", "At a red light, be in the green lane"], ["flag", "Potholes and hits damage you. A full bar or a big vehicle ends the run"]]:
 		var row := _row(rows)
 		_picture(row, move[0], 56, INK)

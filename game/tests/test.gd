@@ -254,6 +254,26 @@ func _test_progression() -> void:
 				check(Rules.row_gap(base, pace, hard) / minf(base * pace * Rules.NITRO, Rules.SPEED_CAP) >= Rules.MIN_REACT - 0.001, name + " has time to react")
 
 # XP, the perks it buys, what they do in a run, and what an old save becomes.
+# Help is complete, and no screen is wider than its column in any language.
+func _test_screens(game: Node) -> void:
+	game.go_home()
+	game.open_page("help")
+	var help: Array = game.hud.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check("Swipe down in the air to land early" in help and "At a rail crossing, take the open lane" in help, "help covers swipe down and the crossing")
+	var locale := TranslationServer.get_locale()
+	var column: float = game.hud._screen.offset_right - game.hud._screen.offset_left
+	for language: String in ["en", "hi", "mr", "bn", "ta"]:
+		TranslationServer.set_locale(language)
+		for page: String in ["help", "settings", "board", "legal", "upgrade", "home"]:
+			game.page = page
+			game._refresh()
+			for i in 3:
+				await process_frame
+			check(game.hud._screen.size.x <= column + 0.5, "%s %s screen fits" % [language, page])
+	TranslationServer.set_locale(locale)
+	game.page = "home"
+	game._refresh()
+
 func _test_garage(game: Node) -> void:
 	game.go_home()
 	check(game.hud.updater._button.get_index() == 1, "the update button is above the name, clear of the vehicle")
@@ -495,6 +515,7 @@ func _test_game() -> void:
 	_test_pothole(game)
 	_test_signals(game)
 	_test_damage(game)
+	await _test_screens(game)
 	_test_garage(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))

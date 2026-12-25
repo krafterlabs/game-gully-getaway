@@ -15,7 +15,7 @@ Most of it arrived in 0.3.0 ([#8](https://github.com/krafterlabs/game-gully-geta
 - [x] **D1. Public or private.** Public, so anyone can download a release. Anyone can also copy the source.
 - [ ] **D2. Signing key.** Create a release key and keep it out of git. Without it, no update installs over the last one and scores are lost.
 - [x] **D3. Protect master.** The `protect-master` ruleset is active. The admin bypass still lets the owner, or a session using the owner's account, merge.
-- [ ] **D4. Delete release `v0.2.0`** and its tag. The release is gone; the tag remains.
+- [x] **D4. Delete release `v0.2.0`** and its tag.
 - [ ] **D5. Test phone.** Name the low-end phone that frame rate is judged on.
 - [ ] **D6. Survival.** Agree to one continue per run (paid in coins) and stage checkpoints. See step 3. The continue is built; checkpoints are not.
 
@@ -49,7 +49,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Home: vehicle, Play, leaderboard, settings; nothing else
 - [x] Vehicle card: bars for speed, turning, jump and grip, one plus and one minus
 - [x] How to play: lane, jump and hit rules from settings; lane and jump swipes shown on the first run
-- [ ] How to play also covers swipe down and the rail crossing
+- [x] How to play also covers swipe down and the rail crossing
 - [x] Settings in two groups: sound (music, effects) and game (language, how to play, terms, version)
 - [x] Android back works on every screen
 - [x] Done when: a new player is driving in 2 taps; screenshots at 4 screen sizes show no clipped text
