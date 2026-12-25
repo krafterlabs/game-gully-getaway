@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ### Fixed
 
+- The update button sits above the game's name and no longer hides the vehicle.
 - The early stages no longer leave more room between obstacle rows than 0.5.0 did. Later stages close rows up further.
 
 ## [0.6.0] - 2026-12-25

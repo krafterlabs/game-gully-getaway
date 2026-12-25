@@ -398,6 +398,10 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_icon_button("trophy", "Top runs", _page("board"), top).name = "Runs"
 	_icon_button("gear", "Settings", _page("settings"), top).name = "Gear"
 
+	# above the name, so it does not hide the vehicle
+	if updater:
+		updater.place(_button(updater.label(), updater.tap, _screen, MARIGOLD, "", 30, 72))
+
 	# the name, painted like the back of a truck
 	var logo := VBoxContainer.new()
 	logo.add_theme_constant_override("separation", -46)
@@ -409,8 +413,6 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 		word.add_theme_color_override("font_shadow_color", RED)
 		word.add_theme_constant_override("shadow_offset_y", 12)
 		word.add_theme_constant_override("shadow_outline_size", 30)
-	if updater:
-		updater.place(_button(updater.label(), updater.tap, _screen, MARIGOLD, "", 30, 84))
 	_spacer(_screen)
 
 	var picker := _row(_screen, 14)
