@@ -371,6 +371,25 @@ func _test_chase(game: Node) -> void:
 	for i in 100:
 		lanes += int(game.world.is_gully(i * Rules.ZONE_LENGTH / 100.0))
 	check(lanes > 10 and lanes < 50 and not game.world.is_gully(10.0), "part of each district is gully")
+	for asked: String in ["signal", "portal"]:
+		game.play()
+		game.track.clear()
+		game.track.start_event(asked)
+		var wanted: int = game.track._wanted_lane()
+		var blocked := false
+		for i in 60:
+			blocked = blocked or game.track.spawn_row(-80.0, "police").has(wanted)
+		check(wanted >= 0 and not blocked, "the lane a %s asks for stays clear" % asked)
+	var cached: int = 0
+	game.track.start_event("signal")
+	cached = game.Look._done.size()
+	game.track.start_event("signal")
+	check(game.Look._done.size() == cached, "another red light makes no new materials")
+	game.play()
+	game.world.set_time(150.0)
+	game.audio.set_night(1.0)
+	game.go_home()
+	check(game.audio.players["night"].volume_db < -50.0, "no crickets on the home screen")
 	var goals := {}
 	var tiers := {}
 	var reached: Array = game.Missions.check({"metres": 700, "coins": 5}, tiers, goals)

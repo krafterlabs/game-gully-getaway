@@ -30,6 +30,8 @@ See [game design](game-design.md) for the chase and vehicle rules.
 
 ## Graphics
 
+- `scripts/stages.gd` says what each stage brings; `missions.gd` and `scores.gd` hold goals and boards. None of them touches the scene.
+- Rendering is Godot's Compatibility renderer at full resolution with 4x multisampling. It has no TAA or FXAA.
 - `tools/make_logo.py` renders the logo hero into `tools/art_src/`; `tools/make_media.py` composes the icons and splash from it.
 - `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.
 - `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.

@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - Rows block one or two lanes. Speed rises more gently, and events come less often.
 - A crash skids instead of flipping.
 - The game alone sets the speed: braking is gone, and a red light asks for the green lane instead.
-- Lighter renderer, capped at 60 frames a second, and one smaller APK per processor type.
+- Lighter renderer with 4x anti-aliasing and vsync, capped at 60 frames a second, and one smaller APK per processor type.
 - Places and number plates are made up.
 - The basti has more potholes and less traffic.
 

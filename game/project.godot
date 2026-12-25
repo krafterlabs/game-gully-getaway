@@ -28,6 +28,8 @@ window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+; wait for the screen, so frames never tear
+window/vsync/vsync_mode=1
 
 [input_devices]
 
@@ -38,11 +40,15 @@ pointing/emulate_touch_from_mouse=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-scaling_3d/scale=0.85
+scaling_3d/scale=1.0
 ; the phone renderer has no TAA or FXAA; multisampling is cheap on phone GPUs
-anti_aliasing/quality/msaa_3d=1
-lights_and_shadows/directional_shadow/size=1024
-lights_and_shadows/directional_shadow/size.mobile=1024
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_2d=1
+textures/default_filters/anisotropic_filtering_level=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
 
 [shader_globals]
 

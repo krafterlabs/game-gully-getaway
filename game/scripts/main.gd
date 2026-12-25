@@ -279,6 +279,7 @@ func _reset() -> void:
 	boosts.clear()
 	day_clock = 0.0
 	world.reset()
+	audio.set_night(0.0)
 	audio.stop("rain")
 	lane = 1
 	height = 0.0
@@ -743,6 +744,7 @@ func _on_signal() -> void:
 func _on_hit(node: Node3D) -> void:
 	if state != State.RUNNING or node.has_meta("flee"):
 		return
+	_clean_from = distance
 	# nitro and the shield knock the obstacle off the road instead of ending the run
 	if boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield"):
 		if boosts.has("shield") and not boosts.has("nitro") and safe_left <= 0.0:
@@ -752,7 +754,6 @@ func _on_hit(node: Node3D) -> void:
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
 		return
 	var kind: String = node.get_meta("kind")
-	_clean_from = distance
 	if kind in Rules.SOFT or (kind in Rules.BREAKABLE and not damaged):
 		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
 		if kind in Rules.BREAKABLE:

@@ -1,7 +1,7 @@
 ---
 title: TODO
 description: Open work that is not yet an issue.
-updatedAt: 2026-12-24
+updatedAt: 2026-12-25
 ---
 
 # TODO
@@ -13,3 +13,5 @@ updatedAt: 2026-12-24
 - [ ] Add a legal name and contact to the terms
 - [ ] Online scoreboard (needs a backend)
 - [ ] Build a trimmed Godot export template (no Vulkan, no unused modules) to shrink the APK further
+- [ ] Script encryption (needs the trimmed template and a key; see `roadmap.md`, "Left open")
+- [ ] Fixed 60 Hz logic with interpolation, checked on a phone

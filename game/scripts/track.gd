@@ -32,6 +32,8 @@ var obstacles: Array[Node3D] = []
 var items: Array[Node3D] = []
 var signals_ahead: Array[Node3D] = []
 var green_lane := 1
+# made once, because Look keeps every material it converts
+var _paint := {}
 var next_row := FIRST_ROW
 var rows := 0
 var clock := 0.0
@@ -93,6 +95,7 @@ func start_event(event: String) -> void:
 		gate.set_meta("pace", 1.0)
 		add_child(gate)
 		items.append(gate)
+		_clear_lane(lane)
 	elif event == "bonus":
 		# the other side has no traffic
 		for node in obstacles:
@@ -106,12 +109,10 @@ func start_event(event: String) -> void:
 		lamp.position.y = 3.9
 		gantry.add_child(lamp)
 		# the zebra crossing the light protects
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = Color("ece9df")
 		var stripe := BoxMesh.new()
 		stripe.size = Vector3(0.5, 0.012, 2.2)
 		stripe.subdivide_depth = 2
-		stripe.material = Look.shaded(paint)
+		stripe.material = _flat("ece9df")
 		for i in 7:
 			var mark := MeshInstance3D.new()
 			mark.mesh = stripe
@@ -119,20 +120,42 @@ func start_event(event: String) -> void:
 			gantry.add_child(mark)
 		# the one lane the police wave through
 		green_lane = rng.randi_range(0, 2)
-		var green := StandardMaterial3D.new()
-		green.albedo_color = Color("1fbf5b")
 		var carpet := BoxMesh.new()
 		carpet.size = Vector3(1.6, 0.014, 14.0)
 		carpet.subdivide_depth = 12
-		carpet.material = Look.shaded(green)
+		carpet.material = _flat("1fbf5b")
 		var way := MeshInstance3D.new()
 		way.mesh = carpet
 		way.position = Vector3(lane_x(green_lane), 0.02, 10.0)
 		gantry.add_child(way)
+		_clear_lane(green_lane)
+
+func _flat(colour: String) -> ShaderMaterial:
+	if not _paint.has(colour):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(colour)
+		_paint[colour] = material
+	return Look.shaded(_paint[colour])
+
+# The lane a red light or a portal asks the player to take; -1 when there is none ahead.
+func _wanted_lane() -> int:
+	if signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0):
+		return green_lane
+	for node in items:
+		if node.get_meta("kind") == "portal" and node.position.z < 0.0:
+			return int(round(node.position.x / Rules.LANE_WIDTH)) + 1
+	return -1
+
+# Nothing already on its way may stand in the lane being asked for. The closest rows are left alone.
+func _clear_lane(lane: int) -> void:
+	for node in obstacles.duplicate():
+		if node.position.z < -25.0 and absf(node.position.x - lane_x(lane)) < 0.1:
+			_remove(node, obstacles)
 
 func spawn_row(z: float, event: String, district := "") -> Dictionary:
 	rows += 1
 	var row := Rules.make_row(rng, event, district)
+	row.erase(_wanted_lane())
 	if event == "diversion":
 		# the closed lane is coned off; one of the other two stays open
 		row.erase(closed_lane)
