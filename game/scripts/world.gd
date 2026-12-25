@@ -115,7 +115,7 @@ func _sky_and_light() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.2
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 35.0
+	_sun.directional_shadow_max_distance = 45.0
 	add_child(_sun)
 
 # Cached: scenery is rebuilt all the time, and Look keeps every material it converts.
@@ -197,6 +197,14 @@ func _build_skylines() -> void:
 				for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_far.append(node)
+	# the city carries on past the end of the road, so there is never bare sky ahead
+	for i in 13:
+		var x := (i - 6) * 7.5 + _rng.randf_range(-2.0, 2.0)
+		var end := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, -150.0 - _rng.randf_range(0.0, 30.0)), _rng.randi_range(0, 3) * PI / 2, self)
+		var girth := _rng.randf_range(0.8, 1.1)
+		end.scale = Vector3(girth, girth * _rng.randf_range(0.6, 1.5), girth)
+		for mesh: GeometryInstance3D in end.find_children("*", "MeshInstance3D", true, false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_landmark = _prop(ARCH, Vector3(0, 0, -112), 0, self)
 	_landmark.scale = Vector3.ONE * 1.6
 
@@ -349,6 +357,7 @@ func _apply_light() -> void:
 		top = Color("3a1466")
 		horizon = Color("ff6fd0")
 	_sky.set_shader_parameter("top", top)
+	RenderingServer.global_shader_parameter_set("rim_light", horizon.lerp(Color.BLACK, night * 0.5))
 	_sky.set_shader_parameter("horizon", horizon)
 	_sky.set_shader_parameter("glow", Color("fff2cc").lerp(Color("dfe6ff"), night).lerp(Color("ffb060"), dusk))
 	# the sun sinks as it turns orange; after dark the moon stands high

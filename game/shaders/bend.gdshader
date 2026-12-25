@@ -7,6 +7,7 @@ render_mode cull_disabled;
 global uniform float road_curve;
 // metres driven, so marks on the road stay where they are
 global uniform float road_travel;
+global uniform vec4 rim_light : source_color;
 // 1 on the asphalt: repair patches, cracks, dust and tar of different ages
 uniform float wear = 0.0;
 // lamps, windows and lights: faint by day, bright at night
@@ -37,6 +38,7 @@ varying vec2 st;
 varying vec4 tint;
 varying vec2 surface;
 varying vec2 road;
+varying float above;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
@@ -67,6 +69,7 @@ void vertex() {
 	}
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	road = vec2(world.x, world.z - road_travel);
+	above = world.y;
 	float ahead = clamp((MODEL_MATRIX * vec4(VERTEX, 1.0)).z, -110.0, 0.0);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(road_curve * ahead * ahead, 0.0, 0.0, 0.0)).xyz;
 }
@@ -104,6 +107,13 @@ void fragment() {
 		float dust = clamp(edge * 0.85 + blown * 0.45, 0.0, 1.0) * (0.35 + 0.65 * noise(road * 5.0));
 		ALBEDO = mix(ALBEDO, vec3(0.36, 0.27, 0.17), dust * 0.6 * wear);
 		ROUGHNESS = mix(ROUGHNESS, 1.0, dust);
+	}
+	if (baked) {
+		// less light reaches the foot of a wall or the sill of a vehicle, and street grime settles there
+		ALBEDO *= mix(0.62, 1.0, smoothstep(0.0, 1.4, above));
+		// edges seen at a grazing angle pick up the sky
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		EMISSION += rim_light.rgb * rim * 0.22 * (1.0 - ROUGHNESS * 0.6);
 	}
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = 0.15;

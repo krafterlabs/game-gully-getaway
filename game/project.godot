@@ -38,12 +38,18 @@ pointing/emulate_touch_from_mouse=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-scaling_3d/scale=0.77
+scaling_3d/scale=0.85
+; the phone renderer has no TAA or FXAA; multisampling is cheap on phone GPUs
+anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/directional_shadow/size=1024
 lights_and_shadows/directional_shadow/size.mobile=1024
 
 [shader_globals]
 
+rim_light={
+"type": "color",
+"value": Color(0.75, 0.9, 1, 1)
+}
 road_travel={
 "type": "float",
 "value": 0.0
