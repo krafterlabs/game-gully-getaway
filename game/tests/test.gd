@@ -256,6 +256,7 @@ func _test_progression() -> void:
 # XP, the perks it buys, what they do in a run, and what an old save becomes.
 func _test_garage(game: Node) -> void:
 	game.go_home()
+	check(game.hud.updater._button.get_index() == 1, "the update button is above the name, clear of the vehicle")
 	game.owned = ["Auto"]
 	game.upgrades = {}
 	game.tiers = {}
