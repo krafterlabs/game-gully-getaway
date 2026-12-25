@@ -12,6 +12,7 @@ func check(ok: bool, what: String) -> void:
 func _initialize() -> void:
 	_test_rules()
 	_test_models()
+	_test_night_glow()
 	_test_motion()
 	_test_traffic()
 	for script in ["main", "track", "world", "hud"]:
@@ -39,6 +40,21 @@ func _test_models() -> void:
 		# one matte surface, plus clear-coated paint if the model has any
 		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
 		drawn.free()
+
+# Coins and potholes must show after dark: their own glow, baked into the vertices (look.gd).
+func _test_night_glow() -> void:
+	var Look: GDScript = load("res://scripts/look.gd")
+	for name: String in ["coin", "pothole"]:
+		var scene: PackedScene = load("res://models/%s.glb" % name)
+		Look.apply(scene)
+		var model: Node3D = scene.instantiate()
+		var bright := 0
+		for node: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for i in node.mesh.get_surface_count():
+				for colour: Color in node.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]:
+					bright += int(colour.a * Look.GLOW_RANGE >= 1.0)
+		check(bright > 50, "%s glows at night" % name)
+		model.free()
 
 # Squash, sway and the driver.
 func _test_motion() -> void:

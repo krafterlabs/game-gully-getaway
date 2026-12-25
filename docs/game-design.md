@@ -36,6 +36,7 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each opens with 6 s of co
 - At a rail crossing, gates and a goods train shut two lanes: steer into the open one at the edge. A shut gate ends the run; a shield or nitro knocks it aside.
 - At a red light, the green lane pays 10 coins; any other costs 20, from this run only.
 - 700 m without a knock earns a shield.
+- Coins and pothole rims glow at night.
 - One continue per run, for 100 coins.
 - Three missions: metres, coins and close shaves.
 

@@ -125,6 +125,8 @@ def pothole():
         for i in range(spokes):
             j = (i + 1) % spokes
             modelkit.add_mesh("crater", [outer[i], outer[j], inner[j], inner[i]], [[0, 1, 2, 3]], shade)
+    # a painted warning round the lip, which glows so the hole shows after dark
+    modelkit.tube(rings[1], 0.035, mat("ffa21c", 0.8, 0.0, 1.2), closed=True)
     modelkit.add_mesh("water", rings[-1], [list(range(spokes))], mat("5a6f7d", 0.02, 0.65))
     for i in range(0, spokes, 3):
         x, y, _ = rings[0][i]
@@ -142,9 +144,9 @@ def pothole():
 def coin():
     # a fat bright coin that reads at a distance
     face = (math.pi / 2, 0, 0)
-    cyl(0.4, 0.12, (0, 0, 0), mat("ffc21c", 0.3, 0.5, 0.45), 20, face, bevel=0.03)
-    ring(0.34, 0.05, (0, 0, 0), mat("ff9d00", 0.3, 0.6, 0.25), face)
-    box((0.11, 0.17, 0.38), (0, 0, 0), mat("fff6c8", 0.3, 0.2, 0.9), 0.03)
+    cyl(0.4, 0.12, (0, 0, 0), mat("ffc21c", 0.3, 0.5, 0.7), 20, face, bevel=0.03)
+    ring(0.34, 0.05, (0, 0, 0), mat("ff9d00", 0.3, 0.6, 0.6), face)
+    box((0.11, 0.17, 0.38), (0, 0, 0), mat("fff6c8", 0.3, 0.2, 1.3), 0.03)
 
 
 def stall():
