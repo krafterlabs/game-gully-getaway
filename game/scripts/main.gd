@@ -504,7 +504,8 @@ func _process(delta: float) -> void:
 	chase.tick(delta)
 	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
 	if boosts.has("nitro"):
-		speed *= 1.35
+		speed *= Rules.NITRO
+	speed = minf(speed, Rules.SPEED_CAP)
 	distance += speed * delta
 	day_clock += delta
 	world.set_time(day_clock)
@@ -521,8 +522,10 @@ func _process(delta: float) -> void:
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
 		# the district the row will be met in
 		var coins_only := fposmod(track.next_row, Rules.ZONE_LENGTH) < CALM and track.next_row > Rules.ZONE_LENGTH
-		track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)])
-		track.next_row += Rules.row_gap(Rules.speed_at(distance))
+		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)])
+		track.next_row += Rules.row_gap(Rules.speed_at(distance), _stats()["pace"])
+		if "carrier" in row.values():
+			track.next_row += Rules.CARRIER_GAP
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
 	Vehicles.roll_wheels(car, speed * delta)
 	_follow(delta, speed)

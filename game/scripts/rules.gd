@@ -5,6 +5,13 @@ const LANES := 3
 const LANE_WIDTH := 2.2
 const START_SPEED := 12.0
 const MAX_SPEED := 24.0
+# nothing, vehicle and nitro included, goes faster than this
+const SPEED_CAP := 28.0
+const NITRO := 1.35
+# the least time between two rows, however fast the vehicle
+const MIN_REACT := 0.9
+# more room after a car carrier, which is long
+const CARRIER_GAP := 5.0
 const ZONE_LENGTH := 500.0
 const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
 const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion"]
@@ -24,14 +31,14 @@ const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
 	"cone": {"half": 0.3, "top": 0.8},
 	"barricade": {"half": 0.5, "top": 1.05},
-	"taxi": {"half": 1.3, "top": 9.0},
-	"police": {"half": 1.3, "top": 9.0},
-	"vip": {"half": 1.3, "top": 9.0},
-	"truck": {"half": 2.1, "top": 9.0},
-	"car": {"half": 1.35, "top": 9.0},
-	"rickshaw": {"half": 1.2, "top": 9.0},
-	"erickshaw": {"half": 1.2, "top": 9.0},
-	"bike": {"half": 1.0, "top": 9.0},
+	"taxi": {"half": 1.4, "top": 9.0},
+	"police": {"half": 1.4, "top": 9.0},
+	"vip": {"half": 1.4, "top": 9.0},
+	"truck": {"half": 1.6, "top": 9.0},
+	"car": {"half": 1.4, "top": 9.0},
+	"rickshaw": {"half": 1.3, "top": 9.0},
+	"erickshaw": {"half": 1.3, "top": 9.0},
+	"bike": {"half": 1.1, "top": 9.0},
 	# a car carrier with its ramp down: drive up it and ride the deck
 	"carrier": {"half": 4.5, "top": 9.0},
 }
@@ -113,8 +120,9 @@ static func make_row(rng: RandomNumberGenerator, event := "", district := "") ->
 	return row
 
 # Time between rows stays roughly constant as speed rises.
-static func row_gap(speed: float) -> float:
-	return speed * 1.1
+# pace is the vehicle's; nitro may start after the row is placed, so room is left for it
+static func row_gap(speed: float, pace := 1.0) -> float:
+	return maxf(speed * 1.1, minf(speed * pace * NITRO, SPEED_CAP) * MIN_REACT)
 
 # Height of a carrier's surface, `along` metres from the foot of its ramp.
 static func deck_height(along: float) -> float:

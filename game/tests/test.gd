@@ -331,6 +331,29 @@ func _test_chase(game: Node) -> void:
 				holes[district] += int(kind == "pothole")
 				wheels[district] += int(kind in Rules.TRAFFIC)
 	check(holes["Basti"] > holes[""] and wheels["Basti"] < wheels[""] / 2, "the basti has more potholes and less traffic")
+	# fairness: from any lane to any other between two rows, for every vehicle, dry or wet
+	var unfair := []
+	for name: String in game.Vehicles.ALL:
+		var stats: Dictionary = game.Vehicles.stats(name, 100000)
+		for metres in [0, 600, 1200, 5000]:
+			var base := Rules.speed_at(metres)
+			var real := minf(base * stats["pace"] * Rules.NITRO, Rules.SPEED_CAP)
+			var between: float = Rules.row_gap(base, stats["pace"]) / real
+			# the longest thing in one lane has to pass before the vehicle can cross that lane
+			var passing: float = (Rules.OBSTACLES["truck"]["half"] + 0.8) / (real * Rules.PACE[0])
+			var crossing: float = 2 * Rules.LANE_WIDTH / stats["steer"]
+			if between < Rules.MIN_REACT - 0.001 or between - 2 * passing < crossing - 0.1:
+				unfair.append("%s at %d m" % [name, metres])
+	check(unfair.is_empty(), "every row can be reached from the last: " + ", ".join(unfair))
+	for kind: String in Rules.OBSTACLES:
+		if kind == "pothole":
+			continue
+		var model: Node3D = game.Track.SCENES[kind].instantiate()
+		var length := 0.0
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			length = maxf(length, (mesh.transform * mesh.get_aabb()).size.z)
+		check(absf(length / 2 - Rules.OBSTACLES[kind]["half"]) < 0.2, "%s is hit where it is drawn (%.2f)" % [kind, length / 2])
+		model.free()
 	var lanes := 0
 	for i in 100:
 		lanes += int(game.world.is_gully(i * Rules.ZONE_LENGTH / 100.0))

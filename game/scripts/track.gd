@@ -104,7 +104,7 @@ func start_event(event: String) -> void:
 		way.position = Vector3(lane_x(green_lane), 0.02, 10.0)
 		gantry.add_child(way)
 
-func spawn_row(z: float, event: String, district := "") -> void:
+func spawn_row(z: float, event: String, district := "") -> Dictionary:
 	rows += 1
 	var row := Rules.make_row(rng, event, district)
 	if event == "diversion":
@@ -131,6 +131,7 @@ func spawn_row(z: float, event: String, district := "") -> void:
 		if moving and lane == Rules.ONCOMING:
 			node.rotation.y = PI
 	_place_coins(z, event, row)
+	return row
 
 # Is something still ahead in this lane that moves (or stands still)?
 func _lane_has(lane: int, moving: bool) -> bool:
