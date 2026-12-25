@@ -9,8 +9,8 @@ const MAX_SPEED := 24.0
 const RAMP_STAGES := 8
 const EXTRA_SPEED := 2.0
 # seconds of road between rows, at the first stage and at the hardest
-const ROW_SECONDS := 1.45
-const HARD_ROW_SECONDS := 1.1
+const ROW_SECONDS := 1.1
+const HARD_ROW_SECONDS := 0.9
 # nothing, vehicle and nitro included, goes faster than this
 const SPEED_CAP := 28.0
 const NITRO := 1.35
