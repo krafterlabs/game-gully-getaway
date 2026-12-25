@@ -2,6 +2,7 @@
 extends SceneTree
 
 const Rules := preload("res://scripts/rules.gd")
+const Progression := preload("res://scripts/progression.gd")
 var failures := 0
 
 func check(ok: bool, what: String) -> void:
@@ -15,6 +16,8 @@ func _initialize() -> void:
 	_test_night_glow()
 	_test_motion()
 	_test_traffic()
+	_test_traffic(1.0)
+	_test_progression()
 	_test_quality()
 	for script in ["main", "track", "world", "hud"]:
 		var loaded: GDScript = load("res://scripts/%s.gd" % script)
@@ -98,7 +101,7 @@ func _test_motion() -> void:
 		body.free()
 
 # Traffic drives at its lane's pace, and whatever arrives together still leaves a lane open.
-func _test_traffic() -> void:
+func _test_traffic(hard := 0.0) -> void:
 	var track: Node3D = load("res://scripts/track.gd").new()
 	root.add_child(track)
 	track.rng.seed = 3
@@ -107,11 +110,11 @@ func _test_traffic() -> void:
 	var travelled := 0.0
 	var oncoming := 0
 	for frame in 4000:
-		var speed := Rules.speed_at(travelled)
+		var speed := Rules.speed_at(travelled, hard)
 		travelled += speed * 0.05
 		if travelled + track.SPAWN_AHEAD >= next:
-			track.spawn_row(travelled - next, "")
-			next += Rules.row_gap(speed)
+			track.spawn_row(travelled - next, "", "", hard)
+			next += Rules.row_gap(speed, 1.0, hard)
 		track.advance(0.05, speed, far, false)
 		var blocked := {}
 		for node: Node3D in track.obstacles:
@@ -168,7 +171,7 @@ func _test_rules() -> void:
 	check(not boosts.has("magnet"), "booster ends")
 	var Scores: GDScript = load("res://scripts/scores.gd")
 	var scores: RefCounted = Scores.new()
-	check(scores.add(50, 1, "d", "Auto", 1) == 0 and scores.add(80, 0, "d", "Car", 1) == 0 and scores.add(60, 0, "d", "Auto", 1) == 1, "board ranks runs")
+	check(scores.add(50, 0, "d", "Auto", 1) == 0 and scores.add(80, 0, "d", "Car", 1) == 0 and scores.add(60, 0, "d", "Auto", 1) == 1, "board ranks runs")
 	check(scores.top("Auto").size() == 2 and scores.top("Car")[0]["distance"] == 80, "each vehicle has its own board")
 	for i in 20:
 		scores.add(100 + i, 0, "d", "Auto", 1)
@@ -178,6 +181,143 @@ func _test_rules() -> void:
 		check(I18n.TEXT[key].size() == I18n.LOCALES.size() - 1, "missing translation: " + key)
 		for text: String in I18n.TEXT[key]:
 			check(text.count("%d") == key.count("%d"), "placeholder mismatch: " + key)
+
+func _test_progression() -> void:
+	check(Progression.score(1200, 35) == 1550, "score is metres plus ten a coin")
+	check(Progression.tenths(0, 1) == 10 and Progression.tenths(3, 1) == 13 and Progression.tenths(0, 5) == 14, "perk levels and stages raise the multiplier")
+	check(Progression.tenths(15, 99) == Progression.MAX_TENTHS, "up to a cap")
+	check(Progression.score(1200, 35, 13) == 2015, "and it multiplies the whole score")
+	check(Progression.xp(1234) == 123, "distance earns XP")
+	var Scores: GDScript = load("res://scripts/scores.gd")
+	var board: RefCounted = Scores.new()
+	board.load_boards({Scores.ALL: [{"distance": 900, "coins": 0}, {"distance": 500, "coins": 100}]})
+	check(board.top()[0]["score"] == 1500 and board.top()[1]["score"] == 900, "old runs get a score and are ranked by it")
+	check(board.add(1000, 0, "d", "Auto", 1) == 1, "a new run is ranked by score too")
+	check(board.add(800, 0, "d", "Auto", 11, 2) == 0 and board.top()[0]["score"] == 1760, "with its multiplier")
+	board.load_boards(board.boards)
+	check(board.top()[0]["score"] == 1760, "which a reload keeps")
+	for name: String in ["E-rickshaw", "Car", "Bike"]:
+		var need: Dictionary = Progression.UNLOCK[name]
+		check(Progression.can_unlock(name, need["metres"], need["missions"], need["coins"]), name + " can be unlocked")
+		check(not Progression.can_unlock(name, need["metres"] - 1, need["missions"], need["coins"])
+			and not Progression.can_unlock(name, need["metres"], need["missions"] - 1, need["coins"])
+			and not Progression.can_unlock(name, need["metres"], need["missions"], need["coins"] - 1), name + " needs all three")
+	check(Progression.price(0) < Progression.price(4) and Progression.price(Progression.PRICES.size()) == 0, "levels get dearer, then stop")
+	check(Progression.CAPACITY["Car"] > Progression.CAPACITY["E-rickshaw"] and Progression.CAPACITY.values().min() == Rules.FULL,
+		"the car is toughest and no vehicle is weaker than before")
+	check(Rules.hardness(1) == 0.0 and Rules.hardness(Rules.RAMP_STAGES + 1) == 1.0 and Rules.hardness(99) == 1.0, "stages ramp up")
+	check(Rules.speed_at(1e9, 1.0) > Rules.MAX_SPEED and Rules.speed_at(1e9, 1.0) <= Rules.SPEED_CAP, "later stages are faster, within the cap")
+	check(Rules.row_gap(20.0, 1.0, 1.0) < Rules.row_gap(20.0, 1.0, 0.0), "later rows are tighter")
+	var rng := RandomNumberGenerator.new()
+	var two := [0, 0]
+	var walls := [0, 0]
+	for hard: int in [0, 1]:
+		rng.seed = 9
+		for i in 4000:
+			var row := Rules.make_row(rng, "", "", hard)
+			check(row.size() < Rules.LANES, "a lane stays open")
+			two[hard] += int(row.size() == 2)
+			walls[hard] += int("cone" in row.values())
+	check(two[1] > two[0] * 1.3 and walls[1] > walls[0] * 1.5, "later rows block more")
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	for name: String in vehicles.ALL:
+		for hard: float in [0.0, 0.5, 1.0]:
+			for metres: int in [0, 1200, 9000]:
+				var pace: float = vehicles.stats(name, 999999)["pace"]
+				var base := Rules.speed_at(metres, hard)
+				check(Rules.row_gap(base, pace, hard) / minf(base * pace * Rules.NITRO, Rules.SPEED_CAP) >= Rules.MIN_REACT - 0.001, name + " has time to react")
+
+# XP, the perks it buys, what they do in a run, and what an old save becomes.
+func _test_garage(game: Node) -> void:
+	game.go_home()
+	game.owned = ["Auto"]
+	game.upgrades = {}
+	game.tiers = {}
+	game._set_vehicle("Auto")
+	game.xp = 150
+	game.open_page("upgrade")
+	var buy: Button = game.hud.find_child("Buy_magnet", true, false)
+	check(buy != null and not buy.disabled, "a perk can be bought from its screen")
+	buy.pressed.emit()
+	check(game.perk_level("magnet") == 1 and game.xp == 50, "it costs XP")
+	game.buy_perk("magnet")
+	check(game.perk_level("magnet") == 1 and game.xp == 50, "no level without the XP")
+	game.back()
+	check(game.page == "home", "upgrades lead home")
+	game.xp = 100000
+	for i in 8:
+		game.buy_perk("heal")
+	check(game.perk_level("heal") == Progression.PRICES.size(), "and stops at the top")
+	game.buy_perk("tough")
+	check(game.perk_level("tough") == 0, "only the vehicle's own perks are sold")
+	game.next_vehicle(2)
+	game.buy_perk("tough")
+	check(game.vehicle == "Car" and not game.upgrades.has("Car"), "a locked vehicle is not upgraded")
+	game.next_vehicle(-2)
+	game.play()
+	check(is_equal_approx(game.boosts.left.get("magnet", 0.0), Progression.MAGNET_SECONDS), "magnet at the start")
+	check(game.tenths() == 16, "six levels raise the multiplier")
+	game.next_event = 1e9
+	game.distance = 1000.0
+	game.run_coins = 10
+	check(game.run_score() == 1760, "and the score")
+	game._damage(50)
+	game._mend(1.0)
+	game._repair_left = 0.0
+	game.boosts.clear()
+	game.track.clear()
+	game.track.next_row = 1e9
+	game._physics_process(1.0)
+	check(is_equal_approx(game.damage, 49.0 - game.REPAIR_RATE * 2.0), "quick repair drains damage faster")
+	var xp_was: int = game.xp
+	game.tiers = {}
+	game.total_coins = game.REVIVE_COST
+	game.crash()
+	var earned: int = Progression.xp(int(game.distance))
+	check(game.xp == xp_was + earned and earned > 0, "a run earns XP")
+	game.revive()
+	check(game.xp == xp_was, "and a continued run earns it once")
+	game.go_home()
+	game.owned = ["Auto", "E-rickshaw", "Car", "Bike"]
+	game.upgrades = {"Car": {"tough": 2, "boost": 5}, "Bike": {"nitro": 3, "bonus": 2}}
+	game.next_vehicle(2)
+	game.play()
+	game.boosts.clear()
+	check(game.capacity() == 170.0, "toughness adds capacity")
+	game._damage(150)
+	check(game.state == game.State.RUNNING, "the car takes more than others could")
+	game._damage(20)
+	check(game.state == game.State.CRASHED, "until it is full")
+	game.play()
+	game.boosts.clear()
+	game._on_boost("magnet")
+	check(is_equal_approx(game.boosts.left["magnet"], Rules.BOOSTS["magnet"] * 1.5), "longer boosters")
+	game.go_home()
+	game.next_vehicle(1)
+	game.play()
+	check(is_equal_approx(game.boosts.left.get("nitro", 0.0), 3.0), "nitro at the start")
+	game.distance = game.BONUS_EVERY
+	game.run_coins = 0
+	game._check_rewards()
+	check(game.run_coins == game.BONUS_COINS + 2 * Progression.BONUS, "a bigger coin bonus")
+	game.run_xp = 0
+	xp_was = game.xp
+	game.progress = {"coins": 1000}
+	game._check_missions()
+	check(game.xp >= xp_was + Progression.MISSION_XP and game.run_xp >= Progression.MISSION_XP, "missions earn XP")
+	game._save()
+	var reloaded: Node = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(reloaded.upgrades == game.upgrades and reloaded.xp == game.xp, "XP and perks are saved")
+	reloaded.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg.bak"))
+	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string(
+		'[player]\nbest=900\nowned=["Auto","Bike"]\nmileage={"Auto":6000}\nboard=[{"distance":900,"coins":50,"date":"d"}]\n')
+	reloaded = load("res://scripts/main.gd").new()
+	reloaded._load()
+	check(reloaded.owned == ["Auto", "Bike"] and reloaded.best == 1400, "an old save keeps its vehicles and gets its best score")
+	check(reloaded.lifetime() == 6000 and reloaded.xp == 0, "and its mileage")
+	reloaded.free()
 
 func _test_game() -> void:
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
@@ -201,18 +341,24 @@ func _test_game() -> void:
 	check(game.state == game.State.HOME, "a locked vehicle cannot be driven")
 	game.unlock_with_coins()
 	check("E-rickshaw" not in game.owned, "no unlock without enough coins")
-	game.total_coins = 350
+	game.total_coins = 1600
 	game.unlock_with_coins()
-	check("E-rickshaw" in game.owned and game.total_coins == 50, "coins unlock a vehicle")
-	game.total_coins = 2000
+	check("E-rickshaw" not in game.owned, "nor by coins alone")
+	game.mileage = {"Auto": 5000}
+	game.tiers = {"coins": 3}
+	game.unlock_with_coins()
+	check("E-rickshaw" in game.owned and game.total_coins == 100, "distance, missions and coins unlock a vehicle")
+	game.mileage = {"Auto": 20000}
+	game.tiers = {"coins": 10}
+	game.total_coins = 6000
 	game.next_vehicle(1)
 	game.unlock_with_coins()
 	game.play()
 	check(game.boosts.has("shield"), "the car starts with a shield")
 	game.boosts.clear()
-	game.distance = 3600.0
+	game.distance = 60000.0
 	game._check_rewards()
-	check("Bike" in game.owned and game.run_coins == game.BONUS_COINS, "distance unlocks and pays a bonus")
+	check("Bike" not in game.owned and game.run_coins == game.BONUS_COINS, "distance pays a bonus and unlocks nothing by itself")
 	game.move(-5)
 	check(game.lane == 0, "lane is clamped")
 	game.pause()
@@ -322,6 +468,7 @@ func _test_game() -> void:
 	_test_pothole(game)
 	_test_signals(game)
 	_test_damage(game)
+	_test_garage(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
@@ -526,7 +673,7 @@ func _test_chase(game: Node) -> void:
 	game._on_hit(broken)
 	check(game.state == game.State.RUNNING and game.damage == Rules.WEAR["barricade"], "a barricade only damages")
 	check(not broken.visible, "and breaks into planks")
-	for i in 2:
+	for i in ceili(game.capacity() / Rules.WEAR["barricade"]) - 1:
 		game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
 	check(game.state == game.State.CRASHED, "more of them finish the vehicle")
 	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]

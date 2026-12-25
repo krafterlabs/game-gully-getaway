@@ -34,7 +34,9 @@ The game sets the speed; you only steer and jump. At a red light, be in the gree
 
 **Get caught:** swipe off the road twice while the police are close, or fill your damage bar. Potholes, barricades and ramming smaller vehicles damage you; it heals with coins and time. Hitting a vehicle your size or bigger, or a shut rail gate, ends the run. A shield or nitro protects you from hits, and nitro from potholes.
 
-**Pick a ride:** auto, e-rickshaw, car or bike. Each has one strength and one weakness, its own engine sound, and gets better the more you drive it. Unlock them with coins or a long run.
+**Pick a ride:** auto, e-rickshaw, car or bike. Each has one strength and one weakness, its own engine sound, and gets better the more you drive it. To unlock one, drive far enough, finish missions, then buy it with coins. XP from your runs buys each vehicle's own perks.
+
+**Score:** metres plus 10 a coin, times a multiplier that grows with perks and stages.
 
 **A long run:** twelve stages with festivals, police checkpoints, rain and a portal to a bonus road, while day turns to night. Three missions, one continue, and a leaderboard per vehicle.
 

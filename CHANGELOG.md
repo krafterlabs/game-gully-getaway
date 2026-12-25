@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 - A smaller download: about 52 MB instead of 68 MB.
 
+### Changed
+
+- Score is (metres + 10 x coins) x a multiplier that grows with perk levels and stages, up to x3. The leaderboard ranks by score; older runs get one at x1.
+- A new vehicle now needs distance driven, missions finished and coins. Reaching a distance no longer unlocks it. Vehicles you own stay yours.
+- Runs get harder stage by stage: faster, more blocked lanes and tighter rows.
+- The car now takes 150 damage and the e-rickshaw 125 (was 100).
+
+### Added
+
+- XP from runs and missions, spent on perks: each vehicle has three, with five levels each.
+
 ## [0.5.0] - 2026-12-25
 
 **Uninstall the old version first.** Each release is signed with a new temporary key, so it will not install over an older version, and uninstalling loses your scores.

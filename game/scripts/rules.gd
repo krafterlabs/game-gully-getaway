@@ -5,6 +5,12 @@ const LANES := 3
 const LANE_WIDTH := 2.2
 const START_SPEED := 12.0
 const MAX_SPEED := 24.0
+# a run gets harder stage by stage, up to stage RAMP_STAGES + 1: faster, fuller and tighter
+const RAMP_STAGES := 8
+const EXTRA_SPEED := 2.0
+# seconds of road between rows, at the first stage and at the hardest
+const ROW_SECONDS := 1.45
+const HARD_ROW_SECONDS := 1.1
 # nothing, vehicle and nitro included, goes faster than this
 const SPEED_CAP := 28.0
 const NITRO := 1.35
@@ -66,8 +72,10 @@ const ONCOMING := 2
 # what two lanes of a blockade are made of
 const BLOCKADES := [["barricade", "barricade"], ["truck", "cone"], ["barricade", "cone"], ["car", "cone"]]
 const BLOCKADE_CHANCE := 0.1
+const HARD_BLOCKADE_CHANCE := 0.25
 # otherwise one lane is blocked, sometimes two
 const TWO_BLOCKED_CHANCE := 0.35
+const HARD_TWO_BLOCKED_CHANCE := 0.65
 const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "taxi", "car", "rickshaw", "erickshaw", "bike"]
 # In the basti the road is broken and traffic is thin: mostly potholes, small vehicles, rarely two lanes at once.
 const BASTI: Array[String] = ["pothole", "pothole", "pothole", "pothole", "pothole", "pothole", "barricade", "rickshaw", "erickshaw", "bike"]
@@ -98,27 +106,32 @@ static func light_at(seconds: float) -> Vector2:
 static func stage_at(seconds: float) -> int:
 	return int(seconds / STAGE_SECONDS) + 1
 
-static func speed_at(distance: float) -> float:
-	return minf(START_SPEED + distance * 0.01, MAX_SPEED)
+# 0 in the first stage, 1 from the hardest one on
+static func hardness(stage: int) -> float:
+	return clampf((stage - 1.0) / RAMP_STAGES, 0.0, 1.0)
+
+static func speed_at(distance: float, hard := 0.0) -> float:
+	return minf(START_SPEED + distance * 0.01, MAX_SPEED + EXTRA_SPEED * hard)
 
 static func zone_at(distance: float) -> int:
 	return int(distance / ZONE_LENGTH) % ZONES.size()
 
 # One row: lane -> obstacle kind. At least one lane is always left empty.
-static func make_row(rng: RandomNumberGenerator, event := "", district := "") -> Dictionary:
+static func make_row(rng: RandomNumberGenerator, event := "", district := "", hard := 0.0) -> Dictionary:
 	var rough := district == "Basti"
 	if event in ["coins", "festival", "bonus"]:
 		return {}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
-	if event == "" and not rough and rng.randf() < BLOCKADE_CHANCE:
+	if event == "" and not rough and rng.randf() < lerpf(BLOCKADE_CHANCE, HARD_BLOCKADE_CHANCE, hard):
 		var pair: Array = BLOCKADES[rng.randi_range(0, BLOCKADES.size() - 1)].duplicate()
 		for lane in LANES:
 			if lane != free:
 				row[lane] = pair.pop_back()
 		return row
 	var others: Array = range(LANES).filter(func(i: int) -> bool: return i != free)
-	if event != "checkpoint" and rng.randf() >= (TWO_BLOCKED_CHANCE / 3.0 if rough else TWO_BLOCKED_CHANCE):
+	var two := lerpf(TWO_BLOCKED_CHANCE, HARD_TWO_BLOCKED_CHANCE, hard)
+	if event != "checkpoint" and rng.randf() >= (two / 3.0 if rough else two):
 		others.remove_at(rng.randi_range(0, others.size() - 1))
 	for lane: int in others:
 		var pool: Array[String] = BASTI if rough else COMMON
@@ -138,8 +151,8 @@ static func make_row(rng: RandomNumberGenerator, event := "", district := "") ->
 
 # Time between rows stays roughly constant as speed rises.
 # pace is the vehicle's; nitro may start after the row is placed, so room is left for it
-static func row_gap(speed: float, pace := 1.0) -> float:
-	return maxf(speed * 1.1, minf(speed * pace * NITRO, SPEED_CAP) * MIN_REACT)
+static func row_gap(speed: float, pace := 1.0, hard := 0.0) -> float:
+	return maxf(speed * lerpf(ROW_SECONDS, HARD_ROW_SECONDS, hard), minf(speed * pace * NITRO, SPEED_CAP) * MIN_REACT)
 
 # Height of a carrier's surface, `along` metres from the foot of its ramp.
 static func deck_height(along: float) -> float:

@@ -24,6 +24,12 @@ func _initialize() -> void:
 	# measure and show the full-quality picture, however slow this machine is
 	game.get_node("Quality").set_process(false)
 	await shot("home")
+	game.xp = 500
+	game.open_page("upgrade")
+	for i in 5:
+		await process_frame
+	await shot("upgrade")
+	game.back()
 	game.track.rng.seed = 5
 	game.owned = ["Auto", "E-rickshaw", "Car", "Bike"]
 	game.play()
