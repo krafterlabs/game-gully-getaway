@@ -40,15 +40,17 @@ varying vec2 surface;
 varying vec2 road;
 varying float above;
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+// random texels from tools/make_media.py: a read is far cheaper on a phone than hashing
+global uniform sampler2D noise_tex : filter_linear, repeat_enable;
+
+float hash(vec2 cell) {
+	return textureLod(noise_tex, (cell + 0.5) / 256.0, 0.0).r;
 }
 
+// smooth value noise in one read: the filter does the four-corner mix
 float noise(vec2 p) {
-	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+	return hash(floor(p) + f * f * (3.0 - 2.0 * f));
 }
 
 void vertex() {

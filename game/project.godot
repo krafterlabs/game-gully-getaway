@@ -46,17 +46,23 @@ common/physics_interpolation=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-scaling_3d/scale=1.0
+; 3D is drawn smaller and stretched; the 2D screens stay sharp. quality.gd lowers it further if needed
+scaling_3d/scale=0.75
+mesh_lod/lod_change/threshold_pixels=4.0
 ; the phone renderer has no TAA or FXAA; multisampling is cheap on phone GPUs
 anti_aliasing/quality/msaa_3d=2
 textures/default_filters/anisotropic_filtering_level=2
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
-lights_and_shadows/directional_shadow/size=2048
-lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/size.mobile=1024
 
 [shader_globals]
 
+noise_tex={
+"type": "sampler2D",
+"value": "res://art/noise.png"
+}
 rim_light={
 "type": "color",
 "value": Color(0.75, 0.9, 1, 1)

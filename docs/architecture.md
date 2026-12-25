@@ -33,6 +33,7 @@ See [game design](game-design.md) for the chase and vehicle rules.
 - `scripts/stages.gd` says what each stage brings; `missions.gd` and `scores.gd` hold goals and boards. None of them touches the scene.
 - Rules run on fixed 60 Hz physics ticks (`main.gd` `_physics_process`). Godot's physics interpolation draws between ticks; `world.gd` does the same for the road shader. A node that jumps calls `reset_physics_interpolation()`.
 - At load `main.gd` draws one of every material behind a cover, so no shader compiles mid-run. A new material goes into `warm_up` in `world.gd` or `track.gd`; a test checks it.
+- Frame budget: under 200 draw calls and 300k triangles on `tests/bench.gd`. Scenery casts no shadows, repeated boxes are one mesh, far towers are instanced, models have LODs. `quality.gd` lowers the 3D scale, then drops shadows, while the game stays under 55 fps.
 - Rendering is Godot's Compatibility renderer at full resolution with 4x multisampling. It has no TAA or FXAA.
 - `tools/make_logo.py` renders the logo hero into `tools/art_src/`; `tools/make_media.py` composes the icons and splash from it.
 - `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.

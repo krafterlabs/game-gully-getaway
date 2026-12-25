@@ -19,15 +19,14 @@ const HOMES := [
 const TREES: Array[PackedScene] = [preload("res://models/tree.glb"), preload("res://models/palm.glb"), preload("res://models/gulmohar.glb")]
 const LAMP := preload("res://models/lamp.glb")
 const STALL := preload("res://models/stall.glb")
-const SCOOTER := preload("res://models/scooter.glb")
 const BILLBOARD := preload("res://models/billboard.glb")
-const MILESTONE := preload("res://models/milestone.glb")
 const TOWERS: Array[PackedScene] = [preload("res://models/slab_tower.glb"), preload("res://models/round_tower.glb"),
 	preload("res://models/stepped_tower.glb")]
 # the city behind the street drifts by slower than the road, which reads as distance
 const FAR_PACE := 0.6
-const FAR_STEP := 12.0
-const FAR_ROWS := 16
+const FAR_STEP := 16.0
+const FAR_ROWS := 12
+const FAR_RANKS := 1
 const ARCH := preload("res://models/arch.glb")
 const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
 const BUNTING := [Color("e8407a"), Color("ffbe0b"), Color("2a9d8f"), Color("f4f1e8")]
@@ -46,7 +45,11 @@ var _light := Vector2.ZERO
 var _slices: Array[Node3D] = []
 var _ground := {}
 var _labels: Array[Label3D] = []
-var _far: Array[Node3D] = []
+var _far: Array[MultiMeshInstance3D] = []
+# the moving towers' places, one list for each set: not read back from the graphics card
+var _places: Array[Array] = []
+var _marks: MeshInstance3D
+var _festoons: Array[ArrayMesh] = []
 var _landmark: Node3D
 var _rng := RandomNumberGenerator.new()
 var _env: Environment
@@ -54,7 +57,7 @@ var _sun: DirectionalLight3D
 var _sky: ShaderMaterial
 var _rain: GPUParticles3D
 var _materials := {}
-var _boxes := {}
+var _plains := {}
 var _travelled := 0.0
 # where the last tick started, to draw the road between two ticks
 var _was := 0.0
@@ -65,14 +68,16 @@ func _ready() -> void:
 	process_physics_priority = -1
 	for set_: Array in HOMES:
 		for scene: PackedScene in set_:
-			Look.apply(scene)
-	for scene: PackedScene in TREES + [LAMP, STALL, SCOOTER, BILLBOARD, MILESTONE, ARCH] + TOWERS:
-		Look.apply(scene)
+			Look.apply(scene, false)
+	for scene: PackedScene in TREES + [LAMP, STALL, BILLBOARD, ARCH] + TOWERS:
+		Look.apply(scene, false)
 	_sky_and_light()
 	_build_ground()
 	_build_skylines()
 	_build_rain()
 	_build_tunnel()
+	_build_marks()
+	_build_festoons()
 	for i in SEGMENTS:
 		var slice := Node3D.new()
 		slice.position.z = -i * SEGMENT + SEGMENT * 2
@@ -98,9 +103,6 @@ func _sky_and_light() -> void:
 	_env.ambient_light_color = Color("e8ddcc")
 	_env.ambient_light_sky_contribution = 0.45
 	_env.ambient_light_energy = 0.7
-	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.12
-	_env.adjustment_contrast = 1.05
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.95
@@ -121,12 +123,12 @@ func _sky_and_light() -> void:
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.2
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 45.0
+	_sun.directional_shadow_max_distance = 30.0
 	add_child(_sun)
 
 # One of each thing the road can show, for the warm-up at load.
 func warm_up(into: Node3D) -> void:
-	var scenes: Array = TREES + [LAMP, STALL, SCOOTER, MILESTONE, ARCH] + TOWERS
+	var scenes: Array = TREES + [LAMP, STALL, ARCH] + TOWERS
 	for set_: Array in HOMES:
 		scenes += set_
 	for scene: PackedScene in scenes:
@@ -137,8 +139,12 @@ func warm_up(into: Node3D) -> void:
 	tunnel.position = Vector3.ZERO
 	tunnel.visible = true
 	into.add_child(tunnel)
-	for colour: Color in BUNTING + [Color("22232a")]:
-		_box(Vector3.ONE * 0.1, Vector3.ZERO, _material(colour, 0.8), into)
+	for mesh: Mesh in [_festoons[0], _marks.mesh, _far[0].multimesh.mesh]:
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		into.add_child(node)
+	# instanced drawing needs its own shader variant
+	into.add_child(_far[0].duplicate())
 	var rain: GPUParticles3D = _rain.duplicate()
 	rain.position = Vector3.UP
 	rain.emitting = true
@@ -180,59 +186,111 @@ func _surface(name: String, width: float, x: float, y: float, tile: float) -> vo
 	node.extra_cull_margin = 14.0
 	add_child(node)
 
-func _box(size: Vector3, at: Vector3, material: Material, parent: Node3D = self, cuts := 0) -> void:
-	var key := [size, material, cuts]
-	if not _boxes.has(key):
-		var made := BoxMesh.new()
-		made.size = size
-		made.subdivide_depth = cuts
-		made.material = material
-		_boxes[key] = made
-	var mesh: BoxMesh = _boxes[key]
+# Many boxes in one mesh cost one draw call for each material, not one for each box.
+func _add_box(tools: Dictionary, size: Vector3, at: Vector3, material: Material, cuts := 0) -> void:
+	if not tools.has(material):
+		tools[material] = SurfaceTool.new()
+	var box := BoxMesh.new()
+	box.size = size
+	box.subdivide_depth = cuts
+	tools[material].append_from(box, 0, Transform3D(Basis(), at))
+
+func _joined(tools: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for material: Material in tools:
+		tools[material].set_material(material)
+		tools[material].commit(mesh)
+	return mesh
+
+func _scenery_mesh(mesh: Mesh, parent: Node3D) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.position = at
 	node.extra_cull_margin = 14.0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
+	return node
 
 func _build_ground() -> void:
 	_surface("asphalt", ROAD_WIDTH, 0, 0, 3.6)
 	for side in [-1.0, 1.0]:
 		_surface("paver", 2.8, side * (ROAD_WIDTH / 2 + 1.4), 0.1, 2.4)
 		_surface("verge", 24, side * 18.4, 0.02, 6.0)
-		_box(Vector3(0.14, 0.012, LENGTH), Vector3(side * (ROAD_WIDTH / 2 - 0.25), 0.008, -55), _material(Color("f0b91c"), 0.55), self, 80)
+
+# Lane dashes, the yellow lines and the painted kerb. They repeat every SEGMENT, so one mesh
+# that slides forward and jumps back one length stands for the whole road.
+func _build_marks() -> void:
+	var tools := {}
+	var white := _material(Color("e9e6dc"), 0.55)
+	var dark := _material(Color("222328"), 0.7)
+	var yellow := _material(Color("f0b91c"), 0.55)
+	for side in [-1.0, 1.0]:
+		_add_box(tools, Vector3(0.14, 0.012, LENGTH), Vector3(side * (ROAD_WIDTH / 2 - 0.25), 0.008, -55), yellow, 80)
+		for i in SEGMENTS:
+			var z := -i * SEGMENT + SEGMENT * 2
+			_add_box(tools, Vector3(0.12, 0.012, 2.4), Vector3(side * 1.1, 0.008, z), white, 3)
+			for k in 4:
+				_add_box(tools, Vector3(0.3, 0.3, SEGMENT / 4), Vector3(side * (ROAD_WIDTH / 2 + 0.15), 0.06, z - SEGMENT / 2 + (k + 0.5) * SEGMENT / 4),
+					white if k % 2 == 0 else dark)
+	_marks = _scenery_mesh(_joined(tools), self)
 
 func _prop(scene: PackedScene, at: Vector3, turn: float, parent: Node3D) -> Node3D:
 	var node: Node3D = scene.instantiate()
 	node.position = at
 	node.rotation.y = turn
+	for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		# the street drops detail sooner than what you steer around
+		mesh.lod_bias = 0.25
+		# scenery shadows would draw the whole street twice
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	return node
 
-# Towers in two ranks behind the street on both sides, and the zone's landmark far ahead.
+# Towers behind the street on both sides, and the zone's landmark far ahead.
+# One instanced draw for each tower model. The first set of each moves, the second closes the road.
 func _build_skylines() -> void:
+	var moving := [[], [], []]
 	for row in FAR_ROWS:
 		for side in [-1.0, 1.0]:
-			for rank in 3:
-				var x: float = side * ([16.0, 26.0, 40.0][rank] + _rng.randf_range(0.0, 6.0))
-				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / 3
-				var node := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, z), _rng.randi_range(0, 3) * PI / 2, self)
+			for rank in FAR_RANKS:
+				var x: float = side * ([16.0, 30.0][rank] + _rng.randf_range(0.0, 8.0))
+				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / FAR_RANKS
+				var kind := _rng.randi_range(0, TOWERS.size() - 1)
+				var turn := _rng.randi_range(0, 3) * PI / 2
 				var girth := _rng.randf_range(0.65, 0.9) if rank == 0 else _rng.randf_range(0.85, 1.15)
-				node.scale = Vector3(girth, girth * _rng.randf_range(0.9, 1.2) * (1.0 + rank * 0.2), girth)
-				# too far off for its shadow to reach the road
-				for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_far.append(node)
+				var size := Vector3(girth, girth * _rng.randf_range(0.9, 1.2) * (1.0 + rank * 0.3), girth)
+				moving[kind].append(Transform3D(Basis(Vector3.UP, turn).scaled_local(size), Vector3(x, 0, z)))
 	# the city carries on past the end of the road, so there is never bare sky ahead
+	var still := [[], [], []]
 	for i in 13:
 		var x := (i - 6) * 7.5 + _rng.randf_range(-2.0, 2.0)
-		var end := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, -150.0 - _rng.randf_range(0.0, 30.0)), _rng.randi_range(0, 3) * PI / 2, self)
+		var at := Vector3(x, 0, -150.0 - _rng.randf_range(0.0, 30.0))
+		var kind := _rng.randi_range(0, TOWERS.size() - 1)
+		var turn := _rng.randi_range(0, 3) * PI / 2
 		var girth := _rng.randf_range(0.8, 1.1)
-		end.scale = Vector3(girth, girth * _rng.randf_range(0.6, 1.5), girth)
-		for mesh: GeometryInstance3D in end.find_children("*", "MeshInstance3D", true, false):
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var size := Vector3(girth, girth * _rng.randf_range(0.6, 1.5), girth)
+		still[kind].append(Transform3D(Basis(Vector3.UP, turn).scaled_local(size), at))
+	for kind in TOWERS.size():
+		_far.append(_instances(TOWERS[kind], moving[kind]))
+		_places.append(moving[kind])
+		_instances(TOWERS[kind], still[kind])
 	_landmark = _prop(ARCH, Vector3(0, 0, -112), 0, self)
 	_landmark.scale = Vector3.ONE * 1.6
+
+func _instances(scene: PackedScene, places: Array) -> MultiMeshInstance3D:
+	var model := scene.instantiate()
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	model.free()
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.extra_cull_margin = 14.0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
 
 const TUNNEL_LENGTH := 36.0
 
@@ -243,14 +301,16 @@ func _build_tunnel() -> void:
 	add_child(_tunnel)
 	var concrete := _material(Color("6c6f78"), 0.9)
 	var lamp := _material(Color("ffd98a"), 0.5)
+	var tools := {}
 	for side in [-1.0, 1.0]:
-		_box(Vector3(0.8, 5.0, TUNNEL_LENGTH), Vector3(side * 6.4, 2.5, 0), concrete, _tunnel, 24)
+		_add_box(tools, Vector3(0.8, 5.0, TUNNEL_LENGTH), Vector3(side * 6.4, 2.5, 0), concrete, 24)
 	# ribs with a light strip, open between them so the run stays readable
 	for i in 7:
 		var z := -TUNNEL_LENGTH / 2 + i * TUNNEL_LENGTH / 6
-		_box(Vector3(13.6, 0.7, 1.2), Vector3(0, 5.3, z), concrete, _tunnel)
+		_add_box(tools, Vector3(13.6, 0.7, 1.2), Vector3(0, 5.3, z), concrete)
 		for side in [-1.0, 1.0]:
-			_box(Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp, _tunnel)
+			_add_box(tools, Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp)
+	_scenery_mesh(_joined(tools), _tunnel)
 
 func set_tunnel(distance: float) -> void:
 	# the nearest district border that has not been left behind
@@ -271,14 +331,8 @@ func _fill(slice: Node3D) -> void:
 	var index: int = slice.get_meta("index")
 	# how far into the run this slice will be when it is reached
 	var narrow := is_gully(_travelled - slice.position.z)
-	var white := _material(Color("e9e6dc"), 0.55)
-	var dark := _material(Color("222328"), 0.7)
 	for side in [-1.0, 1.0]:
 		var facing := 0.0 if side < 0 else PI
-		_box(Vector3(0.12, 0.012, 2.4), Vector3(side * 1.1, 0.008, 0), white, slice, 3)
-		for k in 4:
-			_box(Vector3(0.3, 0.3, SEGMENT / 4), Vector3(side * (ROAD_WIDTH / 2 + 0.15), 0.06, -SEGMENT / 2 + (k + 0.5) * SEGMENT / 4),
-				white if k % 2 == 0 else dark, slice)
 		var homes: Array = HOMES[zone]
 		_prop(homes[_rng.randi_range(0, homes.size() - 1)],
 			Vector3(side * (_rng.randf_range(6.6, 6.9) if narrow else _rng.randf_range(8.8, 9.8)), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
@@ -294,10 +348,8 @@ func _fill(slice: Node3D) -> void:
 				_prop(LAMP, Vector3(side * 4.4, 0.1, 0), facing, slice)
 			2:
 				_prop(STALL, Vector3(side * 5.5, 0.1, 0), facing, slice)
-				_prop(SCOOTER, Vector3(side * 4.5, 0.1, 2.2), _rng.randf_range(-0.4, 0.4), slice)
 			4:
 				_prop(LAMP, Vector3(side * 4.4, 0.1, 0), facing, slice)
-				_prop(MILESTONE, Vector3(side * 4.3, 0.1, 2.4), 0, slice)
 			5:
 				_sign(Vector3(side * 6.0, 0.1, 0), SIGNS[zone][_rng.randi_range(0, 2)], slice)
 
@@ -306,11 +358,27 @@ func _fill(slice: Node3D) -> void:
 
 # Washing lines and paper bunting strung across a gully.
 func _festoon(slice: Node3D) -> void:
-	var cord := _material(Color("22232a"), 0.8)
-	var at := _rng.randf_range(-2.0, 2.0)
-	_box(Vector3(12.6, 0.03, 0.03), Vector3(0, 5.6, at), cord, slice, 16)
-	for i in 15:
-		_box(Vector3(0.3, 0.4, 0.02), Vector3(-5.6 + i * 0.8, 5.38, at), _material(BUNTING[_rng.randi_range(0, 3)], 0.8), slice)
+	var node := _scenery_mesh(_festoons[_rng.randi_range(0, _festoons.size() - 1)], slice)
+	node.position.z = _rng.randf_range(-2.0, 2.0)
+
+func _build_festoons() -> void:
+	for variant in 4:
+		var tools := {}
+		# Look.merge folds the colours into the vertices: one draw call a line
+		_add_box(tools, Vector3(12.6, 0.03, 0.03), Vector3(0, 5.6, 0), _plain(Color("22232a")), 16)
+		for i in 15:
+			_add_box(tools, Vector3(0.3, 0.4, 0.02), Vector3(-5.6 + i * 0.8, 5.38, 0), _plain(BUNTING[_rng.randi_range(0, 3)]))
+		var mesh := _joined(tools)
+		Look.merge(mesh)
+		_festoons.append(mesh)
+
+func _plain(colour: Color) -> StandardMaterial3D:
+	if not _plains.has(colour):
+		var source := StandardMaterial3D.new()
+		source.albedo_color = colour
+		source.roughness = 0.8
+		_plains[colour] = source
+	return _plains[colour]
 
 # In the middle of every district the road runs through old lanes.
 static func is_gully(distance: float) -> bool:
@@ -357,6 +425,9 @@ func _build_rain() -> void:
 	_rain.position = Vector3(0, 11, -13)
 	_rain.emitting = false
 	add_child(_rain)
+
+func set_shadows(on: bool) -> void:
+	_sun.shadow_enabled = on
 
 func set_rain(on: bool) -> void:
 	_raining = on
@@ -418,6 +489,9 @@ func reset() -> void:
 	set_rain(false)
 	_travelled = 0.0
 	_was = 0.0
+	if _marks:
+		_marks.position.z = 0.0
+		_marks.reset_physics_interpolation()
 	set_zone(0)
 	if _tunnel:
 		_tunnel.visible = false
@@ -443,11 +517,19 @@ func scroll(step: float) -> void:
 	_travelled += step
 	var curve := CURVE * sin(_travelled / 130.0)
 	var wrapped: Array[Node3D] = []
-	for tower in _far:
-		tower.position.z += step * FAR_PACE
-		if tower.position.z > 20.0:
-			tower.position.z -= FAR_STEP * FAR_ROWS
-			wrapped.append(tower)
+	for kind in _far.size():
+		var towers := _far[kind]
+		towers.position.z += step * FAR_PACE
+		for i in _places[kind].size():
+			var at: Transform3D = _places[kind][i]
+			if towers.position.z + at.origin.z > 20.0:
+				at.origin.z -= FAR_STEP * FAR_ROWS
+				_places[kind][i] = at
+				towers.multimesh.set_instance_transform(i, at)
+	_marks.position.z = fposmod(_travelled, SEGMENT)
+	# jumped back one length: it must not be drawn sliding there
+	if fposmod(_travelled - step, SEGMENT) > _marks.position.z:
+		wrapped.append(_marks)
 	for slice in _slices:
 		slice.position.z += step
 		if slice.position.z > 3 * SEGMENT:
