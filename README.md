@@ -32,7 +32,7 @@ The game sets the speed; you only steer and jump. At a red light, be in the gree
 
 **Get away:** keep running clean and the police fall behind.
 
-**Get caught:** swipe off the road twice while the police are close. Hitting a vehicle or a shut rail gate ends the run. A barricade damages you; hit a second before the 12 s repair and the run ends. Potholes and cones only slow you. A shield or nitro protects you.
+**Get caught:** swipe off the road twice while the police are close, or fill your damage bar. Potholes, barricades and ramming smaller vehicles damage you; it heals with coins and time. Hitting a vehicle your size or bigger, or a shut rail gate, ends the run. A shield or nitro protects you from hits, and nitro from potholes.
 
 **Pick a ride:** auto, e-rickshaw, car or bike. Each has one strength and one weakness, its own engine sound, and gets better the more you drive it. Unlock them with coins or a long run.
 

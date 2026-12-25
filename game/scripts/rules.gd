@@ -43,8 +43,13 @@ const OBSTACLES := {
 	# a car carrier with its ramp down: drive up it and ride the deck
 	"carrier": {"half": 4.5, "top": 9.0},
 }
-# Cones and potholes only slow you. A barricade damages the vehicle, and a second one wrecks it.
-# Anything on wheels ends the run.
+# Potholes, barricades and smaller vehicles wear the vehicle down; at FULL it stops and the police have you.
+# A vehicle your size or bigger ends the run at once. Cones only slow you.
+const WEAR := {"cone": 0, "pothole": 25, "barricade": 40}
+const RAM_WEAR := 50
+const FULL := 100
+# traffic by size; anything not listed cannot be rammed
+const SIZE := {"bike": 1, "rickshaw": 2, "erickshaw": 2, "car": 3, "taxi": 3, "police": 3, "vip": 3, "truck": 4}
 const SOFT: Array[String] = ["cone", "pothole"]
 const BREAKABLE: Array[String] = ["barricade"]
 const RAMP_LENGTH := 4.0
@@ -66,6 +71,12 @@ const TWO_BLOCKED_CHANCE := 0.35
 const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "taxi", "car", "rickshaw", "erickshaw", "bike"]
 # In the basti the road is broken and traffic is thin: mostly potholes, small vehicles, rarely two lanes at once.
 const BASTI: Array[String] = ["pothole", "pothole", "pothole", "pothole", "pothole", "pothole", "barricade", "rickshaw", "erickshaw", "bike"]
+
+# What hitting `kind` does to a vehicle of this size: its wear, or FULL when the run ends at once.
+static func wear(kind: String, size: int) -> int:
+	if kind in WEAR:
+		return WEAR[kind]
+	return RAM_WEAR if SIZE.get(kind, FULL) < size else FULL
 
 static func time_of_day(seconds: float) -> String:
 	var t := fposmod(seconds, CYCLE)
