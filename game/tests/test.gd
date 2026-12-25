@@ -390,6 +390,18 @@ func _test_chase(game: Node) -> void:
 	game.audio.set_night(1.0)
 	game.go_home()
 	check(game.audio.players["night"].volume_db < -50.0, "no crickets on the home screen")
+	game.play()
+	game.pause()
+	var goal_words: String = game.mission_lines()[0][0]
+	check(game.hud.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == goal_words), "the pause screen lists the missions")
+	game.go_home()
+	game.play()
+	game.start_event("bonus")
+	game.event_left -= 1.0
+	check(game.event_part() < 1.0, "the bonus road timer moves from the first second")
+	game.run_coins = 5
+	check(game._fine(20) == 5 and game._fine(20) == 0, "a fine says what it really took")
+	game.go_home()
 	var goals := {}
 	var tiers := {}
 	var reached: Array = game.Missions.check({"metres": 700, "coins": 5}, tiers, goals)
