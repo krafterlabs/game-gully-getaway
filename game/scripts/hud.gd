@@ -547,7 +547,7 @@ func show_crash(distance: int, best: int, coins: int, rank: int, caught := false
 	_screen.modulate.a = 0.0
 	# the wreck gets a moment before the panel covers it
 	var fade := again.create_tween()
-	fade.tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(0.6)
+	fade.tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(1.1)
 	fade.tween_callback(func() -> void:
 		again.disabled = false
 		if more:

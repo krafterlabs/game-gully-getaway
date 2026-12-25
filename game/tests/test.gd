@@ -12,6 +12,7 @@ func check(ok: bool, what: String) -> void:
 func _initialize() -> void:
 	_test_rules()
 	_test_models()
+	_test_motion()
 	_test_traffic()
 	for script in ["main", "track", "world", "hud"]:
 		var loaded: GDScript = load("res://scripts/%s.gd" % script)
@@ -38,6 +39,31 @@ func _test_models() -> void:
 		# one matte surface, plus clear-coated paint if the model has any
 		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
 		drawn.free()
+
+# Squash, sway and the driver.
+func _test_motion() -> void:
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	check(vehicles.squash(0.0) < 0.9 and absf(vehicles.squash(1.0) - 1.0) < 0.001, "a landing squashes, then settles")
+	var ends := []
+	for fps: int in [20, 60]:
+		var sway := Vector2.ZERO
+		var peak := 0.0
+		for i in fps:
+			sway = vehicles.spring(sway, 0.2, 1.0 / fps)
+			peak = maxf(peak, sway.x)
+		check(peak > 0.21 and peak < 0.25, "the lean overshoots a little at %d fps (%.3f)" % [fps, peak])
+		ends.append(sway.x)
+	check(absf(ends[0] - ends[1]) < 0.001, "the lean settles the same at any frame rate")
+	check(vehicles.topple(0.0) == 0.0 and vehicles.topple(0.6) == 1.0 and is_equal_approx(vehicles.topple(1.0), 1.0), "a wreck ends on its side")
+	for name: String in ["Auto", "E-rickshaw", "Bike"]:
+		var body: Node3D = vehicles.ALL[name]["scene"].instantiate()
+		var head: Node3D = body.find_child("head", true, false)
+		var home := head.position
+		for i in 20:
+			vehicles.drive(body, 10.0, i / 60.0)
+		var torso: Node3D = body.find_child("torso", true, false)
+		check(torso != null and torso.rotation.z < -0.05 and head.position.x > home.x, name + " driver leans into the turn, head and all")
+		body.free()
 
 # Traffic drives at its lane's pace, and whatever arrives together still leaves a lane open.
 func _test_traffic() -> void:
@@ -190,7 +216,8 @@ func _test_game() -> void:
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
 	game._physics_process(game.CRASH_TIME)
-	check(is_zero_approx(game.car.position.y) and game._camera.h_offset == 0.0, "the wreck and the shake settle")
+	var flank: float = game.Vehicles.ALL[game.vehicle]["flank"]
+	check(absf(game.car.rotation.z) > 1.2 and is_equal_approx(game.car.position.y, flank * absf(sin(game.car.rotation.z))) and game._camera.h_offset == 0.0, "the wreck lies on its side and the shake settles")
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
 	game.go_home()
@@ -353,8 +380,10 @@ func _test_chase(game: Node) -> void:
 		game.chase.tick(0.02)
 	game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
 	check(game.state == game.State.RUNNING and not game.caught, "potholes and cones only slow you")
-	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	var broken: Node3D = game.track._place("barricade", game.car.position, game.track.obstacles)
+	game._on_hit(broken)
 	check(game.state == game.State.RUNNING and game.damaged, "the first barricade only damages")
+	check(not broken.visible, "and breaks into planks")
 	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
 	check(game.state == game.State.CRASHED, "the second wrecks")
 	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]

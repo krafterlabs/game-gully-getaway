@@ -96,10 +96,10 @@ Found by a second agent's review of the code. Each needs a test that fails first
 
 ## Step 5. Look, motion and sound
 
-- [ ] Vehicle models: rounder shapes, better paint, moving drivers
+- [x] Vehicle models: rounder shapes, better paint, moving drivers
 - [x] One look per district
-- [ ] Crash: debris, smoke, camera hit, vehicle settles on its side
-- [ ] Jump, landing, lane lean and barricade break animations
+- [x] Crash: debris, smoke, camera hit, vehicle settles on its side
+- [x] Jump, landing, lane lean and barricade break animations
 - [x] Longer view ahead without pop-in
 - [x] Engine sound per vehicle, layered city and night sound, better coin and crash sounds
 - [ ] Done when: before and after screenshots; frame rate holds

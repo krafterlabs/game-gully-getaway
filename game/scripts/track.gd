@@ -143,6 +143,11 @@ func warm_up(into: Node3D) -> void:
 	into.add_child(_gate())
 	_dress(into, 1)
 	Vehicles.add_headlights(into)
+	var rail := MeshInstance3D.new()
+	var bar := BoxMesh.new()
+	bar.material = _flat("6b6f78")
+	rail.mesh = bar
+	into.add_child(rail)
 
 # A level crossing: gates and a goods train shut two lanes, the lane at one edge stays open.
 func _build_crossing() -> void:
@@ -344,6 +349,7 @@ func _animate(node: Node3D, kind: String, delta: float, before: float) -> void:
 	if kind in Rules.TRAFFIC:
 		# the engine shakes the body, so it reads as running even from behind
 		node.position.y = 0.025 * absf(sin(clock * 14.0 + node.position.x * 7.0))
+		Vehicles.drive(node, 0.0, clock + node.position.x)
 	if kind in ["police", "vip"] and before < -45.0 and z >= -45.0:
 		sound_wanted.emit("siren")
 	elif kind == "truck" and before < -22.0 and z >= -22.0:
