@@ -14,4 +14,4 @@ updatedAt: 2026-12-25
 - [ ] Online scoreboard (needs a backend)
 - [ ] Build a trimmed Godot export template (no Vulkan, no unused modules) to shrink the APK further
 - [ ] Script encryption (needs the trimmed template and a key; see `roadmap.md`, "Left open")
-- [ ] Fixed 60 Hz logic with interpolation, checked on a phone
+- [ ] Check on a phone: motion is smooth on 60 and 120 Hz screens, and nothing stutters on first sight

@@ -21,8 +21,7 @@ The owner asked for it all in one pull request ([#8](https://github.com/krafterl
 
 ## Left open
 
-- Fixed 60 Hz logic with interpolation: movement already gives the same result at 20 and 60 fps; interpolation needs a phone to check.
-- Materials drawn once at load: needs a phone to show whether anything stutters.
+- Smooth drawing between ticks and the warm-up at load are built; both still need a check on a phone.
 - Rail gate crossing: players cannot stop any more, so there is nothing to hold for.
 - Trimmed engine in CI, and with it encryption; encryption also needs a key kept as a CI secret, which `.claude/rules/security.md` rules out today.
 - Frame rate, touch gestures and notification pause on a real phone.
@@ -59,8 +58,8 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Cap the real speed, vehicle and nitro included, at 28 m/s
 - [x] At least 0.9 s to react to anything, on every vehicle
 - [x] A test that every row can be reached from the one before, per vehicle, in rain too
-- [ ] Game logic at a fixed 60 Hz, with interpolation so it stays smooth
-- [ ] Draw every material once at load, so nothing stutters on first sight
+- [x] Game logic at a fixed 60 Hz, with interpolation so it stays smooth
+- [x] Draw every material once at load, so nothing stutters on first sight
 - [x] Hit boxes fitted to each model
 - [ ] Done when: tests give the same result at 20 and 60 fps; 95% of frames under 18 ms on the test phone
 

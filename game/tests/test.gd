@@ -127,7 +127,16 @@ func _test_game() -> void:
 	var game: Node = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	var warmed := {}
+	_materials(game, warmed, true)
+	check(game.has_node("WarmUp"), "one of everything is drawn at load")
 	check(game.state == game.State.HOME, "starts at home")
+	for i in 10:
+		await process_frame
+	check(not game.has_node("WarmUp"), "and cleared away")
+	_test_fixed_step(game)
+	_test_warm_up(game, warmed)
+	game.go_home()
 	game.next_vehicle(1)
 	check(game.vehicle == "E-rickshaw", "vehicle can be changed")
 	game.play()
@@ -180,7 +189,7 @@ func _test_game() -> void:
 	game.distance = 100.0
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
-	game._process(game.CRASH_TIME)
+	game._physics_process(game.CRASH_TIME)
 	check(is_zero_approx(game.car.position.y) and game._camera.h_offset == 0.0, "the wreck and the shake settle")
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
@@ -237,7 +246,7 @@ func _test_game() -> void:
 	game.play()
 	game.boosts.start("nitro")
 	game.boosts.left["nitro"] = 0.001
-	game._process(0.05)
+	game._physics_process(0.05)
 	check(game.safe_left > 0.5, "grace after nitro")
 	var second := InputEventScreenDrag.new()
 	second.index = 1
@@ -247,6 +256,75 @@ func _test_game() -> void:
 	check(game.lane == lane, "a second finger does not steer")
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+# Rules move on 60 Hz ticks only; the engine draws between them, except across a jump.
+func _test_fixed_step(game: Node) -> void:
+	check(Engine.physics_ticks_per_second == 60 and root.get_tree().physics_interpolation, "60 Hz ticks, drawn smoothly")
+	game.play()
+	game.propagate_call("_process", [0.5])
+	check(game.distance == 0.0, "a frame alone moves nothing")
+	game._physics_process(1.0 / 60.0)
+	check(game.distance > 0.0, "a tick drives")
+	game.world._physics_process(0.0)
+	var from: float = game.world.travel_at(0.0)
+	game.world.scroll(1.0)
+	check(is_equal_approx(game.world.travel_at(0.5), from + 0.5), "the road is drawn between ticks")
+	# told only when a jump is to be drawn as a jump
+	var script := GDScript.new()
+	script.source_code = "extends Node3D\nvar resets := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_RESET_PHYSICS_INTERPOLATION:\n\t\tresets += 1\n"
+	script.reload()
+	var probe: Node3D = script.new()
+	game.add_child(probe)
+	var jumps := {"a new run": game.play, "the home screen": game.go_home, "a continued run": func() -> void:
+		game.play()
+		game.total_coins = game.REVIVE_COST
+		game.crash()
+		probe.resets = 0
+		game.revive()}
+	for jump: String in jumps:
+		probe.resets = 0
+		jumps[jump].call()
+		check(probe.resets > 0, jump + " does not smear")
+	probe.free()
+
+# Every material on the meshes under a node; shown_only skips hidden ones.
+func _materials(node: Node, into: Dictionary, shown_only := false) -> void:
+	if shown_only and node is Node3D and not node.visible:
+		return
+	var mesh: Mesh = null
+	if node is MeshInstance3D or node is CPUParticles3D:
+		mesh = node.mesh
+	elif node is GPUParticles3D:
+		mesh = node.draw_pass_1
+		into[node.process_material] = true
+	if mesh:
+		for i in mesh.get_surface_count():
+			into[mesh.surface_get_material(i)] = true
+	for child in node.get_children():
+		_materials(child, into, shown_only)
+
+# Nothing a run can show may be a material the warm-up missed.
+func _test_warm_up(game: Node, warmed: Dictionary) -> void:
+	var used := {}
+	game.play()
+	for name: String in Rules.EVENTS:
+		game.track.clear()
+		game.start_event(name)
+		for i in 20:
+			game.track.spawn_row(-40.0 - i * 10.0, name)
+		_materials(game.track, used)
+	game._damage()
+	game._on_coin()
+	game.crash()
+	game.world.set_tunnel(Rules.ZONE_LENGTH)
+	for zone in Rules.ZONES.size():
+		game.world.set_zone(zone)
+		for i in 40:
+			game.world.scroll(game.world.SEGMENT)
+			_materials(game.world, used)
+	_materials(game, used)
+	var missed := used.keys().filter(func(m: Material) -> bool: return not warmed.has(m))
+	check(missed.is_empty(), "%d materials are first seen mid-run" % missed.size())
 
 # Swiping off the road, the police and mastery.
 func _test_chase(game: Node) -> void:
@@ -258,13 +336,13 @@ func _test_chase(game: Node) -> void:
 	game.move(1)
 	check(game.lane == 2 and game.state == game.State.RUNNING and game.chase.pace() < 1.0, "swiping off the road stumbles")
 	for i in 60:
-		game._process(0.02)
+		game._physics_process(0.02)
 		game.track.clear()
 	check(game.police.visible and game.police.position.z < game.POLICE_FAR_Z, "the police close in")
 	game.move(1)
 	check(game.state == game.State.CRASHED and game.caught, "twice gets you busted")
 	for i in 100:
-		game._process(0.02)
+		game._physics_process(0.02)
 	check(absf(game.police.position.z - 1.0) < 0.1, "they pull up alongside")
 	check(game.mileage.get(game.vehicle, 0) > 0, "the run counts toward mastery")
 	game.play()

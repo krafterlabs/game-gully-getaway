@@ -110,6 +110,8 @@ func _ready() -> void:
 	_load()
 	for node in [world, track, audio, hud]:
 		add_child(node)
+	# the screens animate every frame, not every tick
+	hud.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	audio.apply_switches()
 	for name: String in Vehicles.ALL:
 		Look.apply(Vehicles.ALL[name]["scene"])
@@ -121,6 +123,8 @@ func _ready() -> void:
 	_camera.fov = 42
 	add_child(_camera)
 	_build_sparks()
+	_build_smoke()
+	_build_debris()
 	_build_police()
 	_set_vehicle(vehicle)
 	hud.play_pressed.connect(play)
@@ -142,6 +146,38 @@ func _ready() -> void:
 	track.signal_passed.connect(_on_signal)
 	_tell_hud_switches()
 	go_home()
+	_warm_up()
+
+# Draws one of everything behind a cover, so no shader compiles in the middle of a run.
+func _warm_up() -> void:
+	var all := Node3D.new()
+	all.name = "WarmUp"
+	all.position = Vector3(0, 0, -10)
+	add_child(all)
+	var cover := CanvasLayer.new()
+	cover.layer = 100
+	var blank := ColorRect.new()
+	blank.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+	blank.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(blank)
+	all.add_child(cover)
+	world.warm_up(all)
+	track.warm_up(all)
+	for particles: CPUParticles3D in [_sparks, _smoke, _debris]:
+		var copy: CPUParticles3D = particles.duplicate()
+		all.add_child(copy)
+		copy.position = Vector3.ZERO
+		copy.emitting = true
+	var lamp := OmniLight3D.new()
+	lamp.position.y = 2.0
+	lamp.omni_range = 12.0
+	all.add_child(lamp)
+	# a lamp nearby needs its own variant of each shader, so draw with it and without
+	for lit: bool in [true, false]:
+		lamp.visible = lit
+		for i in 3:
+			await get_tree().process_frame
+	all.queue_free()
 
 func _load() -> void:
 	var cfg := ConfigFile.new()
@@ -200,6 +236,7 @@ func _set_vehicle(name: String) -> void:
 	add_child(car)
 	if state == State.HOME:
 		car.position.z = HOME_Z
+	car.reset_physics_interpolation()
 
 func next_vehicle(step: int) -> void:
 	if state != State.HOME:
@@ -320,6 +357,8 @@ func go_home() -> void:
 	audio.stop("engine")
 	audio.stop("music")
 	car.position.z = HOME_Z
+	# a jump across the map, not a drive: draw nothing in between
+	reset_physics_interpolation()
 	page = "home"
 	_refresh()
 
@@ -349,6 +388,8 @@ func _stop_sounds() -> void:
 
 func _run() -> void:
 	state = State.RUNNING
+	# a new or continued run moves things in one jump
+	reset_physics_interpolation()
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.show_run()
 
@@ -487,7 +528,7 @@ func _unhandled_input(input: InputEvent) -> void:
 			else:
 				slam()
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	clock += delta
 	if state == State.HOME:
 		world.scroll(4.0 * delta)
@@ -729,6 +770,7 @@ func _on_coin() -> void:
 	_add_coins((multiplier + (1 if vehicle == "Bike" else 0)) * (2 if boosts.has("double") else 1))
 	audio.coin(multiplier)
 	_sparks.position = car.position + Vector3(0, 1.0, 0)
+	_sparks.reset_physics_interpolation()
 	_sparks.restart()
 
 func _on_boost(kind: String) -> void:
@@ -778,11 +820,11 @@ func _damage() -> void:
 	chase.slow()
 	audio.play("crash")
 	hud.toast("Damaged! Do not hit another")
-	if not _smoke:
-		_smoke = _build_smoke()
+	_smoke.position = car.position + Vector3(0, 1.0, 0.8)
+	_smoke.reset_physics_interpolation()
 	_smoke.emitting = true
 
-func _build_smoke() -> CPUParticles3D:
+func _build_smoke() -> void:
 	var puff := SphereMesh.new()
 	puff.radius = 0.14
 	puff.height = 0.28
@@ -793,6 +835,7 @@ func _build_smoke() -> CPUParticles3D:
 	grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	puff.material = grey
 	var smoke := CPUParticles3D.new()
+	smoke.emitting = false
 	smoke.mesh = puff
 	smoke.amount = 10
 	smoke.lifetime = 0.8
@@ -803,7 +846,7 @@ func _build_smoke() -> CPUParticles3D:
 	smoke.initial_velocity_max = 2.0
 	smoke.position = Vector3(0, 1.0, 0.8)
 	add_child(smoke)
-	return smoke
+	_smoke = smoke
 
 func crash(kind := "truck") -> void:
 	if state != State.RUNNING:
@@ -858,29 +901,31 @@ func revive() -> void:
 
 # Bits of the wreck thrown into the air.
 func _burst() -> void:
-	if not _debris:
-		var chip := BoxMesh.new()
-		chip.size = Vector3(0.16, 0.06, 0.12)
-		var dark := StandardMaterial3D.new()
-		dark.albedo_color = Color("2b2d33")
-		chip.material = dark
-		_debris = CPUParticles3D.new()
-		_debris.mesh = chip
-		_debris.emitting = false
-		_debris.one_shot = true
-		_debris.explosiveness = 1.0
-		_debris.amount = 24
-		_debris.lifetime = 1.1
-		_debris.direction = Vector3(0, 1, -0.4)
-		_debris.spread = 60.0
-		_debris.initial_velocity_min = 3.0
-		_debris.initial_velocity_max = 8.0
-		_debris.angle_max = 360.0
-		_debris.scale_amount_min = 0.6
-		_debris.scale_amount_max = 2.0
-		add_child(_debris)
 	_debris.position = car.position + Vector3(0, 0.8, -0.6)
+	_debris.reset_physics_interpolation()
 	_debris.restart()
+
+func _build_debris() -> void:
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.16, 0.06, 0.12)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("2b2d33")
+	chip.material = dark
+	_debris = CPUParticles3D.new()
+	_debris.mesh = chip
+	_debris.emitting = false
+	_debris.one_shot = true
+	_debris.explosiveness = 1.0
+	_debris.amount = 24
+	_debris.lifetime = 1.1
+	_debris.direction = Vector3(0, 1, -0.4)
+	_debris.spread = 60.0
+	_debris.initial_velocity_min = 3.0
+	_debris.initial_velocity_max = 8.0
+	_debris.angle_max = 360.0
+	_debris.scale_amount_min = 0.6
+	_debris.scale_amount_max = 2.0
+	add_child(_debris)
 
 func _check_missions() -> void:
 	progress["metres"] = int(distance)

@@ -35,6 +35,12 @@ window/vsync/vsync_mode=1
 
 pointing/emulate_touch_from_mouse=true
 
+[physics]
+
+; rules run at a fixed 60 Hz; the engine draws between two ticks
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

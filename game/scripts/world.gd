@@ -30,6 +30,7 @@ const FAR_STEP := 12.0
 const FAR_ROWS := 16
 const ARCH := preload("res://models/arch.glb")
 const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
+const BUNTING := [Color("e8407a"), Color("ffbe0b"), Color("2a9d8f"), Color("f4f1e8")]
 const SKY := preload("res://shaders/sky.gdshader")
 const CURVE := 0.0016
 const SUN_ENERGY := 1.15
@@ -55,9 +56,13 @@ var _rain: GPUParticles3D
 var _materials := {}
 var _boxes := {}
 var _travelled := 0.0
+# where the last tick started, to draw the road between two ticks
+var _was := 0.0
 
 func _ready() -> void:
 	_rng.seed = 11
+	# runs before main scrolls, so a paused road stays still
+	process_physics_priority = -1
 	for set_: Array in HOMES:
 		for scene: PackedScene in set_:
 			Look.apply(scene)
@@ -67,6 +72,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_skylines()
 	_build_rain()
+	_build_tunnel()
 	for i in SEGMENTS:
 		var slice := Node3D.new()
 		slice.position.z = -i * SEGMENT + SEGMENT * 2
@@ -117,6 +123,26 @@ func _sky_and_light() -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun.directional_shadow_max_distance = 45.0
 	add_child(_sun)
+
+# One of each thing the road can show, for the warm-up at load.
+func warm_up(into: Node3D) -> void:
+	var scenes: Array = TREES + [LAMP, STALL, SCOOTER, MILESTONE, ARCH] + TOWERS
+	for set_: Array in HOMES:
+		scenes += set_
+	for scene: PackedScene in scenes:
+		_prop(scene, Vector3.ZERO, 0.0, into)
+	_sign(Vector3.ZERO, SIGNS[0][0], into)
+	_labels.pop_back()
+	var tunnel: Node3D = _tunnel.duplicate()
+	tunnel.position = Vector3.ZERO
+	tunnel.visible = true
+	into.add_child(tunnel)
+	for colour: Color in BUNTING + [Color("22232a")]:
+		_box(Vector3.ONE * 0.1, Vector3.ZERO, _material(colour, 0.8), into)
+	var rain: GPUParticles3D = _rain.duplicate()
+	rain.position = Vector3.UP
+	rain.emitting = true
+	into.add_child(rain)
 
 # Cached: scenery is rebuilt all the time, and Look keeps every material it converts.
 func _material(color: Color, rough := 0.9) -> ShaderMaterial:
@@ -211,23 +237,29 @@ func _build_skylines() -> void:
 const TUNNEL_LENGTH := 36.0
 
 # The way from one district into the next is through a lit tunnel.
-func set_tunnel(distance: float) -> void:
-	if not _tunnel:
-		_tunnel = Node3D.new()
-		add_child(_tunnel)
-		var concrete := _material(Color("6c6f78"), 0.9)
-		var lamp := _material(Color("ffd98a"), 0.5)
+func _build_tunnel() -> void:
+	_tunnel = Node3D.new()
+	_tunnel.visible = false
+	add_child(_tunnel)
+	var concrete := _material(Color("6c6f78"), 0.9)
+	var lamp := _material(Color("ffd98a"), 0.5)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.8, 5.0, TUNNEL_LENGTH), Vector3(side * 6.4, 2.5, 0), concrete, _tunnel, 24)
+	# ribs with a light strip, open between them so the run stays readable
+	for i in 7:
+		var z := -TUNNEL_LENGTH / 2 + i * TUNNEL_LENGTH / 6
+		_box(Vector3(13.6, 0.7, 1.2), Vector3(0, 5.3, z), concrete, _tunnel)
 		for side in [-1.0, 1.0]:
-			_box(Vector3(0.8, 5.0, TUNNEL_LENGTH), Vector3(side * 6.4, 2.5, 0), concrete, _tunnel, 24)
-		# ribs with a light strip, open between them so the run stays readable
-		for i in 7:
-			var z := -TUNNEL_LENGTH / 2 + i * TUNNEL_LENGTH / 6
-			_box(Vector3(13.6, 0.7, 1.2), Vector3(0, 5.3, z), concrete, _tunnel)
-			for side in [-1.0, 1.0]:
-				_box(Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp, _tunnel)
+			_box(Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp, _tunnel)
+
+func set_tunnel(distance: float) -> void:
 	# the nearest district border that has not been left behind
 	var border := ceilf((distance - TUNNEL_LENGTH) / Rules.ZONE_LENGTH) * Rules.ZONE_LENGTH
-	_tunnel.position.z = distance - maxf(border, Rules.ZONE_LENGTH)
+	var z := distance - maxf(border, Rules.ZONE_LENGTH)
+	var moved_on := absf(z - _tunnel.position.z) > TUNNEL_LENGTH
+	_tunnel.position.z = z
+	if moved_on:
+		_tunnel.reset_physics_interpolation()
 	_tunnel.visible = _tunnel.position.z > -120.0
 
 # One slice of road: lane dashes, painted kerb, and things beside it.
@@ -275,11 +307,10 @@ func _fill(slice: Node3D) -> void:
 # Washing lines and paper bunting strung across a gully.
 func _festoon(slice: Node3D) -> void:
 	var cord := _material(Color("22232a"), 0.8)
-	var colours := [Color("e8407a"), Color("ffbe0b"), Color("2a9d8f"), Color("f4f1e8")]
 	var at := _rng.randf_range(-2.0, 2.0)
 	_box(Vector3(12.6, 0.03, 0.03), Vector3(0, 5.6, at), cord, slice, 16)
 	for i in 15:
-		_box(Vector3(0.3, 0.4, 0.02), Vector3(-5.6 + i * 0.8, 5.38, at), _material(colours[_rng.randi_range(0, 3)], 0.8), slice)
+		_box(Vector3(0.3, 0.4, 0.02), Vector3(-5.6 + i * 0.8, 5.38, at), _material(BUNTING[_rng.randi_range(0, 3)], 0.8), slice)
 
 # In the middle of every district the road runs through old lanes.
 static func is_gully(distance: float) -> bool:
@@ -386,32 +417,49 @@ func reset() -> void:
 	_bonus = false
 	set_rain(false)
 	_travelled = 0.0
+	_was = 0.0
 	set_zone(0)
 	if _tunnel:
 		_tunnel.visible = false
 	for slice in _slices:
 		_fill(slice)
 
+func _physics_process(_delta: float) -> void:
+	_was = _travelled
+
+# Metres driven at this fraction of the way from the last tick to the next.
+func travel_at(fraction: float) -> float:
+	return lerpf(_was, _travelled, fraction)
+
+# The engine draws nodes between ticks, but not shader values: the road follows here.
+func _process(_delta: float) -> void:
+	var travel := travel_at(Engine.get_physics_interpolation_fraction())
+	RenderingServer.global_shader_parameter_set("road_curve", CURVE * sin(travel / 130.0))
+	RenderingServer.global_shader_parameter_set("road_travel", travel)
+	for material: ShaderMaterial in _ground:
+		material.set_shader_parameter("scroll", fposmod(-travel / _ground[material], 1.0))
+
 func scroll(step: float) -> void:
 	_travelled += step
 	var curve := CURVE * sin(_travelled / 130.0)
-	RenderingServer.global_shader_parameter_set("road_curve", curve)
-	RenderingServer.global_shader_parameter_set("road_travel", _travelled)
-	for material: ShaderMaterial in _ground:
-		var now: float = material.get_shader_parameter("scroll") if material.get_shader_parameter("scroll") != null else 0.0
-		material.set_shader_parameter("scroll", fposmod(now - step / _ground[material], 1.0))
+	var wrapped: Array[Node3D] = []
 	for tower in _far:
 		tower.position.z += step * FAR_PACE
 		if tower.position.z > 20.0:
 			tower.position.z -= FAR_STEP * FAR_ROWS
+			wrapped.append(tower)
 	for slice in _slices:
 		slice.position.z += step
 		if slice.position.z > 3 * SEGMENT:
 			slice.position.z -= SEGMENT * SEGMENTS
 			_fill(slice)
+			wrapped.append(slice)
 	# text is not drawn by the bend shader, so it is moved to match
 	for label in _labels:
 		var board: Node3D = label.get_parent()
 		var ahead := clampf(board.global_position.z, -BEND_REACH, 0.0)
 		label.global_position.x = board.global_position.x + curve * ahead * ahead
 		label.global_position.z = board.global_position.z + 0.1
+	# recycled to the far end: it must not be drawn flying there
+	for node in wrapped:
+		node.reset_physics_interpolation()

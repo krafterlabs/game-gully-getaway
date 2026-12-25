@@ -34,6 +34,7 @@ var signals_ahead: Array[Node3D] = []
 var green_lane := 1
 # made once, because Look keeps every material it converts
 var _paint := {}
+var _ring: TorusMesh
 var next_row := FIRST_ROW
 var rows := 0
 var clock := 0.0
@@ -75,20 +76,7 @@ func start_event(event: String) -> void:
 	if event == "diversion":
 		closed_lane = 0 if rng.randf() < 0.5 else 2
 	elif event == "portal":
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.95
-		torus.outer_radius = 1.25
-		var light := StandardMaterial3D.new()
-		light.albedo_color = Color("b36bff")
-		light.emission_enabled = true
-		light.emission = Color("8a3cff")
-		light.emission_energy_multiplier = 2.0
-		torus.material = light
-		ring.mesh = torus
-		ring.rotation.x = PI / 2
-		var gate := Node3D.new()
-		gate.add_child(ring)
+		var gate := _gate()
 		var lane := rng.randi_range(0, Rules.LANES - 1)
 		gate.position = Vector3(lane_x(lane), 1.2, -70)
 		gate.set_meta("kind", "portal")
@@ -103,32 +91,63 @@ func start_event(event: String) -> void:
 		obstacles.clear()
 	elif event == "signal":
 		var gantry := _place("signal", Vector3(0, 0, -70), signals_ahead)
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color.RED
-		lamp.light_energy = 4.0
-		lamp.position.y = 3.9
-		gantry.add_child(lamp)
-		# the zebra crossing the light protects
-		var stripe := BoxMesh.new()
-		stripe.size = Vector3(0.5, 0.012, 2.2)
-		stripe.subdivide_depth = 2
-		stripe.material = _flat("ece9df")
-		for i in 7:
-			var mark := MeshInstance3D.new()
-			mark.mesh = stripe
-			mark.position = Vector3(-3.0 + i, 0.02, 1.6)
-			gantry.add_child(mark)
 		# the one lane the police wave through
 		green_lane = rng.randi_range(0, 2)
-		var carpet := BoxMesh.new()
-		carpet.size = Vector3(1.6, 0.014, 14.0)
-		carpet.subdivide_depth = 12
-		carpet.material = _flat("1fbf5b")
-		var way := MeshInstance3D.new()
-		way.mesh = carpet
-		way.position = Vector3(lane_x(green_lane), 0.02, 10.0)
-		gantry.add_child(way)
+		_dress(gantry, green_lane)
 		_clear_lane(green_lane)
+
+func _gate() -> Node3D:
+	if not _ring:
+		# kept, so the shader compiled at load is not thrown away
+		_ring = TorusMesh.new()
+		_ring.inner_radius = 0.95
+		_ring.outer_radius = 1.25
+		var light := StandardMaterial3D.new()
+		light.albedo_color = Color("b36bff")
+		light.emission_enabled = true
+		light.emission = Color("8a3cff")
+		light.emission_energy_multiplier = 2.0
+		_ring.material = light
+	var ring := MeshInstance3D.new()
+	ring.mesh = _ring
+	ring.rotation.x = PI / 2
+	var gate := Node3D.new()
+	gate.add_child(ring)
+	return gate
+
+# The red light, the zebra crossing and the green way of a signal.
+func _dress(gantry: Node3D, lane: int) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color.RED
+	lamp.light_energy = 4.0
+	lamp.position.y = 3.9
+	gantry.add_child(lamp)
+	# the zebra crossing the light protects
+	var stripe := BoxMesh.new()
+	stripe.size = Vector3(0.5, 0.012, 2.2)
+	stripe.subdivide_depth = 2
+	stripe.material = _flat("ece9df")
+	for i in 7:
+		var mark := MeshInstance3D.new()
+		mark.mesh = stripe
+		mark.position = Vector3(-3.0 + i, 0.02, 1.6)
+		gantry.add_child(mark)
+	var carpet := BoxMesh.new()
+	carpet.size = Vector3(1.6, 0.014, 14.0)
+	carpet.subdivide_depth = 12
+	carpet.material = _flat("1fbf5b")
+	var way := MeshInstance3D.new()
+	way.mesh = carpet
+	way.position = Vector3(lane_x(lane), 0.02, 10.0)
+	gantry.add_child(way)
+
+# One of each thing that can come down the road, for the warm-up at load.
+func warm_up(into: Node3D) -> void:
+	for scene: PackedScene in SCENES.values():
+		into.add_child(scene.instantiate())
+	into.add_child(_gate())
+	_dress(into, 1)
+	Vehicles.add_headlights(into)
 
 func _flat(colour: String) -> ShaderMaterial:
 	if not _paint.has(colour):
