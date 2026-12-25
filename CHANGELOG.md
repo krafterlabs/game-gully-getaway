@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 ### Added
 
 - How to play now covers swiping down and the rail crossing.
+- Settings name the developer and link to harshitbargujar.in. The terms name the publisher.
+
+### Changed
+
+- Builds check the engine download against checksums kept in the repository.
 
 ### Fixed
 

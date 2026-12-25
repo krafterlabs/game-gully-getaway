@@ -28,6 +28,7 @@ const GO := Color("169a47")
 const MUTED := Color("6b6f80")
 const WIDTH := 620.0
 const LEVELS := 3
+const WEBSITE := "https://harshitbargujar.in"
 const ICONS := {
 	"gear": preload("res://art/icons/gear.svg"), "trophy": preload("res://art/icons/trophy.svg"),
 	"flag": preload("res://art/icons/flag.svg"), "pause": preload("res://art/icons/pause.svg"),
@@ -557,7 +558,10 @@ func show_settings(locale: String, build: String) -> void:
 	language.custom_minimum_size.x = 220
 	_button("How to play", _page("help"), rows, Color("e7e2d6"), "flag", 32, 84)
 	_button("Terms and privacy", _page("legal"), rows, Color("e7e2d6"), "page", 32, 84)
-	_note(rows, tr("Version %s") % build + "\nKrafter Labs", 22)
+	var site := _button(WEBSITE.trim_prefix("https://"), func() -> void: OS.shell_open(WEBSITE), rows, Color("e7e2d6"), "", 30, 72)
+	site.name = "Website"
+	site.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_note(rows, tr("Version %s") % build + "\nHarshit Bargujar • Krafter Labs", 22)
 
 func show_help() -> void:
 	_clear(true)
