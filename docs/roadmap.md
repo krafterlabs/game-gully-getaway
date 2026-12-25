@@ -1,7 +1,7 @@
 ---
 title: Roadmap and to-dos
 description: What gets built next, in what order, and how each item is judged done.
-updatedAt: 2026-12-24
+updatedAt: 2026-12-25
 ---
 
 # Roadmap and to-dos
@@ -18,6 +18,14 @@ The owner asked for it all in one pull request ([#8](https://github.com/krafterl
 - [ ] **D4. Delete release `v0.2.0`** and its tag.
 - [ ] **D5. Test phone.** Name the low-end phone that frame rate is judged on.
 - [ ] **D6. Survival.** Agree to one continue per run (paid in coins) and stage checkpoints. See step 3.
+
+## Left open
+
+- Fixed 60 Hz logic with interpolation: movement already gives the same result at 20 and 60 fps; interpolation needs a phone to check.
+- Materials drawn once at load: needs a phone to show whether anything stutters.
+- Rail gate crossing: players cannot stop any more, so there is nothing to hold for.
+- Trimmed engine in CI, and with it encryption; encryption also needs a key kept as a CI secret, which `.claude/rules/security.md` rules out today.
+- Frame rate, touch gestures and notification pause on a real phone.
 
 ## Step 1. Fix what is broken in 0.3.0
 
@@ -39,34 +47,34 @@ Found by a second agent's review of the code. Each needs a test that fails first
 
 ### Screens (first priority)
 
-- [ ] Home: vehicle, Play, leaderboard, settings; nothing else
+- [x] Home: vehicle, Play, leaderboard, settings; nothing else
 - [x] Vehicle card: bars for speed, turning, jump and grip, one plus and one minus
-- [ ] How to play: three swipes and the hit rules, shown once and from settings
-- [ ] Settings in two groups: sound (music, effects) and game (language, how to play, terms, version)
-- [ ] Android back works on every screen
-- [ ] Done when: a new player is driving in 2 taps; screenshots at 4 screen sizes show no clipped text
+- [x] How to play: three swipes and the hit rules, shown once and from settings
+- [x] Settings in two groups: sound (music, effects) and game (language, how to play, terms, version)
+- [x] Android back works on every screen
+- [x] Done when: a new player is driving in 2 taps; screenshots at 4 screen sizes show no clipped text
 
 ### Speed and fairness
 
-- [ ] Cap the real speed, vehicle and nitro included, at 28 m/s
-- [ ] At least 0.9 s to react to anything, on every vehicle
-- [ ] A test that every row can be reached from the one before, per vehicle, in rain too
+- [x] Cap the real speed, vehicle and nitro included, at 28 m/s
+- [x] At least 0.9 s to react to anything, on every vehicle
+- [x] A test that every row can be reached from the one before, per vehicle, in rain too
 - [ ] Game logic at a fixed 60 Hz, with interpolation so it stays smooth
 - [ ] Draw every material once at load, so nothing stutters on first sight
-- [ ] Hit boxes fitted to each model
+- [x] Hit boxes fitted to each model
 - [ ] Done when: tests give the same result at 20 and 60 fps; 95% of frames under 18 ms on the test phone
 
 ## Step 3. A 15-minute run
 
-- [ ] Stage table: 12 stages of about 70 s, each naming its district, traffic mix, event and new element
-- [ ] A calm stretch with coins after each stage
-- [ ] Checkpoint at each stage and one continue per run (D6)
-- [ ] Shields earned by clean driving
+- [x] Stage table: 12 stages of about 70 s, each naming its district, traffic mix, event and new element
+- [x] A calm stretch with coins after each stage
+- [x] Checkpoint at each stage and one continue per run (D6)
+- [x] Shields earned by clean driving
 - [ ] Crossings: zebra and rail gate, warned early, hold down to stop, traffic clears, police wait
-- [ ] Fines for jumping a light or crossing, from run coins only; with no coins, the police come closer
-- [ ] Three missions at a time that every vehicle can finish
+- [x] Fines for jumping a light or crossing, from run coins only; with no coins, the police come closer
+- [x] Three missions at a time that every vehicle can finish
 - [x] Tunnels between districts
-- [ ] Portals to a 15 s bonus road
+- [x] Portals to a 15 s bonus road
 - [ ] Events: rain, convoy, checkpoint, road work, festival; never two at once
 - [ ] Done when: the stage table shows something new at least every 90 s, and a tester reaches 10 minutes within five tries
 
@@ -76,36 +84,36 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Sky, sun, fog and shade blend continuously; no jumps
 - [x] Headlights, tail lights, street lamps, windows and signs switch on at dusk, off at dawn
 - [x] Fake light beams and glowing surfaces, not real lights, to hold frame rate
-- [ ] Events follow the clock: school traffic by day, festival at dusk, trucks and checkpoints at night
-- [ ] Night stays readable: obstacles keep a lit edge
+- [x] Events follow the clock: school traffic by day, festival at dusk, trucks and checkpoints at night
+- [x] Night stays readable: obstacles keep a lit edge
 - [x] Pause and continue keep the time of day
 - [ ] Done when: screenshots at four times of day; frame rate holds on the test phone
 
 ## Step 4. Leaderboard
 
-- [ ] Local top 10, overall and per vehicle, with distance, coins, stage and date
-- [ ] One interface for storing scores, so a server can replace it
+- [x] Local top 10, overall and per vehicle, with distance, coins, stage and date
+- [x] One interface for storing scores, so a server can replace it
 - [ ] Survives an update (needs D2)
 - [ ] Later, not now: server board with the internet permission, a privacy notice and score checks on the server
 
 ## Step 5. Look, motion and sound
 
 - [ ] Vehicle models: rounder shapes, better paint, moving drivers
-- [ ] One look per district
+- [x] One look per district
 - [ ] Crash: debris, smoke, camera hit, vehicle settles on its side
 - [ ] Jump, landing, lane lean and barricade break animations
-- [ ] Longer view ahead without pop-in
-- [ ] Engine sound per vehicle, layered city and night sound, better coin and crash sounds
+- [x] Longer view ahead without pop-in
+- [x] Engine sound per vehicle, layered city and night sound, better coin and crash sounds
 - [ ] Done when: before and after screenshots; frame rate holds
 
 ## Step 6. Size and hardening
 
-- [ ] A tracked `release/` folder: export settings, engine build options, asset compression
-- [ ] Export only what the game loads
+- [x] A tracked `release/` folder: export settings, engine build options, asset compression
+- [x] Export only what the game loads
 - [ ] Trimmed engine built in CI and cached; without Vulkan it needs a small source patch
-- [ ] Record the APK size for each release and fail CI if it grows unnoticed
+- [x] Record the APK size for each release and fail CI if it grows unnoticed
 - [ ] Encrypt scripts and assets (needs the trimmed engine, a key kept as a CI secret, and APK expansion on Android; check by unzipping the APK). This only slows a copier: the key is inside the app
-- [ ] Strip symbols; keep no secrets in the game
+- [x] Strip symbols; keep no secrets in the game
 - [ ] Refresh README screenshots
 
 ## Vehicles

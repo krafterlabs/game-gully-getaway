@@ -59,6 +59,7 @@ Keep it current.
 │   ├── art/ audio/ fonts/ models/ shaders/
 │   ├── scripts/       GDScript
 │   └── tests/         headless tests and screenshots
+├── release/         size budget and pointers to build settings
 ├── scripts/         checks, setup and Android build
 └── tools/           model, media and diagram generators
 ```

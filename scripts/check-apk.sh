@@ -1,11 +1,9 @@
 #!/bin/sh
-# Fails when a build would break a Google Play limit or gain a permission.
+# Fails when a build would break a Google Play limit, outgrow our size budget or gain a permission.
 # Usage: ANDROID_HOME=... sh scripts/check-apk.sh build/gully-getaway.apk
 set -eu
 apk="$1"
-# Play's floor for new apps and updates, and its largest compressed download
-min_target=36
-max_bytes=$((200 * 1024 * 1024))
+. "$(dirname "$0")/../release/limits.sh"
 
 fail() {
   echo "$apk: $1" >&2

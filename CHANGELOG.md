@@ -15,7 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 - Day turns to night every three and a half minutes; lamps, windows and headlights follow.
 - A new sky, leaves that move in the wind, flowering trees and more buildings.
 - One continue per run, three missions, tunnels between districts and zebra crossings at red lights.
-- How to play, vehicle strengths and weaknesses, and best distance for each vehicle.
+- How to play, vehicle strengths and weaknesses, and a leaderboard for each vehicle.
+- Twelve stages with festivals, checkpoints and a portal to a bonus road; shields for clean driving.
+- A different engine sound for each vehicle, and night sounds.
 
 ### Changed
 
