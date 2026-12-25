@@ -8,16 +8,16 @@ extends RefCounted
 const ALL := {
 	"Auto": {"scene": preload("res://models/rickshaw.glb"), "flank": 0.69, "steer": 14.0, "hop": 9.5, "pace": 1.0, "grip": 0.85, "width": 1.3,
 		"lean": 0.012, "turn": 0.02, "coins": 0, "goal": 0, "perk": "Near miss pays double", "minus": "Ordinary speed",
-		"upgrades": ["hop", "grip", "pace"]},
+		"blinker": Vector3(0.66, 0.72, 1.2), "upgrades": ["hop", "grip", "pace"]},
 	"E-rickshaw": {"scene": preload("res://models/erickshaw.glb"), "flank": 0.66, "steer": 12.0, "hop": 9.2, "pace": 0.92, "grip": 0.95, "width": 1.3,
 		"lean": 0.02, "turn": 0.015, "coins": 300, "goal": 800, "perk": "Boosters last longer", "minus": "Slow",
-		"upgrades": ["steer", "hop", "pace"]},
+		"blinker": Vector3(0.63, 0.66, 1.16), "upgrades": ["steer", "hop", "pace"]},
 	"Car": {"scene": preload("res://models/car.glb"), "flank": 0.8, "steer": 12.5, "hop": 7.4, "pace": 1.12, "grip": 0.6, "width": 1.3,
 		"lean": 0.006, "turn": 0.025, "coins": 1500, "goal": 2000, "perk": "Starts with a shield", "minus": "Cannot hop barricades",
-		"upgrades": ["grip", "steer", "pace"]},
+		"blinker": Vector3(0.74, 0.9, 1.4), "upgrades": ["grip", "steer", "pace"]},
 	"Bike": {"scene": preload("res://models/bike.glb"), "flank": 0.2, "steer": 18.0, "hop": 10.0, "pace": 1.08, "grip": 0.7, "width": 1.0,
 		"lean": -0.035, "turn": 0.012, "coins": 3000, "goal": 3500, "perk": "+1 on every coin", "minus": "Skids",
-		"upgrades": ["hop", "grip", "pace"]},
+		"blinker": Vector3(0.22, 0.76, 1.0), "upgrades": ["hop", "grip", "pace"]},
 }
 const LEVEL_AT: Array[int] = [1500, 5000, 12000]
 const GAIN := {"hop": 0.7, "steer": 2.5, "pace": 0.07, "grip": 0.15}
@@ -55,6 +55,32 @@ static func add_headlights(body: Node3D) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pool.extra_cull_margin = 14.0
 	body.add_child(pool)
+
+static var _amber: BoxMesh
+
+# One amber turn lamp; unshaded, so it reads by day and night.
+static func blinker() -> MeshInstance3D:
+	if not _amber:
+		_amber = BoxMesh.new()
+		_amber.size = Vector3(0.18, 0.14, 0.1)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color("ffa200")
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_amber.material = material
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = _amber
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return lamp
+
+# Hidden until a lane change; "blinker" is where the right one sits, the left mirrors it.
+static func add_indicators(body: Node3D, name: String) -> void:
+	var at: Vector3 = ALL[name]["blinker"]
+	for side: Array in [["BlinkL", -1.0], ["BlinkR", 1.0]]:
+		var lamp := blinker()
+		lamp.name = side[0]
+		lamp.position = Vector3(at.x * side[1], at.y, at.z)
+		lamp.visible = false
+		body.add_child(lamp)
 
 # speed, turning, jump and grip from 0 to 1, for the vehicle card
 static func bars(stats: Dictionary) -> Array:

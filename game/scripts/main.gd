@@ -41,6 +41,11 @@ const Stages := preload("res://scripts/stages.gd")
 # this far without a knock earns a shield
 const CLEAN_METRES := 700.0
 const BONUS_SECONDS := 15.0
+# seconds of driving until a damaged vehicle mends itself
+const BLINK_FOR := 1.0
+const BLINK_PERIOD := 0.3
+# the automatic horn sounds no more often than this
+const HORN_GAP := 4.0
 const Missions := preload("res://scripts/missions.gd")
 const POLICE := preload("res://models/police.glb")
 
@@ -57,6 +62,9 @@ var police: Node3D
 var caught := false
 # a barricade has been driven through: one more wrecks the vehicle
 var damaged := false
+var _blink_side := 0
+var _blink_left := 0.0
+var _horn_left := 0.0
 # mission kind -> how often it has been finished (saved), and this run's counts
 var tiers := {}
 var progress := {}
@@ -167,6 +175,7 @@ func _warm_up() -> void:
 	all.add_child(cover)
 	world.warm_up(all)
 	track.warm_up(all)
+	all.add_child(Vehicles.blinker())
 	for particles: CPUParticles3D in [_sparks, _smoke] + effects.get_children():
 		var copy: CPUParticles3D = particles.duplicate()
 		all.add_child(copy)
@@ -237,6 +246,7 @@ func _set_vehicle(name: String) -> void:
 		car.queue_free()
 	car = Vehicles.ALL[name]["scene"].instantiate()
 	Vehicles.add_headlights(car)
+	Vehicles.add_indicators(car, name)
 	add_child(car)
 	if state == State.HOME:
 		car.position.z = HOME_Z
@@ -347,6 +357,7 @@ func _reset() -> void:
 	if _smoke:
 		_smoke.emitting = false
 	safe_left = 0.0
+	_horn_left = 0.0
 	next_bonus = BONUS_EVERY / 2
 	car.position = Vector3.ZERO
 	_right_car()
@@ -359,6 +370,7 @@ func _right_car() -> void:
 	car.scale = Vector3.ONE
 	for meta in ["sway", "landed"]:
 		car.remove_meta(meta)
+	_stop_blinking()
 
 func go_home() -> void:
 	if state == State.PAUSED:
@@ -441,6 +453,8 @@ func move(step: int) -> void:
 	_close_shave()
 	lane = target
 	_lane_changed_at = clock
+	_blink_side = step
+	_blink_left = BLINK_FOR
 	# a loose grip carries the vehicle past the lane before it settles
 	var grip: float = _stats()["grip"] * (0.6 if event == "monsoon" else 1.0)
 	_skid = step * (1.0 - grip) * 0.7
@@ -587,6 +601,7 @@ func _physics_process(delta: float) -> void:
 			track.next_row += Rules.CARRIER_GAP
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
 	Vehicles.roll_wheels(car, speed * delta)
+	_honk(delta)
 	_follow(delta, speed)
 	_police_act(delta)
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
@@ -601,6 +616,7 @@ func _drive(delta: float) -> void:
 	car.position.x = move_toward(before, aim, stats["steer"] * delta)
 	if absf(car.position.x - aim) < 0.05:
 		_skid = move_toward(_skid, 0.0, 2.0 * delta)
+	_blink(delta)
 	# the road, or the deck of a car carrier
 	var floor_height := track.floor_at(car.position.x, height)
 	jump_velocity -= 27.0 * delta
@@ -623,6 +639,30 @@ func _drive(delta: float) -> void:
 	var glance := chase.in_sight() and fmod(clock, 2.4) < 1.0
 	var wobble := sin(clock * 34.0) * 2.5 * chase.stumble_left
 	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001) + wobble, clock, height, jump_velocity, glance, delta)
+
+# Amber on the side the vehicle is turning to.
+func _blink(delta: float) -> void:
+	_blink_left = maxf(_blink_left - delta, 0.0)
+	var lit := _blink_left > 0.0 and fmod(BLINK_FOR - _blink_left, BLINK_PERIOD) < BLINK_PERIOD / 2
+	car.get_node("BlinkL").visible = lit and _blink_side < 0
+	car.get_node("BlinkR").visible = lit and _blink_side > 0
+
+func _stop_blinking() -> void:
+	_blink_left = 0.0
+	_blink(0.0)
+
+# The player has no horn button: it sounds by itself on closing on a vehicle in the same lane.
+func _honk(delta: float) -> void:
+	_horn_left -= delta
+	if _horn_left > 0.0:
+		return
+	for node in track.obstacles:
+		var kind: String = node.get_meta("kind")
+		if (kind in Rules.TRAFFIC or kind in ["police", "vip"]) and not node.has_meta("flee") \
+				and node.position.z > -14.0 and node.position.z < -4.0 and absf(node.position.x - car.position.x) < 1.0:
+			audio.play("horn")
+			_horn_left = HORN_GAP
+			return
 
 # The camera leans into lane changes, rises with a jump and widens with speed.
 func _follow(delta: float, speed: float) -> void:
@@ -894,6 +934,7 @@ func crash(kind := "truck") -> void:
 	state = State.CRASHED
 	page = "home"
 	_crash_left = CRASH_TIME
+	_stop_blinking()
 	_before = {"mileage": mileage.get(vehicle, 0), "best": best, "boards": scores.boards.duplicate()}
 	_crash_fov = _camera.fov
 	effects.wreck(car.position)

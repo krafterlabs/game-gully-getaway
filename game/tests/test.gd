@@ -298,6 +298,7 @@ func _test_game() -> void:
 	game._unhandled_input(second)
 	check(game.lane == lane, "a second finger does not steer")
 	_test_pothole(game)
+	_test_signals(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
@@ -324,6 +325,43 @@ func _test_pothole(game: Node) -> void:
 		check(hole.position.x == game.car.position.x and hole.position.y == 0.0 and hole.rotation == Vector3.ZERO, "the pothole stays in the road " + held)
 		check(game.state == game.State.RUNNING and slows == (0 if held else 1), "and slows once unless protected " + held)
 		check(not held or game.boosts.has(held), "and uses up no " + held)
+
+# Amber blinkers on a lane change, and a horn at a vehicle ahead.
+func _test_signals(game: Node) -> void:
+	_fresh_run(game)
+	var left: Node3D = game.car.get_node("BlinkL")
+	var right: Node3D = game.car.get_node("BlinkR")
+	check(not left.visible and not right.visible, "indicators are off")
+	game.move(1)
+	var lit := 0
+	var changes := 0
+	var was := false
+	for i in 90:
+		game._drive(1.0 / 60.0)
+		check(not left.visible, "only the side turned to blinks")
+		lit += int(right.visible)
+		changes += int(right.visible != was)
+		was = right.visible
+	check(lit > 15 and changes >= 4 and not right.visible, "the right indicator blinks, then stops")
+	game.move(-1)
+	game._drive(1.0 / 60.0)
+	check(left.visible, "the left one too")
+	game.crash()
+	check(not left.visible, "a wreck stops signalling")
+	_fresh_run(game)
+	var horn: AudioStreamPlayer = game.audio.players["horn"]
+	horn.stop()
+	var taxi: Node3D = game.track._place("taxi", Vector3(game.Track.lane_x(0), 0, -10), game.track.obstacles)
+	game._honk(0.1)
+	check(not horn.playing, "no horn at another lane")
+	taxi.position.x = game.car.position.x
+	game._honk(0.1)
+	check(horn.playing, "a horn at the vehicle ahead")
+	horn.stop()
+	game._honk(1.0)
+	check(not horn.playing, "but not all the time")
+	game._honk(game.HORN_GAP)
+	check(horn.playing, "and again after a while")
 
 
 # Rules move on 60 Hz ticks only; the engine draws between them, except across a jump.
