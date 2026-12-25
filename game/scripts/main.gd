@@ -4,12 +4,14 @@ extends Node3D
 const Rules := preload("res://scripts/rules.gd")
 const Audio := preload("res://scripts/audio.gd")
 const World := preload("res://scripts/world.gd")
+const Quality := preload("res://scripts/quality.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Track := preload("res://scripts/track.gd")
 const Chase := preload("res://scripts/chase.gd")
 const Boosts := preload("res://scripts/boosts.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const Look := preload("res://scripts/look.gd")
+const Effects := preload("res://scripts/effects.gd")
 const Scores := preload("res://scripts/scores.gd")
 const I18n := preload("res://scripts/i18n.gd")
 const HOME_Z := -4.0
@@ -19,7 +21,8 @@ const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Portal ahead!", "bonus": "Bonus road!"}
+	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Portal ahead!", "bonus": "Bonus road!",
+	"crossing": "Train! Take the open lane"}
 const EVENT_SECONDS := 11.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED }
@@ -27,6 +30,8 @@ enum State { HOME, RUNNING, PAUSED, CRASHED }
 const JUMP_BUFFER := 0.15
 const SLAM_SPEED := 14.0
 const CRASH_TIME := 0.9
+# radians a wreck rolls onto its side
+const CRASH_ROLL := 1.45
 # finger travel that turns a tap into a swipe
 const SWIPE := 36.0
 # where the police car rides: just in view behind, or left far back
@@ -37,6 +42,12 @@ const Stages := preload("res://scripts/stages.gd")
 # this far without a knock earns a shield
 const CLEAN_METRES := 700.0
 const BONUS_SECONDS := 15.0
+# seconds of driving until a damaged vehicle mends itself
+const REPAIR_AFTER := 12.0
+const BLINK_FOR := 1.0
+const BLINK_PERIOD := 0.3
+# the automatic horn sounds no more often than this
+const HORN_GAP := 4.0
 const Missions := preload("res://scripts/missions.gd")
 const POLICE := preload("res://models/police.glb")
 
@@ -53,6 +64,10 @@ var police: Node3D
 var caught := false
 # a barricade has been driven through: one more wrecks the vehicle
 var damaged := false
+var _repair_left := 0.0
+var _blink_side := 0
+var _blink_left := 0.0
+var _horn_left := 0.0
 # mission kind -> how often it has been finished (saved), and this run's counts
 var tiers := {}
 var progress := {}
@@ -60,7 +75,8 @@ var _done := {}
 var revived := false
 # what the board looked like before this crash, so a continued run is only counted once
 var _before := {}
-var _debris: CPUParticles3D
+var effects := Effects.new()
+var _crash_fov := 42.0
 var _smoke: CPUParticles3D
 var _skid := 0.0
 var _level_before := 0
@@ -108,8 +124,11 @@ var _sparks: CPUParticles3D
 func _ready() -> void:
 	I18n.install()
 	_load()
-	for node in [world, track, audio, hud]:
+	for node in [world, track, audio, hud, effects]:
 		add_child(node)
+	add_child(Quality.new(world))
+	# the screens animate every frame, not every tick
+	hud.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	audio.apply_switches()
 	for name: String in Vehicles.ALL:
 		Look.apply(Vehicles.ALL[name]["scene"])
@@ -121,6 +140,7 @@ func _ready() -> void:
 	_camera.fov = 42
 	add_child(_camera)
 	_build_sparks()
+	_build_smoke()
 	_build_police()
 	_set_vehicle(vehicle)
 	hud.play_pressed.connect(play)
@@ -142,6 +162,39 @@ func _ready() -> void:
 	track.signal_passed.connect(_on_signal)
 	_tell_hud_switches()
 	go_home()
+	_warm_up()
+
+# Draws one of everything behind a cover, so no shader compiles in the middle of a run.
+func _warm_up() -> void:
+	var all := Node3D.new()
+	all.name = "WarmUp"
+	all.position = Vector3(0, 0, -10)
+	add_child(all)
+	var cover := CanvasLayer.new()
+	cover.layer = 100
+	var blank := ColorRect.new()
+	blank.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+	blank.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(blank)
+	all.add_child(cover)
+	world.warm_up(all)
+	track.warm_up(all)
+	all.add_child(Vehicles.blinker())
+	for particles: CPUParticles3D in [_sparks, _smoke] + effects.get_children():
+		var copy: CPUParticles3D = particles.duplicate()
+		all.add_child(copy)
+		copy.position = Vector3.ZERO
+		copy.emitting = true
+	var lamp := OmniLight3D.new()
+	lamp.position.y = 2.0
+	lamp.omni_range = 12.0
+	all.add_child(lamp)
+	# a lamp nearby needs its own variant of each shader, so draw with it and without
+	for lit: bool in [true, false]:
+		lamp.visible = lit
+		for i in 3:
+			await get_tree().process_frame
+	all.queue_free()
 
 func _load() -> void:
 	var cfg := ConfigFile.new()
@@ -197,9 +250,11 @@ func _set_vehicle(name: String) -> void:
 		car.queue_free()
 	car = Vehicles.ALL[name]["scene"].instantiate()
 	Vehicles.add_headlights(car)
+	Vehicles.add_indicators(car, name)
 	add_child(car)
 	if state == State.HOME:
 		car.position.z = HOME_Z
+	car.reset_physics_interpolation()
 
 func next_vehicle(step: int) -> void:
 	if state != State.HOME:
@@ -306,11 +361,20 @@ func _reset() -> void:
 	if _smoke:
 		_smoke.emitting = false
 	safe_left = 0.0
+	_horn_left = 0.0
 	next_bonus = BONUS_EVERY / 2
 	car.position = Vector3.ZERO
-	car.rotation = Vector3.ZERO
+	_right_car()
 	_camera.position = CAMERA_AT
 	_camera.fov = 42
+
+# Stands the vehicle up again with its springs at rest.
+func _right_car() -> void:
+	car.rotation = Vector3.ZERO
+	car.scale = Vector3.ONE
+	for meta in ["sway", "landed"]:
+		car.remove_meta(meta)
+	_stop_blinking()
 
 func go_home() -> void:
 	if state == State.PAUSED:
@@ -320,6 +384,8 @@ func go_home() -> void:
 	audio.stop("engine")
 	audio.stop("music")
 	car.position.z = HOME_Z
+	# a jump across the map, not a drive: draw nothing in between
+	reset_physics_interpolation()
 	page = "home"
 	_refresh()
 
@@ -349,6 +415,8 @@ func _stop_sounds() -> void:
 
 func _run() -> void:
 	state = State.RUNNING
+	# a new or continued run moves things in one jump
+	reset_physics_interpolation()
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
 	hud.show_run()
 
@@ -389,6 +457,8 @@ func move(step: int) -> void:
 	_close_shave()
 	lane = target
 	_lane_changed_at = clock
+	_blink_side = step
+	_blink_left = BLINK_FOR
 	# a loose grip carries the vehicle past the lane before it settles
 	var grip: float = _stats()["grip"] * (0.6 if event == "monsoon" else 1.0)
 	_skid = step * (1.0 - grip) * 0.7
@@ -431,6 +501,7 @@ func jump() -> void:
 		return
 	jump_velocity = _stats()["hop"]
 	grounded = false
+	effects.dust(car.position)
 	audio.play("jump")
 
 # Swipe down from the air to get back to the road early. Speed is the game's business, not the player's.
@@ -487,11 +558,11 @@ func _unhandled_input(input: InputEvent) -> void:
 			else:
 				slam()
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	clock += delta
 	if state == State.HOME:
 		world.scroll(4.0 * delta)
-		Vehicles.animate(car, vehicle, 0.0, clock, 0.0, 0.0)
+		Vehicles.animate(car, vehicle, 0.0, clock, 0.0, 0.0, false, delta)
 		return
 	if state == State.CRASHED:
 		_tumble(delta)
@@ -507,6 +578,10 @@ func _process(delta: float) -> void:
 	if streak_left <= 0.0:
 		streak = 0
 	chase.tick(delta)
+	if damaged:
+		_repair_left -= delta
+		if _repair_left <= 0.0:
+			_repair()
 	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
 	if boosts.has("nitro"):
 		speed *= Rules.NITRO
@@ -534,6 +609,7 @@ func _process(delta: float) -> void:
 			track.next_row += Rules.CARRIER_GAP
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
 	Vehicles.roll_wheels(car, speed * delta)
+	_honk(delta)
 	_follow(delta, speed)
 	_police_act(delta)
 	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
@@ -548,6 +624,7 @@ func _drive(delta: float) -> void:
 	car.position.x = move_toward(before, aim, stats["steer"] * delta)
 	if absf(car.position.x - aim) < 0.05:
 		_skid = move_toward(_skid, 0.0, 2.0 * delta)
+	_blink(delta)
 	# the road, or the deck of a car carrier
 	var floor_height := track.floor_at(car.position.x, height)
 	jump_velocity -= 27.0 * delta
@@ -560,6 +637,8 @@ func _drive(delta: float) -> void:
 		if not grounded:
 			grounded = true
 			audio.play("land")
+			Vehicles.land(car, clock)
+			effects.dust(car.position)
 			if _jump_wanted > 0.0:
 				jump()
 	else:
@@ -567,7 +646,31 @@ func _drive(delta: float) -> void:
 	# a quick look over the shoulder every couple of seconds while the police are close
 	var glance := chase.in_sight() and fmod(clock, 2.4) < 1.0
 	var wobble := sin(clock * 34.0) * 2.5 * chase.stumble_left
-	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001) + wobble, clock, height, jump_velocity, glance)
+	Vehicles.animate(car, vehicle, (car.position.x - before) / maxf(delta, 0.001) + wobble, clock, height, jump_velocity, glance, delta)
+
+# Amber on the side the vehicle is turning to.
+func _blink(delta: float) -> void:
+	_blink_left = maxf(_blink_left - delta, 0.0)
+	var lit := _blink_left > 0.0 and fmod(BLINK_FOR - _blink_left, BLINK_PERIOD) < BLINK_PERIOD / 2
+	car.get_node("BlinkL").visible = lit and _blink_side < 0
+	car.get_node("BlinkR").visible = lit and _blink_side > 0
+
+func _stop_blinking() -> void:
+	_blink_left = 0.0
+	_blink(0.0)
+
+# The player has no horn button: it sounds by itself on closing on a vehicle in the same lane.
+func _honk(delta: float) -> void:
+	_horn_left -= delta
+	if _horn_left > 0.0:
+		return
+	for node in track.obstacles:
+		var kind: String = node.get_meta("kind")
+		if (kind in Rules.TRAFFIC or kind in ["police", "vip"]) and not node.has_meta("flee") \
+				and node.position.z > -14.0 and node.position.z < -4.0 and absf(node.position.x - car.position.x) < 1.0:
+			audio.play("horn")
+			_horn_left = HORN_GAP
+			return
 
 # The camera leans into lane changes, rises with a jump and widens with speed.
 func _follow(delta: float, speed: float) -> void:
@@ -576,7 +679,7 @@ func _follow(delta: float, speed: float) -> void:
 	var pace := inverse_lerp(Rules.START_SPEED, Rules.MAX_SPEED, speed)
 	_camera.fov = lerpf(_camera.fov, 42.0 + 6.0 * clampf(pace, 0.0, 1.4), ease_in * 0.4)
 
-# The wreck jolts, slews sideways and comes to rest leaning, nose down; the screen shakes.
+# The wreck jumps, slews round and rolls onto its side; the camera is punched in and shakes.
 func _tumble(delta: float) -> void:
 	if _crash_left <= 0.0:
 		return
@@ -584,8 +687,14 @@ func _tumble(delta: float) -> void:
 	var done := 1.0 - _crash_left / CRASH_TIME
 	var settle := 1.0 - pow(1.0 - done, 3.0)
 	var side := 1.0 if car.position.x <= 0.0 else -1.0
-	car.position.y = height * (1.0 - settle) + 0.35 * sin(PI * done)
-	car.rotation = Vector3(-0.14 * settle, 0.8 * side * settle, 0.2 * side * settle + 0.12 * sin(done * 20.0) * (1.0 - done))
+	var roll := side * CRASH_ROLL * Vehicles.topple(done)
+	car.scale = Vector3.ONE
+	car.rotation = Vector3(-0.14 * settle, 0.8 * side * settle, roll)
+	# rolled about its middle line, so lift it to lie on its flank and not in the road
+	car.position.y = height * (1.0 - settle) + 0.5 * sin(PI * done) + Vehicles.ALL[vehicle]["flank"] * absf(sin(roll))
+	if done >= 0.6 and done - delta / CRASH_TIME < 0.6:
+		effects.dust(car.position * Vector3(1, 0, 1))
+	_camera.fov = _crash_fov - 7.0 * sin(PI * minf(done * 2.5, 1.0)) - 2.0 * settle
 	var shake := _crash_left / CRASH_TIME * 0.22
 	_camera.h_offset = randf_range(-shake, shake)
 	_camera.v_offset = randf_range(-shake, shake)
@@ -729,6 +838,7 @@ func _on_coin() -> void:
 	_add_coins((multiplier + (1 if vehicle == "Bike" else 0)) * (2 if boosts.has("double") else 1))
 	audio.coin(multiplier)
 	_sparks.position = car.position + Vector3(0, 1.0, 0)
+	_sparks.reset_physics_interpolation()
 	_sparks.restart()
 
 func _on_boost(kind: String) -> void:
@@ -754,45 +864,72 @@ func _on_hit(node: Node3D) -> void:
 	if state != State.RUNNING or node.has_meta("flee"):
 		return
 	_clean_from = distance
+	var kind: String = node.get_meta("kind")
+	var protected := boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield")
+	# a hole stays in the road: it splashes and slows once, and no shield is spent on it
+	if kind == "pothole":
+		if not node.has_meta("splashed"):
+			node.set_meta("splashed", true)
+			if not protected:
+				chase.slow()
+			audio.play("splash")
+		return
 	# nitro and the shield knock the obstacle off the road instead of ending the run
-	if boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield"):
+	if protected:
 		if boosts.has("shield") and not boosts.has("nitro") and safe_left <= 0.0:
 			boosts.use("shield")
 			safe_left = 1.0
 			audio.play("shield")
-		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
+		_knock_aside(node)
 		return
-	var kind: String = node.get_meta("kind")
 	if kind in Rules.SOFT or (kind in Rules.BREAKABLE and not damaged):
-		node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
+		_knock_aside(node)
 		if kind in Rules.BREAKABLE:
 			_damage()
 		else:
 			chase.slow()
-			audio.play("splash" if kind == "pothole" else "land")
+			audio.play("land")
 		return
 	crash(kind)
 
+# A barricade breaks into planks; anything else tumbles off the road in one piece.
+func _knock_aside(node: Node3D) -> void:
+	node.set_meta("flee", 1.0 if node.position.x >= car.position.x else -1.0)
+	if node.get_meta("kind") == "barricade":
+		effects.planks(node.position)
+		node.visible = false
+
 func _damage() -> void:
 	damaged = true
+	_repair_left = REPAIR_AFTER
 	chase.slow()
 	audio.play("crash")
 	hud.toast("Damaged! Do not hit another")
-	if not _smoke:
-		_smoke = _build_smoke()
+	_start_smoke()
+
+func _repair() -> void:
+	damaged = false
+	_smoke.emitting = false
+	hud.toast("Repaired!")
+
+func _start_smoke() -> void:
+	_smoke.position = car.position + Vector3(0, 1.0, 0.8)
+	_smoke.reset_physics_interpolation()
 	_smoke.emitting = true
 
-func _build_smoke() -> CPUParticles3D:
+func _build_smoke() -> void:
 	var puff := SphereMesh.new()
 	puff.radius = 0.14
 	puff.height = 0.28
 	puff.radial_segments = 6
 	puff.rings = 3
 	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color(0.25, 0.25, 0.28)
+	grey.albedo_color = Color(0.3, 0.3, 0.33, 0.5)
+	grey.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	puff.material = grey
 	var smoke := CPUParticles3D.new()
+	smoke.emitting = false
 	smoke.mesh = puff
 	smoke.amount = 10
 	smoke.lifetime = 0.8
@@ -803,7 +940,7 @@ func _build_smoke() -> CPUParticles3D:
 	smoke.initial_velocity_max = 2.0
 	smoke.position = Vector3(0, 1.0, 0.8)
 	add_child(smoke)
-	return smoke
+	_smoke = smoke
 
 func crash(kind := "truck") -> void:
 	if state != State.RUNNING:
@@ -811,11 +948,14 @@ func crash(kind := "truck") -> void:
 	state = State.CRASHED
 	page = "home"
 	_crash_left = CRASH_TIME
+	_stop_blinking()
 	_before = {"mileage": mileage.get(vehicle, 0), "best": best, "boards": scores.boards.duplicate()}
-	_burst()
+	_crash_fov = _camera.fov
+	effects.wreck(car.position)
+	_start_smoke()
 	var record := _record_run()
 	_stop_sounds()
-	audio.play("splash" if kind == "pothole" else "crash")
+	audio.play("crash")
 	if record:
 		audio.play("record")
 	var levelled := Vehicles.level(mileage.get(vehicle, 0)) - _level_before
@@ -844,7 +984,7 @@ func revive() -> void:
 	chase.start()
 	police.position = Vector3(0, 0, POLICE_CLOSE_Z)
 	car.position = Vector3(Track.lane_x(lane), 0, 0)
-	car.rotation = Vector3.ZERO
+	_right_car()
 	_camera.h_offset = 0.0
 	_camera.v_offset = 0.0
 	_crash_left = 0.0
@@ -855,32 +995,6 @@ func revive() -> void:
 	safe_left = 2.0
 	_run()
 	_start_sounds()
-
-# Bits of the wreck thrown into the air.
-func _burst() -> void:
-	if not _debris:
-		var chip := BoxMesh.new()
-		chip.size = Vector3(0.16, 0.06, 0.12)
-		var dark := StandardMaterial3D.new()
-		dark.albedo_color = Color("2b2d33")
-		chip.material = dark
-		_debris = CPUParticles3D.new()
-		_debris.mesh = chip
-		_debris.emitting = false
-		_debris.one_shot = true
-		_debris.explosiveness = 1.0
-		_debris.amount = 24
-		_debris.lifetime = 1.1
-		_debris.direction = Vector3(0, 1, -0.4)
-		_debris.spread = 60.0
-		_debris.initial_velocity_min = 3.0
-		_debris.initial_velocity_max = 8.0
-		_debris.angle_max = 360.0
-		_debris.scale_amount_min = 0.6
-		_debris.scale_amount_max = 2.0
-		add_child(_debris)
-	_debris.position = car.position + Vector3(0, 0.8, -0.6)
-	_debris.restart()
 
 func _check_missions() -> void:
 	progress["metres"] = int(distance)

@@ -148,7 +148,7 @@ func set_timers(boosts: Dictionary, event: String, part: float, damaged := false
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop",
 		"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
 		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint",
-		"portal": "Portal ahead!", "bonus": "Bonus road!"}
+		"portal": "Portal ahead!", "bonus": "Bonus road!", "crossing": "Train! Take the open lane"}
 	var running := {}
 	for kind: String in boosts:
 		_full[kind] = maxf(_full.get(kind, 0.0), boosts[kind])
@@ -547,7 +547,7 @@ func show_crash(distance: int, best: int, coins: int, rank: int, caught := false
 	_screen.modulate.a = 0.0
 	# the wreck gets a moment before the panel covers it
 	var fade := again.create_tween()
-	fade.tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(0.6)
+	fade.tween_property(_screen, "modulate:a", 1.0, 0.25).set_delay(1.1)
 	fade.tween_callback(func() -> void:
 		again.disabled = false
 		if more:

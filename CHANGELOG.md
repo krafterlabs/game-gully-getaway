@@ -2,6 +2,34 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [0.4.0] - 2026-12-25
+
+**Install**
+
+- One APK for every phone (Android 7.0 or newer). No more choosing between two files.
+- **Uninstall the old version first.** Each release is signed with a new temporary key, so it will not install over 0.3.0. Uninstalling loses your scores, coins and unlocked vehicles.
+- This is a test build. It aims for 60 frames a second, but that has not been measured on a phone.
+
+### Added
+
+- A rail crossing: a goods train and gates shut two lanes. Steer into the open one.
+- Turn indicators when you change lane, and a horn that sounds by itself behind a vehicle.
+- Moving drivers, dust on jumps and landings, a vehicle that leans into turns and rolls over in a crash, and barricades that break into planks.
+- A damaged vehicle repairs itself after 12 seconds of driving.
+
+### Changed
+
+- Lighter graphics for more speed. The 3D picture is a little softer, and the street scenery no longer casts shadows.
+- On a phone that stays below 55 frames a second, the game lowers the 3D picture further, then turns shadows off.
+- The game runs on a fixed 60 steps a second, with movement smoothed between them, and prepares its graphics at start to avoid stutters.
+- Rounder vehicle panels and glossier paint.
+
+### Fixed
+
+- Potholes stay on the road. They slow you once and do not use up your shield.
+- Coins and pothole rims glow, so you can see them at night.
+- Traffic no longer vanishes when a red light or portal appears.
+
 ## [0.3.0] - 2026-12-24
 
 **Install:** take the `arm64` APK; `armv7` is for old phones. Signed with a temporary key: uninstall 0.2.0 first, which loses its scores.

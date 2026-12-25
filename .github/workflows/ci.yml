@@ -37,10 +37,8 @@ jobs:
       - name: Test
         run: |
           godot --headless --path game --import
-          godot --headless --path game -s tests/test.gd
-      - name: Build APKs
+          sh scripts/test.sh
+      - name: Build APK
         run: sh scripts/build-android.sh apk
       - name: Check Google Play limits
-        run: |
-          sh scripts/check-apk.sh build/gully-getaway-arm64.apk
-          sh scripts/check-apk.sh build/gully-getaway-armv7.apk
+        run: sh scripts/check-apk.sh build/gully-getaway.apk

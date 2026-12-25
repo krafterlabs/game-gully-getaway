@@ -10,26 +10,11 @@ uniform float night = 0.0;
 uniform float cloud = 0.45;
 uniform float brightness = 1.0;
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+// tools/make_media.py: red and blue are random texels, green is four octaves of cloud noise
+global uniform sampler2D noise_tex : filter_linear, repeat_enable;
 
 float fbm(vec2 p) {
-	float sum = 0.0;
-	float weight = 0.5;
-	for (int i = 0; i < 4; i++) {
-		sum += noise(p) * weight;
-		p = p * 2.03 + 11.0;
-		weight *= 0.5;
-	}
-	return sum / 0.9375;
+	return textureLod(noise_tex, p / 32.0, 0.0).g;
 }
 
 void sky() {
@@ -69,7 +54,8 @@ void sky() {
 
 	if (night > 0.01) {
 		vec2 cell = floor(ground * 90.0);
-		float star = step(0.992, hash(cell)) * (0.5 + 0.5 * sin(TIME * 2.0 + hash(cell + 3.0) * 30.0));
+		vec2 seed = textureLod(noise_tex, (cell + 0.5) / 256.0, 0.0).rb;
+		float star = step(0.992, seed.x) * (0.5 + 0.5 * sin(TIME * 2.0 + seed.y * 30.0));
 		colour += vec3(star) * night * (1.0 - cover) * smoothstep(0.05, 0.25, EYEDIR.y);
 	}
 	COLOR = colour * brightness;

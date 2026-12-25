@@ -178,6 +178,23 @@ def surfaces():
     Image.fromarray(normal_map(fbm(256, 3) + rng.random((256, 256)) * 0.2, 2.5)).save(GAME / "art" / "rough_normal.png")
 
 
+def noise_texture():
+    """Read by the road and sky shaders. Red and blue: random texels. Green: 4 octaves of value noise, tileable."""
+    rng = np.random.default_rng(11)
+    cloud = np.zeros((256, 256))
+    for octave in range(4):
+        cells = 32 << octave
+        grid = rng.random((cells, cells))
+        at = np.arange(256) * cells / 256
+        i = at.astype(int)
+        f = (at - i) ** 2 * (3 - 2 * (at - i))
+        j = (i + 1) % cells
+        rows = grid[i] * (1 - f)[:, None] + grid[j] * f[:, None]
+        cloud += (rows[:, i] * (1 - f) + rows[:, j] * f) * 0.5 ** (octave + 1)
+    channels = [rng.random((256, 256)), cloud / 0.9375, rng.random((256, 256))]
+    Image.fromarray((np.dstack(channels) * 255).astype(np.uint8)).save(GAME / "art" / "noise.png")
+
+
 def png(name, svg):
     source = GAME / "art" / f"{name}.svg"
     source.write_text(svg)
@@ -325,3 +342,4 @@ if __name__ == "__main__":
     splash()
     icons()
     surfaces()
+    noise_texture()

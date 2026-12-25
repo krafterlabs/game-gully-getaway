@@ -40,15 +40,17 @@ varying vec2 surface;
 varying vec2 road;
 varying float above;
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+// random texels from tools/make_media.py: a read is far cheaper on a phone than hashing
+global uniform sampler2D noise_tex : filter_linear, repeat_enable;
+
+float hash(vec2 cell) {
+	return textureLod(noise_tex, (cell + 0.5) / 256.0, 0.0).r;
 }
 
+// smooth value noise in one read: the filter does the four-corner mix
 float noise(vec2 p) {
-	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+	return hash(floor(p) + f * f * (3.0 - 2.0 * f));
 }
 
 void vertex() {
@@ -117,7 +119,16 @@ void fragment() {
 	}
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = 0.15;
-	EMISSION = (baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy) * lamp_glow;
+	// added, not assigned, or the rim light above is lost
+	EMISSION += (baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy) * lamp_glow;
+	// the phone renderer draws no clear coat, so paint mirrors a painted sky and horizon line itself
+	if (clearcoat > 0.0) {
+		vec3 bounce = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+		float sky = smoothstep(-0.05, 0.6, bounce.y);
+		float horizon = 1.0 - smoothstep(0.0, 0.12, abs(bounce.y - 0.12));
+		float fresnel = 0.05 + 0.95 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		EMISSION += rim_light.rgb * (sky * 0.6 + horizon * 0.5) * (0.12 + fresnel) * clearcoat * ao * 0.45;
+	}
 	if (normal_strength > 0.0) {
 		NORMAL_MAP = texture(normal_tex, st).rgb;
 		NORMAL_MAP_DEPTH = normal_strength;

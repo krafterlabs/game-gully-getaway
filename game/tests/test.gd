@@ -12,7 +12,10 @@ func check(ok: bool, what: String) -> void:
 func _initialize() -> void:
 	_test_rules()
 	_test_models()
+	_test_night_glow()
+	_test_motion()
 	_test_traffic()
+	_test_quality()
 	for script in ["main", "track", "world", "hud"]:
 		var loaded: GDScript = load("res://scripts/%s.gd" % script)
 		check(loaded != null and loaded.can_instantiate(), "%s.gd compiles" % script)
@@ -20,6 +23,21 @@ func _initialize() -> void:
 		await _test_game()
 	print("failures: ", failures)
 	quit(1 if failures else 0)
+
+# A slow phone steps down, one step at a time; a good one or a single stall changes nothing.
+func _test_quality() -> void:
+	var quality: Node = load("res://scripts/quality.gd").new()
+	var steps := func(fps: float, seconds: float) -> int:
+		var taken := 0
+		for i in int(seconds * 10):
+			taken += int(quality.tick(fps, 0.1))
+		return taken
+	check(steps.call(20.0, quality.SETTLE - 0.5) == 0, "loading does not count")
+	check(steps.call(60.0, 30.0) == 0, "60 fps keeps full quality")
+	check(steps.call(30.0, quality.PATIENCE - 0.5) + steps.call(60.0, 1.0) + steps.call(30.0, 1.0) == 0, "a short dip is forgiven")
+	check(steps.call(30.0, quality.PATIENCE) == 1 and quality.level == 1, "a slow phone steps down once")
+	check(steps.call(30.0, 60.0) == quality.LAST - 1 and quality.level == quality.LAST, "and stops at the last step")
+	quality.free()
 
 # The baked lighting and the wheel nodes come out of tools/make_models.py; a rebuild must keep both.
 func _test_models() -> void:
@@ -38,6 +56,46 @@ func _test_models() -> void:
 		# one matte surface, plus clear-coated paint if the model has any
 		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
 		drawn.free()
+
+# Coins and potholes must show after dark: their own glow, baked into the vertices (look.gd).
+func _test_night_glow() -> void:
+	var Look: GDScript = load("res://scripts/look.gd")
+	for name: String in ["coin", "pothole"]:
+		var scene: PackedScene = load("res://models/%s.glb" % name)
+		Look.apply(scene)
+		var model: Node3D = scene.instantiate()
+		var bright := 0
+		for node: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for i in node.mesh.get_surface_count():
+				for colour: Color in node.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]:
+					bright += int(colour.a * Look.GLOW_RANGE >= 1.0)
+		check(bright > 50, "%s glows at night" % name)
+		model.free()
+
+# Squash, sway and the driver.
+func _test_motion() -> void:
+	var vehicles: GDScript = load("res://scripts/vehicles.gd")
+	check(vehicles.squash(0.0) < 0.9 and absf(vehicles.squash(1.0) - 1.0) < 0.001, "a landing squashes, then settles")
+	var ends := []
+	for fps: int in [20, 60]:
+		var sway := Vector2.ZERO
+		var peak := 0.0
+		for i in fps:
+			sway = vehicles.spring(sway, 0.2, 1.0 / fps)
+			peak = maxf(peak, sway.x)
+		check(peak > 0.21 and peak < 0.25, "the lean overshoots a little at %d fps (%.3f)" % [fps, peak])
+		ends.append(sway.x)
+	check(absf(ends[0] - ends[1]) < 0.001, "the lean settles the same at any frame rate")
+	check(vehicles.topple(0.0) == 0.0 and vehicles.topple(0.6) == 1.0 and is_equal_approx(vehicles.topple(1.0), 1.0), "a wreck ends on its side")
+	for name: String in ["Auto", "E-rickshaw", "Bike"]:
+		var body: Node3D = vehicles.ALL[name]["scene"].instantiate()
+		var head: Node3D = body.find_child("head", true, false)
+		var home := head.position
+		for i in 20:
+			vehicles.drive(body, 10.0, i / 60.0)
+		var torso: Node3D = body.find_child("torso", true, false)
+		check(torso != null and torso.rotation.z < -0.05 and head.position.x > home.x, name + " driver leans into the turn, head and all")
+		body.free()
 
 # Traffic drives at its lane's pace, and whatever arrives together still leaves a lane open.
 func _test_traffic() -> void:
@@ -127,7 +185,16 @@ func _test_game() -> void:
 	var game: Node = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	var warmed := {}
+	_materials(game, warmed, true)
+	check(game.has_node("WarmUp"), "one of everything is drawn at load")
 	check(game.state == game.State.HOME, "starts at home")
+	for i in 10:
+		await process_frame
+	check(not game.has_node("WarmUp"), "and cleared away")
+	_test_fixed_step(game)
+	_test_warm_up(game, warmed)
+	game.go_home()
 	game.next_vehicle(1)
 	check(game.vehicle == "E-rickshaw", "vehicle can be changed")
 	game.play()
@@ -175,13 +242,20 @@ func _test_game() -> void:
 	for slice in game.world._slices:
 		game.world._fill(slice)
 	check(game.Look._done.size() == cached, "rebuilding scenery must not leak materials")
+	for i in 100:
+		game.world.scroll(5.0)
+	check(range(game.world._far.size()).all(func(kind: int) -> bool:
+		return game.world._places[kind].all(func(at: Transform3D) -> bool:
+			var z: float = game.world._far[kind].position.z + at.origin.z
+			return z <= 20.0 and z > 20.0 - game.world.FAR_STEP * (game.world.FAR_ROWS + 1))), "towers that pass go to the far end")
 	_test_moves(game)
 	_test_chase(game)
 	game.distance = 100.0
 	game.crash()
 	check(game.state == game.State.CRASHED and game.hud.is_open(), "crash shows the menu")
-	game._process(game.CRASH_TIME)
-	check(is_zero_approx(game.car.position.y) and game._camera.h_offset == 0.0, "the wreck and the shake settle")
+	game._physics_process(game.CRASH_TIME)
+	var flank: float = game.Vehicles.ALL[game.vehicle]["flank"]
+	check(absf(game.car.rotation.z) > 1.2 and is_equal_approx(game.car.position.y, flank * absf(sin(game.car.rotation.z))) and game._camera.h_offset == 0.0, "the wreck lies on its side and the shake settles")
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
 	game.go_home()
@@ -237,7 +311,7 @@ func _test_game() -> void:
 	game.play()
 	game.boosts.start("nitro")
 	game.boosts.left["nitro"] = 0.001
-	game._process(0.05)
+	game._physics_process(0.05)
 	check(game.safe_left > 0.5, "grace after nitro")
 	var second := InputEventScreenDrag.new()
 	second.index = 1
@@ -245,8 +319,170 @@ func _test_game() -> void:
 	var lane: int = game.lane
 	game._unhandled_input(second)
 	check(game.lane == lane, "a second finger does not steer")
+	_test_pothole(game)
+	_test_signals(game)
+	_test_repair(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+func _fresh_run(game: Node) -> void:
+	game.go_home()
+	game.play()
+	game.boosts.clear()
+	game.next_event = 1e9
+	game.track.clear()
+	game.track.next_row = 1e9
+
+# A pothole is a hole: it stays in the road, slows once and uses no shield.
+func _test_pothole(game: Node) -> void:
+	for held: String in ["", "shield", "nitro"]:
+		_fresh_run(game)
+		if held:
+			game.boosts.start(held, 100.0)
+		var hole: Node3D = game.track._place("pothole", Vector3(game.car.position.x, 0, -3), game.track.obstacles)
+		var slows := 0
+		for i in 30:
+			var before: float = game.chase.stumble_left
+			game.track.advance(1.0 / 60.0, 12.0, game.car.position, false)
+			slows += int(game.chase.stumble_left > before)
+		check(hole.position.x == game.car.position.x and hole.position.y == 0.0 and hole.rotation == Vector3.ZERO, "the pothole stays in the road " + held)
+		check(game.state == game.State.RUNNING and slows == (0 if held else 1), "and slows once unless protected " + held)
+		check(not held or game.boosts.has(held), "and uses up no " + held)
+
+# Amber blinkers on a lane change, and a horn at a vehicle ahead.
+func _test_signals(game: Node) -> void:
+	_fresh_run(game)
+	var left: Node3D = game.car.get_node("BlinkL")
+	var right: Node3D = game.car.get_node("BlinkR")
+	check(not left.visible and not right.visible, "indicators are off")
+	game.move(1)
+	var lit := 0
+	var changes := 0
+	var was := false
+	for i in 90:
+		game._drive(1.0 / 60.0)
+		check(not left.visible, "only the side turned to blinks")
+		lit += int(right.visible)
+		changes += int(right.visible != was)
+		was = right.visible
+	check(lit > 15 and changes >= 4 and not right.visible, "the right indicator blinks, then stops")
+	game.move(-1)
+	game._drive(1.0 / 60.0)
+	check(left.visible, "the left one too")
+	game.crash()
+	check(not left.visible, "a wreck stops signalling")
+	_fresh_run(game)
+	var horn: AudioStreamPlayer = game.audio.players["horn"]
+	horn.stop()
+	var taxi: Node3D = game.track._place("taxi", Vector3(game.Track.lane_x(0), 0, -10), game.track.obstacles)
+	game._honk(0.1)
+	check(not horn.playing, "no horn at another lane")
+	taxi.position.x = game.car.position.x
+	game._honk(0.1)
+	check(horn.playing, "a horn at the vehicle ahead")
+	horn.stop()
+	game._honk(1.0)
+	check(not horn.playing, "but not all the time")
+	game._honk(game.HORN_GAP)
+	check(horn.playing, "and again after a while")
+
+# A damaged vehicle mends itself after a while on the road.
+func _test_repair(game: Node) -> void:
+	_fresh_run(game)
+	game._damage()
+	game.pause()
+	game._physics_process(game.REPAIR_AFTER)
+	check(game.damaged, "no repair while paused")
+	game.resume()
+	for i in int((game.REPAIR_AFTER - 1.0) * 60):
+		game._physics_process(1.0 / 60.0)
+	check(game.damaged and game._smoke.emitting, "still damaged at eleven seconds")
+	for i in 90:
+		game._physics_process(1.0 / 60.0)
+	check(not game.damaged and not game._smoke.emitting, "repaired after twelve")
+	game._damage()
+	for i in 6 * 60:
+		game._physics_process(1.0 / 60.0)
+	game.total_coins = game.REVIVE_COST
+	game.crash()
+	game.revive()
+	game.track.next_row = 1e9
+	game._damage()
+	game._physics_process(7.0)
+	check(game.damaged, "a new knock after a revive waits the full time")
+	_fresh_run(game)
+	check(not game.damaged, "a new run starts whole")
+
+# Rules move on 60 Hz ticks only; the engine draws between them, except across a jump.
+func _test_fixed_step(game: Node) -> void:
+	check(Engine.physics_ticks_per_second == 60 and root.get_tree().physics_interpolation, "60 Hz ticks, drawn smoothly")
+	game.play()
+	game.propagate_call("_process", [0.5])
+	check(game.distance == 0.0, "a frame alone moves nothing")
+	game._physics_process(1.0 / 60.0)
+	check(game.distance > 0.0, "a tick drives")
+	game.world._physics_process(0.0)
+	var from: float = game.world.travel_at(0.0)
+	game.world.scroll(1.0)
+	check(is_equal_approx(game.world.travel_at(0.5), from + 0.5), "the road is drawn between ticks")
+	# told only when a jump is to be drawn as a jump
+	var script := GDScript.new()
+	script.source_code = "extends Node3D\nvar resets := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_RESET_PHYSICS_INTERPOLATION:\n\t\tresets += 1\n"
+	script.reload()
+	var probe: Node3D = script.new()
+	game.add_child(probe)
+	var jumps := {"a new run": game.play, "the home screen": game.go_home, "a continued run": func() -> void:
+		game.play()
+		game.total_coins = game.REVIVE_COST
+		game.crash()
+		probe.resets = 0
+		game.revive()}
+	for jump: String in jumps:
+		probe.resets = 0
+		jumps[jump].call()
+		check(probe.resets > 0, jump + " does not smear")
+	probe.free()
+
+# Every material on the meshes under a node; shown_only skips hidden ones.
+func _materials(node: Node, into: Dictionary, shown_only := false) -> void:
+	if shown_only and node is Node3D and not node.visible:
+		return
+	var mesh: Mesh = null
+	if node is MeshInstance3D or node is CPUParticles3D:
+		mesh = node.mesh
+	elif node is MultiMeshInstance3D:
+		mesh = node.multimesh.mesh
+	elif node is GPUParticles3D:
+		mesh = node.draw_pass_1
+		into[node.process_material] = true
+	if mesh:
+		for i in mesh.get_surface_count():
+			into[mesh.surface_get_material(i)] = true
+	for child in node.get_children():
+		_materials(child, into, shown_only)
+
+# Nothing a run can show may be a material the warm-up missed.
+func _test_warm_up(game: Node, warmed: Dictionary) -> void:
+	var used := {}
+	game.play()
+	for name: String in Rules.EVENTS:
+		game.track.clear()
+		game.start_event(name)
+		for i in 20:
+			game.track.spawn_row(-40.0 - i * 10.0, name)
+		_materials(game.track, used)
+	game._damage()
+	game._on_coin()
+	game.crash()
+	game.world.set_tunnel(Rules.ZONE_LENGTH)
+	for zone in Rules.ZONES.size():
+		game.world.set_zone(zone)
+		for i in 40:
+			game.world.scroll(game.world.SEGMENT)
+			_materials(game.world, used)
+	_materials(game, used)
+	var missed := used.keys().filter(func(m: Material) -> bool: return not warmed.has(m))
+	check(missed.is_empty(), "%d materials are first seen mid-run" % missed.size())
 
 # Swiping off the road, the police and mastery.
 func _test_chase(game: Node) -> void:
@@ -258,13 +494,13 @@ func _test_chase(game: Node) -> void:
 	game.move(1)
 	check(game.lane == 2 and game.state == game.State.RUNNING and game.chase.pace() < 1.0, "swiping off the road stumbles")
 	for i in 60:
-		game._process(0.02)
+		game._physics_process(0.02)
 		game.track.clear()
 	check(game.police.visible and game.police.position.z < game.POLICE_FAR_Z, "the police close in")
 	game.move(1)
 	check(game.state == game.State.CRASHED and game.caught, "twice gets you busted")
 	for i in 100:
-		game._process(0.02)
+		game._physics_process(0.02)
 	check(absf(game.police.position.z - 1.0) < 0.1, "they pull up alongside")
 	check(game.mileage.get(game.vehicle, 0) > 0, "the run counts toward mastery")
 	game.play()
@@ -275,8 +511,10 @@ func _test_chase(game: Node) -> void:
 		game.chase.tick(0.02)
 	game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
 	check(game.state == game.State.RUNNING and not game.caught, "potholes and cones only slow you")
-	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	var broken: Node3D = game.track._place("barricade", game.car.position, game.track.obstacles)
+	game._on_hit(broken)
 	check(game.state == game.State.RUNNING and game.damaged, "the first barricade only damages")
+	check(not broken.visible, "and breaks into planks")
 	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
 	check(game.state == game.State.CRASHED, "the second wrecks")
 	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]
@@ -371,7 +609,7 @@ func _test_chase(game: Node) -> void:
 	for i in 100:
 		lanes += int(game.world.is_gully(i * Rules.ZONE_LENGTH / 100.0))
 	check(lanes > 10 and lanes < 50 and not game.world.is_gully(10.0), "part of each district is gully")
-	for asked: String in ["signal", "portal"]:
+	for asked: String in ["signal", "portal", "crossing"]:
 		game.play()
 		game.track.clear()
 		game.track.start_event(asked)
@@ -380,6 +618,8 @@ func _test_chase(game: Node) -> void:
 		for i in 60:
 			blocked = blocked or game.track.spawn_row(-80.0, "police").has(wanted)
 		check(wanted >= 0 and not blocked, "the lane a %s asks for stays clear" % asked)
+	_test_nothing_vanishes(game)
+	_test_crossing(game)
 	var cached: int = 0
 	game.track.start_event("signal")
 	cached = game.Look._done.size()
@@ -461,6 +701,52 @@ func _test_chase(game: Node) -> void:
 		body.free()
 	game.play()
 	check(not game.caught and game.police.visible, "a new run starts with them behind again")
+
+# A red light or portal appearing takes nothing off the road, and its lane is still clear on arrival.
+func _test_nothing_vanishes(game: Node) -> void:
+	for asked: String in ["signal", "portal", "crossing"]:
+		game.track.clear()
+		var ahead: Array = []
+		for lane in Rules.LANES:
+			ahead.append(game.track._place("taxi", Vector3(game.Track.lane_x(lane), 0, -60.0 - lane * 30.0), game.track.obstacles, Rules.PACE[lane]))
+		game.track.start_event(asked)
+		check(ahead.all(func(n: Node3D) -> bool: return n in game.track.obstacles), "nothing vanishes when a %s appears" % asked)
+		var wanted: int = game.track._wanted_lane()
+		var mark: Node3D = (game.track.items if asked == "portal" else game.track.signals_ahead).filter(func(n: Node3D) -> bool: return n.has_meta("lane"))[0]
+		var clear := true
+		var through := false
+		while mark.position.z < 0.0:
+			game.track.advance(0.05, Rules.MAX_SPEED, Vector3(100, 0, 0), false)
+			for node: Node3D in ahead:
+				if node in game.track.obstacles:
+					var shut: bool = absf(node.position.x - game.Track.lane_x(wanted)) > 0.1
+					through = through or (asked == "crossing" and shut and node.position.z < mark.position.z)
+					clear = clear and not (not shut and mark.position.z > -12.0 and absf(node.position.z - mark.position.z) < 6.0)
+		check(clear, "the lane a %s asks for is clear on arrival" % asked)
+		check(not through, "no traffic drives through a shut gate")
+
+# A shut crossing is passed by steering: the open lane is safe, the others end the run.
+func _test_crossing(game: Node) -> void:
+	for lane in Rules.LANES:
+		game.go_home()
+		game.play()
+		game.boosts.clear()
+		game.next_event = 1e9
+		game.track.clear()
+		game.start_event("crossing")
+		var open: int = game.track._wanted_lane()
+		var gates: Array = game.track.obstacles.filter(func(n: Node3D) -> bool: return n.get_meta("kind") == "gate")
+		check(open >= 0 and gates.size() == Rules.LANES - 1, "a crossing leaves one lane open")
+		check(game.track.spawn_row(-100.0, "crossing").is_empty(), "nothing comes from beyond a shut crossing")
+		game.lane = lane
+		game.car.position.x = game.Track.lane_x(lane)
+		for i in 200:
+			if game.state == game.State.RUNNING:
+				game.track.advance(0.05, Rules.MAX_SPEED, game.car.position, false)
+		check((game.state == game.State.RUNNING) == (lane == open), "crossing in lane %d, open lane %d" % [lane, open])
+	game.go_home()
+	game.play()
+	game.next_event = 1e9
 
 # Jump, slam and the car carrier.
 func _test_moves(game: Node) -> void:

@@ -53,12 +53,13 @@ static func _baked(ao: Texture2D, glossy: bool) -> ShaderMaterial:
 
 # Every flat material becomes vertex data, so a model is at most two draw calls:
 # one matte surface and one clear-coated paint surface.
-static func _merge(mesh: ArrayMesh, ao: Texture2D) -> void:
+# lods must be off for a mesh that relies on its cuts to follow the road curve: they are flat, so LOD drops them
+static func merge(mesh: ArrayMesh, ao: Texture2D = null, lods := false, coated := true) -> void:
 	var groups := {}
 	for i in mesh.get_surface_count():
 		var source := mesh.surface_get_material(i) as StandardMaterial3D
 		var arrays := mesh.surface_get_arrays(i)
-		var glossy := source.resource_name.begins_with("paint")
+		var glossy := coated and source.resource_name.begins_with("paint")
 		if not groups.has(glossy):
 			groups[glossy] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(),
 				PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
@@ -80,7 +81,7 @@ static func _merge(mesh: ArrayMesh, ao: Texture2D) -> void:
 		same.resize(count)
 		same.fill(colour)
 		group[4].append_array(same)
-	mesh.clear_surfaces()
+	var built := ImporterMesh.new()
 	for glossy: bool in groups:
 		var group: Array = groups[glossy]
 		var arrays := []
@@ -91,11 +92,15 @@ static func _merge(mesh: ArrayMesh, ao: Texture2D) -> void:
 		arrays[Mesh.ARRAY_TEX_UV2] = group[3]
 		arrays[Mesh.ARRAY_COLOR] = group[4]
 		arrays[Mesh.ARRAY_INDEX] = group[5]
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _baked(ao, glossy))
+		built.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, _baked(ao, glossy))
+	if lods:
+		built.generate_lods(60.0, 25.0, [])
+	mesh.clear_surfaces()
+	built.get_mesh(mesh)
 
 # Meshes are shared by every instance, so doing this once per scene is enough.
-static func apply(scene: PackedScene) -> void:
+# coated off folds paint into the matte surface: one draw call, for scenery nobody sees up close
+static func apply(scene: PackedScene, coated := true) -> void:
 	var baked := "res://models/ao/%s.png" % scene.resource_path.get_file().get_basename()
 	var ao: Texture2D = load(baked) if ResourceLoader.exists(baked) else null
 	var node := scene.instantiate()
@@ -103,7 +108,9 @@ static func apply(scene: PackedScene) -> void:
 		var mesh := mesh_node.mesh as ArrayMesh
 		# a second apply finds shader materials and leaves the mesh alone
 		if mesh.surface_get_material(0) is StandardMaterial3D:
-			_merge(mesh, ao)
-			# the bend moves vertices sideways; without the margin they get culled
-			mesh.custom_aabb = mesh.get_aabb().grow(14.0)
+			merge(mesh, ao, true, coated)
+			# the bend moves vertices sideways; without the margin they get culled. Only sideways:
+			# a box grown toward the camera looks near, and then no distant model drops detail
+			var box := mesh.get_aabb()
+			mesh.custom_aabb = AABB(box.position - Vector3(14, 0.5, 0.5), box.size + Vector3(28, 1, 1))
 	node.free()
