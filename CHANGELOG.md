@@ -2,6 +2,10 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+- A smaller download: about 52 MB instead of 68 MB.
+
 ## [0.5.0] - 2026-12-25
 
 **Uninstall the old version first.** Each release is signed with a new temporary key, so it will not install over an older version, and uninstalling loses your scores.
