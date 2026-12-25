@@ -816,22 +816,31 @@ func _on_hit(node: Node3D) -> void:
 	if state != State.RUNNING or node.has_meta("flee"):
 		return
 	_clean_from = distance
+	var kind: String = node.get_meta("kind")
+	var protected := boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield")
+	# a hole stays in the road: it splashes and slows once, and no shield is spent on it
+	if kind == "pothole":
+		if not node.has_meta("splashed"):
+			node.set_meta("splashed", true)
+			if not protected:
+				chase.slow()
+			audio.play("splash")
+		return
 	# nitro and the shield knock the obstacle off the road instead of ending the run
-	if boosts.has("nitro") or safe_left > 0.0 or boosts.has("shield"):
+	if protected:
 		if boosts.has("shield") and not boosts.has("nitro") and safe_left <= 0.0:
 			boosts.use("shield")
 			safe_left = 1.0
 			audio.play("shield")
 		_knock_aside(node)
 		return
-	var kind: String = node.get_meta("kind")
 	if kind in Rules.SOFT or (kind in Rules.BREAKABLE and not damaged):
 		_knock_aside(node)
 		if kind in Rules.BREAKABLE:
 			_damage()
 		else:
 			chase.slow()
-			audio.play("splash" if kind == "pothole" else "land")
+			audio.play("land")
 		return
 	crash(kind)
 
@@ -891,7 +900,7 @@ func crash(kind := "truck") -> void:
 	_start_smoke()
 	var record := _record_run()
 	_stop_sounds()
-	audio.play("splash" if kind == "pothole" else "crash")
+	audio.play("crash")
 	if record:
 		audio.play("record")
 	var levelled := Vehicles.level(mileage.get(vehicle, 0)) - _level_before

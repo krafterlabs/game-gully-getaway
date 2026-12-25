@@ -281,8 +281,34 @@ func _test_game() -> void:
 	var lane: int = game.lane
 	game._unhandled_input(second)
 	check(game.lane == lane, "a second finger does not steer")
+	_test_pothole(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+func _fresh_run(game: Node) -> void:
+	game.go_home()
+	game.play()
+	game.boosts.clear()
+	game.next_event = 1e9
+	game.track.clear()
+	game.track.next_row = 1e9
+
+# A pothole is a hole: it stays in the road, slows once and uses no shield.
+func _test_pothole(game: Node) -> void:
+	for held: String in ["", "shield", "nitro"]:
+		_fresh_run(game)
+		if held:
+			game.boosts.start(held, 100.0)
+		var hole: Node3D = game.track._place("pothole", Vector3(game.car.position.x, 0, -3), game.track.obstacles)
+		var slows := 0
+		for i in 30:
+			var before: float = game.chase.stumble_left
+			game.track.advance(1.0 / 60.0, 12.0, game.car.position, false)
+			slows += int(game.chase.stumble_left > before)
+		check(hole.position.x == game.car.position.x and hole.position.y == 0.0 and hole.rotation == Vector3.ZERO, "the pothole stays in the road " + held)
+		check(game.state == game.State.RUNNING and slows == (0 if held else 1), "and slows once unless protected " + held)
+		check(not held or game.boosts.has(held), "and uses up no " + held)
+
 
 # Rules move on 60 Hz ticks only; the engine draws between them, except across a jump.
 func _test_fixed_step(game: Node) -> void:

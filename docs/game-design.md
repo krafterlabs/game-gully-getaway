@@ -43,7 +43,8 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each opens with 6 s of co
 
 | You hit | Result |
 | --- | --- |
-| Pothole or cone | slower for a moment |
+| Cone | slower for a moment |
+| Pothole | a splash and slower for a moment; it stays in the road and uses up no shield |
 | Barricade | damaged and slower; a second one ends the run. All but the car can jump it |
 | Any vehicle or shut gate | the run ends |
 
