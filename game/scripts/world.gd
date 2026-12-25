@@ -526,6 +526,7 @@ func scroll(step: float) -> void:
 				at.origin.z -= FAR_STEP * FAR_ROWS
 				_places[kind][i] = at
 				towers.multimesh.set_instance_transform(i, at)
+				towers.multimesh.reset_instance_physics_interpolation(i)
 	_marks.position.z = fposmod(_travelled, SEGMENT)
 	# jumped back one length: it must not be drawn sliding there
 	if fposmod(_travelled - step, SEGMENT) > _marks.position.z:
