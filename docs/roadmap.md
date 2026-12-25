@@ -8,22 +8,23 @@ updatedAt: 2026-12-25
 
 Goal: a run worth 10 to 15 minutes on a low-end Android phone, in the smallest APK.
 
-The owner asked for it all in one pull request ([#8](https://github.com/krafterlabs/game-gully-getaway/pull/8)). A tick means built and covered by a test or screenshot, not tried on a phone.
+Most of it arrived in 0.3.0 ([#8](https://github.com/krafterlabs/game-gully-getaway/pull/8)); 0.4.0 added the rail crossing, motion, speed work and one APK. A tick means built and covered by a test or screenshot, not tried on a phone. Checked against the code on 2026-12-25.
 
 ## Owner decisions
 
-- [ ] **D1. Public or private.** The source is public, so anyone can copy the game. Private hides it, but GitHub Free then stops enforcing branch protection and limits Actions minutes. Recommended: stay public while there is nothing to steal but the game itself.
+- [x] **D1. Public or private.** Public, so anyone can download a release. Anyone can also copy the source.
 - [ ] **D2. Signing key.** Create a release key and keep it out of git. Without it, no update installs over the last one and scores are lost.
-- [ ] **D3. Protect master.** Import `.github/ruleset-master.json` (from pull request 8). The admin bypass still lets the owner, or a session using the owner's account, merge.
-- [ ] **D4. Delete release `v0.2.0`** and its tag.
+- [x] **D3. Protect master.** The `protect-master` ruleset is active. The admin bypass still lets the owner, or a session using the owner's account, merge.
+- [ ] **D4. Delete release `v0.2.0`** and its tag. The release is gone; the tag remains.
 - [ ] **D5. Test phone.** Name the low-end phone that frame rate is judged on.
-- [ ] **D6. Survival.** Agree to one continue per run (paid in coins) and stage checkpoints. See step 3.
+- [ ] **D6. Survival.** Agree to one continue per run (paid in coins) and stage checkpoints. See step 3. The continue is built; checkpoints are not.
 
 ## Left open
 
 - Smooth drawing between ticks and the warm-up at load are built; both still need a check on a phone.
 - Trimmed engine in CI, and with it encryption; encryption also needs a key kept as a CI secret, which `.claude/rules/security.md` rules out today.
-- Frame rate, touch gestures and notification pause on a real phone.
+- 60 fps is the target and has not been measured on a phone.
+- Touch gestures and notification pause on a real phone.
 
 ## Step 1. Fix what is broken in 0.3.0
 
@@ -47,7 +48,8 @@ Found by a second agent's review of the code. Each needs a test that fails first
 
 - [x] Home: vehicle, Play, leaderboard, settings; nothing else
 - [x] Vehicle card: bars for speed, turning, jump and grip, one plus and one minus
-- [x] How to play: three swipes and the hit rules, shown once and from settings
+- [x] How to play: lane, jump and hit rules from settings; lane and jump swipes shown on the first run
+- [ ] How to play also covers swipe down and the rail crossing
 - [x] Settings in two groups: sound (music, effects) and game (language, how to play, terms, version)
 - [x] Android back works on every screen
 - [x] Done when: a new player is driving in 2 taps; screenshots at 4 screen sizes show no clipped text
@@ -64,16 +66,18 @@ Found by a second agent's review of the code. Each needs a test that fails first
 
 ## Step 3. A 15-minute run
 
-- [x] Stage table: 12 stages of about 70 s, each naming its district, traffic mix, event and new element
+- [x] Stage table: 12 stages of 70 s and their events
+- [ ] Each stage also names its district, traffic mix and new element (districts change by distance)
 - [x] A calm stretch with coins after each stage
-- [x] Checkpoint at each stage and one continue per run (D6)
+- [x] One continue per run (D6)
+- [ ] Checkpoint at each stage
 - [x] Shields earned by clean driving
 - [x] Crossings: zebra and rail gate, warned early, passed by steering
-- [x] Fines for jumping a light or crossing, from run coins only; with no coins, the police come closer
+- [x] Fine for jumping a red light, from run coins only; with no coins, the police come closer. A shut crossing gate ends the run instead
 - [x] Three missions at a time that every vehicle can finish
 - [x] Tunnels between districts
 - [x] Portals to a 15 s bonus road
-- [ ] Events: rain, convoy, checkpoint, road work, festival; never two at once
+- [x] Events: rain, convoy, checkpoint, road work, festival; never two at once
 - [ ] Done when: the stage table shows something new at least every 90 s, and a tester reaches 10 minutes within five tries
 
 ### Day and night
@@ -82,7 +86,8 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Sky, sun, fog and shade blend continuously; no jumps
 - [x] Headlights, tail lights, street lamps, windows and signs switch on at dusk, off at dawn
 - [x] Fake light beams and glowing surfaces, not real lights, to hold frame rate
-- [x] Events follow the clock: school traffic by day, festival at dusk, trucks and checkpoints at night
+- [x] Events follow the clock: VIP convoy by day, festival at dusk, police and barricade checkpoints at night
+- [ ] School traffic by day and more trucks at night
 - [x] Night stays readable: obstacles keep a lit edge
 - [x] Pause and continue keep the time of day
 - [ ] Done when: screenshots at four times of day; frame rate holds on the test phone
