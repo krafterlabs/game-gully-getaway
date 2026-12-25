@@ -33,10 +33,12 @@ def plate(c, mat, y, z, words, colour="ffd21f", facing="back"):
 def person(c, mat, x, y, z, shirt, trousers, cap=None):
     """Seated, facing forward: z is the seat."""
     body, legs = mat(shirt, 0.75), mat(trousers, 0.8)
-    kit.shell([(y - 0.13, z), (y - 0.1, z + 0.44), (y - 0.02, z + 0.52), (y + 0.11, z + 0.46), (y + 0.12, z)], 0.36, body, 0.09).location.x = x
-    kit.tube([(x, y + 0.01, z + 0.5), (x, y + 0.02, z + 0.62)], 0.055, c["skin"])
+    # torso and head are their own nodes, so the game can move the driver
+    def torso():
+        kit.shell([(y - 0.13, z), (y - 0.1, z + 0.44), (y - 0.02, z + 0.52), (y + 0.11, z + 0.46), (y + 0.12, z)], 0.36, body, 0.09).location.x = x
+        kit.tube([(x, y + 0.01, z + 0.5), (x, y + 0.02, z + 0.62)], 0.055, c["skin"])
+    kit.mark("torso", (x, y, z), torso)
 
-    # its own node, so the game can turn it to look back
     def head():
         kit.lathe([(0.001, -0.13), (0.075, -0.11), (0.122, -0.05), (0.132, 0.02), (0.108, 0.09), (0.001, 0.13)], (x, y + 0.02, z + 0.72), c["skin"], 24)
         kit.lathe([(0.001, -0.135), (0.09, -0.115), (0.14, -0.03), (0.136, 0.05), (0.001, 0.1)], (x, y - 0.012, z + 0.765), mat(cap, 0.6) if cap else c["hair"], 24)
@@ -310,7 +312,11 @@ def bike(mat):
     lamp(c, 0.0, -0.98, 0.82, 0.15, 0.07, c["tail"])
     plate(c, mat, -1.075, 0.62, "GG 05 MJ 11", "f4f2ea")
     # rider
-    kit.shell([(-0.42, 0.93), (-0.3, 1.36), (-0.14, 1.55), (0.06, 1.52), (0.0, 1.25), (-0.16, 0.92)], 0.44, jacket, 0.12)
+    def torso():
+        kit.shell([(-0.42, 0.93), (-0.3, 1.36), (-0.14, 1.55), (0.06, 1.52), (0.0, 1.25), (-0.16, 0.92)], 0.44, jacket, 0.12)
+        kit.tube([(0.0, -0.06, 1.48), (0.0, -0.01, 1.66)], 0.065, c["skin"])
+        kit.text("GULLY GETAWAY", 0.046, (0, -0.375, 1.3), c["white"])
+    kit.mark("torso", (0.0, -0.28, 0.93), torso)
     kit.shell([(-0.46, 0.88), (-0.46, 1.02), (-0.14, 1.04), (-0.12, 0.89)], 0.36, jeans, 0.06)
     def head():
         kit.lathe([(0.001, -0.18), (0.11, -0.15), (0.172, -0.06), (0.18, 0.03), (0.145, 0.12), (0.001, 0.175)], (0.0, 0.0, 1.77), helmet, 32)
@@ -322,7 +328,6 @@ def bike(mat):
         kit.tube([(x * 0.36, 0.37, 1.1), (x * 0.38, 0.42, 1.08)], 0.05, c["black"])
         kit.tube([(x * 0.13, -0.34, 0.95), (x * 0.23, 0.1, 0.9), (x * 0.22, 0.2, 0.46)], 0.085, jeans)
         kit.shell([(0.12, 0.36), (0.12, 0.5), (0.26, 0.5), (0.38, 0.42), (0.38, 0.36)], 0.13, boot, 0.04).location.x = x * 0.22
-    kit.text("GULLY GETAWAY", 0.046, (0, -0.375, 1.3), c["white"])
 
 
 def truck(mat):

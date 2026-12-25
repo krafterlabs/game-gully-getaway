@@ -33,8 +33,26 @@ def add_mesh(name, verts, faces, material, bevel=0.0, segments=2):
     return obj
 
 
+def round_off(profile, radius):
+    """Turns each corner of a closed outline into a short curve, never using more than half an edge."""
+    out = []
+    for i, (y, z) in enumerate(profile):
+        ends = []
+        for oy, oz in (profile[i - 1], profile[(i + 1) % len(profile)]):
+            length = math.hypot(oy - y, oz - z)
+            cut = min(radius, length * 0.45) / length
+            ends.append((y + (oy - y) * cut, z + (oz - z) * cut))
+        (ay, az), (by, bz) = ends
+        out += [(ay, az), ((ay + 2 * y + by) / 4, (az + 2 * z + bz) / 4), (by, bz)]
+    return out
+
+
 def shell(profile, width, material, bevel=0.06, taper=None):
     """A side silhouette [(y, z), ...] extruded across X. taper(z) scales the width, for tumblehome."""
+    # big body panels get rounded silhouettes too; trim stays crisp and cheap
+    soft = bevel >= 0.045
+    if soft:
+        profile = round_off(profile, bevel * 2.0)
     n = len(profile)
     verts = []
     for side in (-0.5, 0.5):
@@ -42,7 +60,7 @@ def shell(profile, width, material, bevel=0.06, taper=None):
             verts.append((side * width * (taper(z) if taper else 1.0), y, z))
     faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
     faces += [[i, (i + 1) % n, (i + 1) % n + n, i + n] for i in range(n)]
-    return add_mesh("shell", verts, faces, material, bevel)
+    return add_mesh("shell", verts, faces, material, bevel, 3 if soft else 2)
 
 
 def panel(corners, material, thickness=0.02, bevel=0.008):

@@ -117,7 +117,16 @@ void fragment() {
 	}
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = 0.15;
-	EMISSION = (baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy) * lamp_glow;
+	// added, not assigned, or the rim light above is lost
+	EMISSION += (baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy) * lamp_glow;
+	// the phone renderer draws no clear coat, so paint mirrors a painted sky and horizon line itself
+	if (clearcoat > 0.0) {
+		vec3 bounce = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+		float sky = smoothstep(-0.05, 0.6, bounce.y);
+		float horizon = 1.0 - smoothstep(0.0, 0.12, abs(bounce.y - 0.12));
+		float fresnel = 0.05 + 0.95 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		EMISSION += rim_light.rgb * (sky * 0.6 + horizon * 0.5) * (0.12 + fresnel) * clearcoat * ao * 0.45;
+	}
 	if (normal_strength > 0.0) {
 		NORMAL_MAP = texture(normal_tex, st).rgb;
 		NORMAL_MAP_DEPTH = normal_strength;
