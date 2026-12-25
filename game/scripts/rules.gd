@@ -17,6 +17,8 @@ const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
 const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
+# a stage lasts this long; the run counts them for the board
+const STAGE_SECONDS := 70.0
 # one day lasts this long on the road: day, dusk, night, dawn
 const DAY := 80.0
 const DUSK := 30.0
@@ -82,6 +84,9 @@ static func light_at(seconds: float) -> Vector2:
 		return Vector2(1.0, 0.0)
 	var dawn := (t - DAY - DUSK - NIGHT) / DAWN
 	return Vector2(1.0 - smoothstep(0.0, 0.7, dawn), sin(PI * dawn))
+
+static func stage_at(seconds: float) -> int:
+	return int(seconds / STAGE_SECONDS) + 1
 
 static func speed_at(distance: float) -> float:
 	return minf(START_SPEED + distance * 0.01, MAX_SPEED)

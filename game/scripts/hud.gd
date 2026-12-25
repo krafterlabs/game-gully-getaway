@@ -483,8 +483,10 @@ func _switch(parent: Node, name: String, spoken: String) -> void:
 func show_settings(locale: String, build: String) -> void:
 	_clear(true)
 	var rows := _sheet("Settings")
+	_note(rows, "Audio", 24)
 	for entry: Array in [["music", "Music"], ["sound", "Sound"]]:
 		_switch(_line(rows, entry[0], entry[1]), entry[0], entry[1])
+	_note(rows, "Game", 24)
 	var language := _button(I18n.NAMES.get(locale, "English"), func() -> void: language_pressed.emit(),
 		_line(rows, "globe", "Language"), MARIGOLD, "", 32, 76)
 	language.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -562,24 +564,26 @@ func show_pause(missions: Array = []) -> void:
 		_switch(_line(rows, entry[0], entry[1]), entry[0], entry[1])
 	_button("Home", func() -> void: home_pressed.emit(), rows, Color("e7e2d6"), "home")
 
-func show_board(board: Array, highlight: int, bests: Dictionary = {}) -> void:
+func show_board(scores: RefCounted, highlight: int, vehicle := "") -> void:
 	_clear(true)
 	var rows := _sheet("Top runs")
-	for name: String in bests:
-		var line := _row(rows)
-		var who := _label(line, name, 28, INK)
-		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_label(line, tr("%d m") % bests[name], 28, GO)
+	# one button steps through everyone, then each vehicle that has a run
+	var keys: Array = [""] + scores.boards.keys().filter(func(k: String) -> bool: return k != "")
+	var next: String = keys[(keys.find(vehicle) + 1) % keys.size()]
+	_button(vehicle if vehicle else "All vehicles", func() -> void: show_board(scores, highlight, next), rows, MARIGOLD, "sides", 28, 72)
+	var board: Array = scores.top(vehicle)
 	if board.is_empty():
 		_note(rows, "No runs yet. Drive one!", 32)
 	for i in board.size():
-		var plate := _panel(rows, MARIGOLD if i == highlight else Color("f0ebde"), 18, 8)
+		var mine: bool = vehicle == "" and i == highlight
+		var plate := _panel(rows, MARIGOLD if mine else Color("f0ebde"), 18, 8)
 		var row := _row(plate)
 		_label(row, "%d" % (i + 1), 32, INK).custom_minimum_size.x = 54
 		var metres := _label(row, tr("%d m") % board[i]["distance"], 34, INK)
 		metres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		metres.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if board[i].has("stage"):
+			_label(row, tr("Stage %d") % board[i]["stage"], 22, MUTED, BODY)
 		_picture(row, "coin", 30)
 		_label(row, str(board[i]["coins"]), 26, INK, BODY).custom_minimum_size.x = 64
 		_label(row, board[i]["date"], 22, INK, BODY)

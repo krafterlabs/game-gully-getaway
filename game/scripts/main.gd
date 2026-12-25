@@ -58,8 +58,6 @@ var _done := {}
 var revived := false
 # what the board looked like before this crash, so a continued run is only counted once
 var _before := {}
-# best distance in each vehicle
-var vehicle_best := {}
 var _debris: CPUParticles3D
 var _smoke: CPUParticles3D
 var _skid := 0.0
@@ -86,7 +84,7 @@ var total_coins := 0
 var streak := 0
 var streak_left := 0.0
 var best := 0
-var board: Array = []
+var scores := Scores.new()
 var last_rank := -1
 var event := ""
 var event_left := 0.0
@@ -151,7 +149,7 @@ func _load() -> void:
 	if loaded:
 		best = cfg.get_value("player", "best", 0)
 		total_coins = cfg.get_value("player", "coins", 0)
-		board = cfg.get_value("player", "board", [])
+		scores.boards = cfg.get_value("player", "boards", {Scores.ALL: cfg.get_value("player", "board", [])})
 		# "muted" is the single switch of version 0.1
 		var muted: bool = cfg.get_value("player", "muted", false)
 		audio.music_on = cfg.get_value("player", "music", not muted)
@@ -160,7 +158,6 @@ func _load() -> void:
 		owned = cfg.get_value("player", "owned", owned)
 		mileage = cfg.get_value("player", "mileage", mileage)
 		tiers = cfg.get_value("player", "missions", tiers)
-		vehicle_best = cfg.get_value("player", "vehicle_best", vehicle_best)
 		locale = cfg.get_value("player", "locale", locale)
 	if not Vehicles.ALL.has(vehicle) or vehicle not in owned:
 		vehicle = "Auto"
@@ -171,14 +168,13 @@ func _save() -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "best", best)
 	cfg.set_value("player", "coins", total_coins)
-	cfg.set_value("player", "board", board)
+	cfg.set_value("player", "boards", scores.boards)
 	cfg.set_value("player", "music", audio.music_on)
 	cfg.set_value("player", "sound", audio.sound_on)
 	cfg.set_value("player", "vehicle", chosen)
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "mileage", mileage)
 	cfg.set_value("player", "missions", tiers)
-	cfg.set_value("player", "vehicle_best", vehicle_best)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	# written beside the save and swapped in, so a kill mid-write loses nothing
 	var files := DirAccess.open("user://")
@@ -234,7 +230,7 @@ func open_page(name: String) -> void:
 
 # Back from a menu page to where it was opened from.
 func back() -> void:
-	page = "settings" if page in ["legal", "board"] else "home"
+	page = "settings" if page in ["legal", "help"] else "home"
 	_refresh()
 
 # Redraws whichever menu is open.
@@ -245,7 +241,7 @@ func _refresh() -> void:
 		return
 	match page:
 		"board":
-			hud.show_board(board, last_rank, vehicle_best)
+			hud.show_board(scores, last_rank)
 		"settings":
 			hud.show_settings(TranslationServer.get_locale().left(2), build_name())
 		"legal":
@@ -772,7 +768,7 @@ func crash(kind := "truck") -> void:
 	state = State.CRASHED
 	page = "home"
 	_crash_left = CRASH_TIME
-	_before = {"mileage": mileage.get(vehicle, 0), "best": best, "board": board.duplicate(), "vehicle_best": vehicle_best.duplicate()}
+	_before = {"mileage": mileage.get(vehicle, 0), "best": best, "boards": scores.boards.duplicate()}
 	_burst()
 	var record := _record_run()
 	_stop_sounds()
@@ -794,8 +790,7 @@ func revive() -> void:
 	total_coins -= REVIVE_COST
 	mileage[vehicle] = _before["mileage"]
 	best = _before["best"]
-	board = _before["board"]
-	vehicle_best = _before["vehicle_best"]
+	scores.boards = _before["boards"]
 	_save()
 	track.clear()
 	track.next_row = distance + Track.FIRST_ROW
@@ -863,7 +858,6 @@ func _record_run() -> bool:
 	mileage[vehicle] = mileage.get(vehicle, 0) + int(distance)
 	var record := int(distance) > best
 	best = maxi(best, int(distance))
-	vehicle_best[vehicle] = maxi(vehicle_best.get(vehicle, 0), int(distance))
-	last_rank = Scores.add(board, int(distance), run_coins, Time.get_date_string_from_system())
+	last_rank = scores.add(int(distance), run_coins, Time.get_date_string_from_system(), vehicle, Rules.stage_at(day_clock))
 	_save()
 	return record

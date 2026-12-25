@@ -109,11 +109,12 @@ func _test_rules() -> void:
 	boosts.tick(0.2)
 	check(not boosts.has("magnet"), "booster ends")
 	var Scores: GDScript = load("res://scripts/scores.gd")
-	var board := []
-	check(Scores.add(board, 50, 1, "d") == 0 and Scores.add(board, 80, 0, "d") == 0 and Scores.add(board, 60, 0, "d") == 1, "board ranks runs")
+	var scores: RefCounted = Scores.new()
+	check(scores.add(50, 1, "d", "Auto", 1) == 0 and scores.add(80, 0, "d", "Car", 1) == 0 and scores.add(60, 0, "d", "Auto", 1) == 1, "board ranks runs")
+	check(scores.top("Auto").size() == 2 and scores.top("Car")[0]["distance"] == 80, "each vehicle has its own board")
 	for i in 20:
-		Scores.add(board, 100 + i, 0, "d")
-	check(board.size() == Scores.KEEP and Scores.add(board, 1, 0, "d") == -1, "board keeps ten")
+		scores.add(100 + i, 0, "d", "Auto", 1)
+	check(scores.top().size() == Scores.KEEP and scores.add(1, 0, "d", "Auto", 1) == -1, "board keeps ten")
 	var I18n: GDScript = load("res://scripts/i18n.gd")
 	for key: String in I18n.TEXT:
 		check(I18n.TEXT[key].size() == I18n.LOCALES.size() - 1, "missing translation: " + key)
@@ -184,7 +185,11 @@ func _test_game() -> void:
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
 	game.go_home()
-	for name in ["settings", "board"]:
+	game.open_page("board")
+	await process_frame
+	game.back()
+	check(game.page == "home", "the board leads home")
+	for name in ["settings", "help"]:
 		game.open_page(name)
 		await process_frame
 	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -366,11 +371,11 @@ func _test_chase(game: Node) -> void:
 	game.play()
 	game.total_coins = 500
 	game.distance = 400.0
-	var runs: int = game.board.size()
+	var runs: int = game.scores.top().size()
 	game.crash()
 	check(game.can_revive(), "a crash can be continued")
 	game.revive()
-	check(game.state == game.State.RUNNING and game.total_coins == 400 and game.board.size() == runs, "continuing costs coins and counts the run once")
+	check(game.state == game.State.RUNNING and game.total_coins == 400 and game.scores.top().size() == runs, "continuing costs coins and counts the run once")
 	game.crash()
 	check(not game.can_revive(), "only one continue a run")
 	game.page = "home"
