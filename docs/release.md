@@ -8,20 +8,20 @@ updatedAt: 2026-12-24
 
 ## Automatic
 
-The `android` workflow tests the game and uploads a debug APK on every pull request. Download it from the run's artifacts.
+The `ci` workflow checks, tests and builds every pull request. It keeps no files and publishes nothing; only the `release` workflow does, run by hand.
 
 ## GitHub release
 
-Raise `config/version` and `version/code`, add the version's section to [CHANGELOG.md](../CHANGELOG.md), merge, then run the `release` workflow on the default branch from the Actions tab. It publishes the APK and its SHA-256, and never overwrites a version. The APK is signed with a throwaway key, so it is a test build.
+Raise `config/version` and `version/code`, add the version's section to [CHANGELOG.md](../CHANGELOG.md), merge, then run the `release` workflow on the default branch from the Actions tab. It publishes one APK per processor type (`arm64`, and `armv7` for old phones) with their SHA-256, and never overwrites a version. The APK is signed with a throwaway key, so it is a test build.
 
 Check a download:
 
 ```bash
-sha256sum -c gully-getaway-0.2.0.apk.sha256
+sha256sum -c gully-getaway-0.3.0-arm64.apk.sha256
 ```
 
 ```bash
-gh attestation verify gully-getaway-0.2.0.apk --repo krafterlabs/game-gully-getaway
+gh attestation verify gully-getaway-0.3.0-arm64.apk --repo krafterlabs/game-gully-getaway
 ```
 
 ## itch.io
@@ -38,7 +38,7 @@ Upload by hand; CI holds no itch.io token.
    ```bash
    sh scripts/build-android.sh apk
    ```
-2. On the project page choose kind "Downloadable", upload `build/gully-getaway.apk` and tick Android.
+2. On the project page choose kind "Downloadable", upload `build/gully-getaway-arm64.apk` and `build/gully-getaway-armv7.apk` and tick Android.
 3. Use the screenshots in `docs/screenshots/` and the changelog text. itch.io's default limit is 1 GB a file.
 
 ## Limits CI checks

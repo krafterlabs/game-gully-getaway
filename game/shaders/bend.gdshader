@@ -5,6 +5,13 @@ shader_type spatial;
 render_mode cull_disabled;
 
 global uniform float road_curve;
+// metres driven, so marks on the road stay where they are
+global uniform float road_travel;
+global uniform vec4 rim_light : source_color;
+// 1 on the asphalt: repair patches, cracks, dust and tar of different ages
+uniform float wear = 0.0;
+// lamps, windows and lights: faint by day, bright at night
+global uniform float lamp_glow;
 
 // vertex alpha 1.0 means this much glow; keep equal to look.gd
 const float GLOW_RANGE = 4.0;
@@ -30,6 +37,19 @@ uniform bool baked = false;
 varying vec2 st;
 varying vec4 tint;
 varying vec2 surface;
+varying vec2 road;
+varying float above;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void vertex() {
 	vec3 linear = mix(pow((COLOR.rgb + vec3(0.055)) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
@@ -41,6 +61,15 @@ void vertex() {
 	} else {
 		st = UV * uv_scale + vec2(0.0, scroll);
 	}
+	// roughness and metal arrive per vertex; a metal of 2 marks a leaf, which sways in the breeze
+	if (baked && UV2.y > 1.5) {
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		VERTEX.xz += vec2(sin(TIME * 1.7 + at.z * 0.6 + at.y * 2.0), cos(TIME * 1.3 + at.x + at.y)) * 0.03;
+		surface.y = 0.0;
+	}
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	road = vec2(world.x, world.z - road_travel);
+	above = world.y;
 	float ahead = clamp((MODEL_MATRIX * vec4(VERTEX, 1.0)).z, -110.0, 0.0);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(road_curve * ahead * ahead, 0.0, 0.0, 0.0)).xyz;
 }
@@ -56,9 +85,39 @@ void fragment() {
 		ALBEDO = tint.rgb * mix(1.0, ao, 0.3);
 		ROUGHNESS = surface.x;
 	}
+	if (wear > 0.0) {
+		// each long stretch was laid by a different contractor
+		float age = noise(vec2(road.y / 45.0, 3.0));
+		ALBEDO *= mix(vec3(0.82, 0.84, 0.9), vec3(1.25, 1.12, 0.98), age);
+		// repair patches: ragged rectangles of newer black tar or pale concrete
+		vec2 cell = floor(road / vec2(2.3, 5.5));
+		vec2 in_cell = fract(road / vec2(2.3, 5.5)) + (noise(road * 2.0) - 0.5) * 0.12;
+		float kind = hash(cell);
+		vec2 half_size = vec2(0.16 + 0.26 * hash(cell + 1.0), 0.1 + 0.28 * hash(cell + 2.0));
+		vec2 d = abs(in_cell - 0.5) - half_size;
+		float patched = step(0.78, kind) * (1.0 - smoothstep(0.0, 0.03, max(d.x, d.y)));
+		ALBEDO = mix(ALBEDO, ALBEDO * (kind > 0.9 ? 1.6 : 0.5), patched);
+		ROUGHNESS = mix(ROUGHNESS, kind > 0.9 ? 1.0 : 0.6, patched);
+		// cracks follow the ridges of a noise field, only in worn places
+		float ridge = abs(noise(road * vec2(1.4, 0.7) + (noise(road * 7.0) - 0.5) * 0.35) - 0.5);
+		ALBEDO *= 1.0 - (1.0 - smoothstep(0.0, 0.006, ridge)) * step(0.62, noise(road / 7.0)) * step(0.35, noise(road * 3.0)) * 0.45;
+		// dust drifts in from the kerbs and lies in blotches
+		float edge = smoothstep(1.8, 3.6, abs(road.x) + noise(road * 0.8) * 1.2);
+		float blown = smoothstep(0.55, 0.85, noise(road / vec2(2.5, 9.0)));
+		float dust = clamp(edge * 0.85 + blown * 0.45, 0.0, 1.0) * (0.35 + 0.65 * noise(road * 5.0));
+		ALBEDO = mix(ALBEDO, vec3(0.36, 0.27, 0.17), dust * 0.6 * wear);
+		ROUGHNESS = mix(ROUGHNESS, 1.0, dust);
+	}
+	if (baked) {
+		// less light reaches the foot of a wall or the sill of a vehicle, and street grime settles there
+		ALBEDO *= mix(0.62, 1.0, smoothstep(0.0, 1.4, above));
+		// edges seen at a grazing angle pick up the sky
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		EMISSION += rim_light.rgb * rim * 0.22 * (1.0 - ROUGHNESS * 0.6);
+	}
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = 0.15;
-	EMISSION = baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy;
+	EMISSION = (baked ? tint.rgb * tint.a * GLOW_RANGE : emission * emission_energy) * lamp_glow;
 	if (normal_strength > 0.0) {
 		NORMAL_MAP = texture(normal_tex, st).rgb;
 		NORMAL_MAP_DEPTH = normal_strength;

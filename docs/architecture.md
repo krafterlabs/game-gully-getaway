@@ -30,9 +30,12 @@ See [game design](game-design.md) for the chase and vehicle rules.
 
 ## Graphics
 
+- `scripts/stages.gd` says what each stage brings; `missions.gd` and `scores.gd` hold goals and boards. None of them touches the scene.
+- Rendering is Godot's Compatibility renderer at full resolution with 4x multisampling. It has no TAA or FXAA.
+- `tools/make_logo.py` renders the logo hero into `tools/art_src/`; `tools/make_media.py` composes the icons and splash from it.
 - `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.
 - `look.gd` merges each model's materials into vertex data at load: one matte and one clear-coat draw call per mesh.
-- Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Mobile renderer has none.
+- Light is PBR: one shadowed sun plus sky and bounce ambient. There is no real-time ray tracing; the Compatibility renderer, chosen for speed, has none.
 - Wheels are separate `wheel*` nodes pivoting at the axle, turned by `vehicles.gd`.
 - Road, pavement and ground are CC0 photos from Poly Haven (`tools/fetch_textures.py`); the sky is a plain gradient.
 - Towers behind the street scroll at a slower pace. The road bend stops at 110 m so they stay put.
@@ -58,6 +61,7 @@ Keep it current.
 │   ├── art/ audio/ fonts/ models/ shaders/
 │   ├── scripts/       GDScript
 │   └── tests/         headless tests and screenshots
+├── release/         size budget and pointers to build settings
 ├── scripts/         checks, setup and Android build
 └── tools/           model, media and diagram generators
 ```

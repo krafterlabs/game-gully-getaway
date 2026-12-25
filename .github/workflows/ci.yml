@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,3 +24,23 @@ jobs:
         with:
           node-version: "22"
       - run: sh scripts/ci.sh
+
+  apk:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+      - name: Test
+        run: |
+          godot --headless --path game --import
+          godot --headless --path game -s tests/test.gd
+      - name: Build APKs
+        run: sh scripts/build-android.sh apk
+      - name: Check Google Play limits
+        run: |
+          sh scripts/check-apk.sh build/gully-getaway-arm64.apk
+          sh scripts/check-apk.sh build/gully-getaway-armv7.apk

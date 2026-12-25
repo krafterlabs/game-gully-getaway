@@ -73,7 +73,8 @@ static func _merge(mesh: ArrayMesh, ao: Texture2D) -> void:
 		group[2].append_array(arrays[Mesh.ARRAY_TEX_UV])
 		var flat := PackedVector2Array()
 		flat.resize(count)
-		flat.fill(Vector2(source.roughness, source.metallic))
+		# the shader reads a metal of 2 as "this is a leaf"
+		flat.fill(Vector2(source.roughness, 2.0 if source.resource_name.begins_with("leaf") else source.metallic))
 		group[3].append_array(flat)
 		var same := PackedColorArray()
 		same.resize(count)

@@ -25,12 +25,15 @@ func _initialize() -> void:
 	game.track.rng.seed = 5
 	game.owned = ["Auto", "E-rickshaw", "Car", "Bike"]
 	game.play()
+	for i in 12:
+		await process_frame
+	await shot("coach")
 	game.next_event = 1e9
 	await drive(110)
 	await shot("mumbai")
 	game.distance = 505.0
 	await drive(150)
-	game.start_event("animals")
+	game.start_event("diversion")
 	await drive(60)
 	await shot("delhi")
 	game.distance = 1005.0
@@ -63,6 +66,32 @@ func _initialize() -> void:
 	while carrier.position.z < 0.5:
 		await process_frame
 	await shot("deck")
+	for moment: Array in [["dusk", 95.0], ["night", 150.0], ["dawn", 195.0]]:
+		game.day_clock = moment[1]
+		for i in 3:
+			await process_frame
+		await shot(moment[0])
+	game.day_clock = 0.0
+	game.pause()
+	for i in 5:
+		await process_frame
+	await shot("pause")
+	game.distance = game.Rules.ZONE_LENGTH - 25.0
+	game.resume()
+	for i in 3:
+		await process_frame
+	await shot("tunnel")
+	game.track.clear()
+	game.track.next_row = game.distance + 12.0
+	game.start_event("portal")
+	for i in 40:
+		await process_frame
+	await shot("portal")
+	game.start_event("bonus")
+	for i in 40:
+		await process_frame
+	await shot("bonus")
+	game.resume()
 	game.go_home()
 	game.next_vehicle(3)
 	game.play()
@@ -89,7 +118,7 @@ func _initialize() -> void:
 	for i in 5:
 		await process_frame
 	await shot("locked")
-	for name in ["settings", "legal"]:
+	for name in ["settings", "legal", "board", "help"]:
 		game.open_page(name)
 		for i in 5:
 			await process_frame

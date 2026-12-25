@@ -39,24 +39,33 @@ func _test_models() -> void:
 		check(drawn.find_children("*", "MeshInstance3D", true, false).all(func(m: MeshInstance3D) -> bool: return m.mesh.get_surface_count() <= 2), "%s is merged" % name)
 		drawn.free()
 
-# Random traffic: every vehicle that pulls out ends in a real lane and never closes the last gap.
+# Traffic drives at its lane's pace, and whatever arrives together still leaves a lane open.
 func _test_traffic() -> void:
 	var track: Node3D = load("res://scripts/track.gd").new()
 	root.add_child(track)
 	track.rng.seed = 3
-	var pulled := 0
-	for i in 600:
-		track.spawn_row(-80.0, "")
-		var lanes := {}
+	var far := Vector3(100, 0, 0)
+	var next := 30.0
+	var travelled := 0.0
+	var oncoming := 0
+	for frame in 4000:
+		var speed := Rules.speed_at(travelled)
+		travelled += speed * 0.05
+		if travelled + track.SPAWN_AHEAD >= next:
+			track.spawn_row(travelled - next, "")
+			next += Rules.row_gap(speed)
+		track.advance(0.05, speed, far, false)
+		var blocked := {}
 		for node: Node3D in track.obstacles:
-			var x: float = node.get_meta("to") if node.has_meta("to") else node.position.x
-			check(absf(x) <= Rules.LANE_WIDTH + 0.01, "obstacle ends on the road")
-			lanes[roundi(x / Rules.LANE_WIDTH)] = true
-			if absf(node.position.x) > 4.0:
-				pulled += 1
-		check(lanes.size() < Rules.LANES, "a lane stays open")
-		track.clear()
-	check(pulled > 20, "vehicles pull out from the kerb")
+			var kind: String = node.get_meta("kind")
+			if node.rotation.y != 0.0:
+				oncoming += 1
+			if Rules.OBSTACLES[kind]["top"] > 1.0 and absf(node.position.z) < Rules.OBSTACLES[kind]["half"] + 0.8:
+				blocked[roundi(node.position.x / Rules.LANE_WIDTH)] = true
+		if blocked.size() >= Rules.LANES:
+			check(false, "traffic blocked every lane at frame %d" % frame)
+			break
+	check(oncoming > 0, "some traffic comes the other way")
 	track.queue_free()
 
 func _test_rules() -> void:
@@ -70,8 +79,7 @@ func _test_rules() -> void:
 				break
 	check(Rules.speed_at(1e9) == Rules.MAX_SPEED, "speed is capped")
 	check(Rules.hits("pothole", 0.0) and not Rules.hits("pothole", 1.0), "pothole can be hopped")
-	check(Rules.hits("barricade", 1.5) and Rules.hits("cow", 1.5), "blockers cannot be hopped")
-	check(not Rules.hits("bouncer", 0.0, 2.5), "a bouncing barrier in the air can be driven under")
+	check(Rules.hits("truck", 1.5) and not Rules.hits("barricade", 1.5) and Rules.hits("barricade", 0.0), "a barricade can be hopped, a truck cannot")
 	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
 	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
 	check(Rules.deck_height(0.0) == 0.0 and Rules.deck_height(Rules.RAMP_LENGTH) == Rules.DECK_HEIGHT, "the ramp climbs to the deck")
@@ -101,11 +109,12 @@ func _test_rules() -> void:
 	boosts.tick(0.2)
 	check(not boosts.has("magnet"), "booster ends")
 	var Scores: GDScript = load("res://scripts/scores.gd")
-	var board := []
-	check(Scores.add(board, 50, 1, "d") == 0 and Scores.add(board, 80, 0, "d") == 0 and Scores.add(board, 60, 0, "d") == 1, "board ranks runs")
+	var scores: RefCounted = Scores.new()
+	check(scores.add(50, 1, "d", "Auto", 1) == 0 and scores.add(80, 0, "d", "Car", 1) == 0 and scores.add(60, 0, "d", "Auto", 1) == 1, "board ranks runs")
+	check(scores.top("Auto").size() == 2 and scores.top("Car")[0]["distance"] == 80, "each vehicle has its own board")
 	for i in 20:
-		Scores.add(board, 100 + i, 0, "d")
-	check(board.size() == Scores.KEEP and Scores.add(board, 1, 0, "d") == -1, "board keeps ten")
+		scores.add(100 + i, 0, "d", "Auto", 1)
+	check(scores.top().size() == Scores.KEEP and scores.add(1, 0, "d", "Auto", 1) == -1, "board keeps ten")
 	var I18n: GDScript = load("res://scripts/i18n.gd")
 	for key: String in I18n.TEXT:
 		check(I18n.TEXT[key].size() == I18n.LOCALES.size() - 1, "missing translation: " + key)
@@ -136,7 +145,7 @@ func _test_game() -> void:
 	game.boosts.clear()
 	game.distance = 3600.0
 	game._check_rewards()
-	check("Bike" in game.owned and game.run_coins == 50, "distance unlocks and pays a bonus")
+	check("Bike" in game.owned and game.run_coins == game.BONUS_COINS, "distance unlocks and pays a bonus")
 	game.move(-5)
 	check(game.lane == 0, "lane is clamped")
 	game.pause()
@@ -147,15 +156,6 @@ func _test_game() -> void:
 		for i in 5:
 			game.track.spawn_row(-40.0 - i * 10.0, name)
 		await process_frame
-	for i in 3000:
-		game.track.clear()
-		game.track.spawn_row(-40.0, "")
-		var taken := {}
-		for node in game.track.obstacles:
-			taken[node.get_meta("to", node.position.x)] = true
-		if taken.size() >= Rules.LANES:
-			check(false, "traffic blocked every lane")
-			break
 	game.track.clear()
 	game.boosts.start("shield")
 	var cone: Node3D = game.track._place("cone", game.car.position, game.track.obstacles)
@@ -165,12 +165,12 @@ func _test_game() -> void:
 	game.boosts.clear()
 	game.run_coins = 30
 	game.start_event("signal")
-	game.brake()
-	game.brake_left = 0.0
+	game.lane = game.track.green_lane
 	game._on_signal()
-	check(game.run_coins == 40, "braking early at a red light still counts")
+	check(game.run_coins == 40, "taking the green lane pays")
+	game.lane = (game.track.green_lane + 1) % 3
 	game._on_signal()
-	check(game.run_coins == 20, "jumping a red light is fined")
+	check(game.run_coins == 20, "any other lane is fined")
 	var cached: int = game.Look._done.size()
 	for slice in game.world._slices:
 		game.world._fill(slice)
@@ -185,7 +185,11 @@ func _test_game() -> void:
 	game.play()
 	check(game.state == game.State.RUNNING and game.distance == 0.0 and game.car.rotation == Vector3.ZERO, "play again resets")
 	game.go_home()
-	for name in ["settings", "board"]:
+	game.open_page("board")
+	await process_frame
+	game.back()
+	check(game.page == "home", "the board leads home")
+	for name in ["settings", "help"]:
 		game.open_page(name)
 		await process_frame
 	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -197,7 +201,7 @@ func _test_game() -> void:
 	check(game.page == "home", "settings leads home")
 	var gear: Button = game.hud.find_child("Gear", true, false)
 	check(gear != null, "settings is reachable from home")
-	for name in ["music", "sound", "voice"]:
+	for name in ["music", "sound"]:
 		var was: bool = game.hud.switches[name]
 		game.toggle(name)
 		check(game.hud.switches[name] != was, name + " switches")
@@ -216,7 +220,7 @@ func _test_game() -> void:
 	game._save()
 	var reloaded: Node = load("res://scripts/main.gd").new()
 	reloaded._load()
-	check(not reloaded.audio.music_on and reloaded.audio.sound_on and reloaded.voice, "switches are remembered")
+	check(not reloaded.audio.music_on and reloaded.audio.sound_on, "switches are remembered")
 	reloaded.free()
 	FileAccess.open("user://save.cfg", FileAccess.WRITE).store_string("[player]\nbest=\"")
 	reloaded = load("res://scripts/main.gd").new()
@@ -235,12 +239,6 @@ func _test_game() -> void:
 	game.boosts.left["nitro"] = 0.001
 	game._process(0.05)
 	check(game.safe_left > 0.5, "grace after nitro")
-	game.track.clear()
-	game.start_event("signal")
-	game.track.signals_ahead[0].position.z = 2.0
-	game.brake_left = 0.0
-	game.brake()
-	check(not game.stopped_for_signal, "braking after the light does not count")
 	var second := InputEventScreenDrag.new()
 	second.index = 1
 	second.position = Vector2(600, 600)
@@ -276,7 +274,175 @@ func _test_chase(game: Node) -> void:
 	for i in 40:
 		game.chase.tick(0.02)
 	game._on_hit(game.track._place("pothole", game.car.position, game.track.obstacles))
-	check(game.state == game.State.CRASHED and game.caught, "a second trip while they are close is caught")
+	check(game.state == game.State.RUNNING and not game.caught, "potholes and cones only slow you")
+	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	check(game.state == game.State.RUNNING and game.damaged, "the first barricade only damages")
+	game._on_hit(game.track._place("barricade", game.car.position, game.track.obstacles))
+	check(game.state == game.State.CRASHED, "the second wrecks")
+	var clears := func(name: String) -> bool: return pow(game.Vehicles.ALL[name]["hop"], 2) / (2 * 27.0) > Rules.OBSTACLES["barricade"]["top"]
+	check(clears.call("Bike") and clears.call("Auto") and not clears.call("Car"), "all but the car can hop a barricade")
+	# auto hop clears what it jumps for, and the jump is the same at 20 and 60 frames a second
+	for fps: int in [20, 60]:
+		for name: String in ["Auto", "Car"]:
+			var kind: String = "barricade" if name == "Auto" else "cone"
+			var hop: float = game.Vehicles.ALL[name]["hop"]
+			var rise := 0.0
+			var height := 0.0
+			var z := -12.0
+			var velocity := 0.0
+			var clean := true
+			var dt := 1.0 / fps
+			while z < 3.0:
+				var half: float = Rules.OBSTACLES[kind]["half"]
+				if velocity == 0.0 and height == 0.0 and (-z - half - 0.8) / Rules.START_SPEED < 0.18 and -z > half:
+					velocity = hop
+				if velocity != 0.0 or height > 0.0:
+					velocity -= 27.0 * dt
+					height = maxf(height + velocity * dt + 13.5 * dt * dt, 0.0)
+				z += Rules.START_SPEED * dt
+				if absf(z) < half + 0.8 and Rules.hits(kind, height):
+					clean = false
+				rise = maxf(rise, height)
+			check(clean, "%s hops a %s at %d fps (rose %.2f)" % [name, kind, fps, rise])
+	game.play()
+	game.next_event = 1e9
+	game.boosts.start("shield", 100.0)
+	var held: float = game.boosts.left["shield"]
+	game.boosts.start("shield")
+	check(game.boosts.left["shield"] == held, "a pickup never shortens a shield")
+	game.boosts.clear()
+	var bank: int = game.total_coins
+	game.run_coins = 0
+	game._fine(20)
+	check(game.total_coins == bank and game.chase.in_sight(), "a fine never takes savings")
+	# a day on the road: 3.5 minutes, no jumps in the light, and every event can happen at some time
+	check(Rules.CYCLE == 210.0 and Rules.time_of_day(10.0) == "day" and Rules.time_of_day(150.0) == "night", "a day takes three and a half minutes")
+	var before := Rules.light_at(0.0)
+	var smooth := true
+	for i in 2200:
+		var light := Rules.light_at(i * 0.1)
+		smooth = smooth and light.distance_to(before) < 0.02
+		before = light
+	check(smooth, "light never jumps")
+	var Stages: GDScript = load("res://scripts/stages.gd")
+	for name: String in Rules.EVENTS:
+		check(name == "bonus" or name in Stages.TABLE, name + " has a stage")
+	var clock_fits := true
+	for stage in range(1, 25):
+		var hour: String = Rules.time_of_day((stage - 1) * Rules.STAGE_SECONDS + Stages.EVENT_AT)
+		var due: String = Stages.event(stage)
+		clock_fits = clock_fits and (due not in ["police", "checkpoint"] or hour == "night") and (due != "vip" or hour == "day")
+	check(clock_fits, "police work nights, convoys drive by day")
+	check(Stages.TABLE.size() * Rules.STAGE_SECONDS >= 600.0, "a run has ten minutes of stages")
+	var mix := RandomNumberGenerator.new()
+	mix.seed = 5
+	var holes := {"": 0, "Basti": 0}
+	var wheels := {"": 0, "Basti": 0}
+	for district: String in holes:
+		for i in 2000:
+			for kind: String in Rules.make_row(mix, "", district).values():
+				holes[district] += int(kind == "pothole")
+				wheels[district] += int(kind in Rules.TRAFFIC)
+	check(holes["Basti"] > holes[""] and wheels["Basti"] < wheels[""] / 2, "the basti has more potholes and less traffic")
+	# fairness: from any lane to any other between two rows, for every vehicle, dry or wet
+	var unfair := []
+	for name: String in game.Vehicles.ALL:
+		var stats: Dictionary = game.Vehicles.stats(name, 100000)
+		for metres in [0, 600, 1200, 5000]:
+			var base := Rules.speed_at(metres)
+			var real := minf(base * stats["pace"] * Rules.NITRO, Rules.SPEED_CAP)
+			var between: float = Rules.row_gap(base, stats["pace"]) / real
+			# the longest thing in one lane has to pass before the vehicle can cross that lane
+			var passing: float = (Rules.OBSTACLES["truck"]["half"] + 0.8) / (real * Rules.PACE[0])
+			var crossing: float = 2 * Rules.LANE_WIDTH / stats["steer"]
+			if between < Rules.MIN_REACT - 0.001 or between - 2 * passing < crossing - 0.1:
+				unfair.append("%s at %d m" % [name, metres])
+	check(unfair.is_empty(), "every row can be reached from the last: " + ", ".join(unfair))
+	for kind: String in Rules.OBSTACLES:
+		if kind == "pothole":
+			continue
+		var model: Node3D = game.Track.SCENES[kind].instantiate()
+		var length := 0.0
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			length = maxf(length, (mesh.transform * mesh.get_aabb()).size.z)
+		check(absf(length / 2 - Rules.OBSTACLES[kind]["half"]) < 0.2, "%s is hit where it is drawn (%.2f)" % [kind, length / 2])
+		model.free()
+	var lanes := 0
+	for i in 100:
+		lanes += int(game.world.is_gully(i * Rules.ZONE_LENGTH / 100.0))
+	check(lanes > 10 and lanes < 50 and not game.world.is_gully(10.0), "part of each district is gully")
+	for asked: String in ["signal", "portal"]:
+		game.play()
+		game.track.clear()
+		game.track.start_event(asked)
+		var wanted: int = game.track._wanted_lane()
+		var blocked := false
+		for i in 60:
+			blocked = blocked or game.track.spawn_row(-80.0, "police").has(wanted)
+		check(wanted >= 0 and not blocked, "the lane a %s asks for stays clear" % asked)
+	var cached: int = 0
+	game.track.start_event("signal")
+	cached = game.Look._done.size()
+	game.track.start_event("signal")
+	check(game.Look._done.size() == cached, "another red light makes no new materials")
+	game.play()
+	game.world.set_time(150.0)
+	game.audio.set_night(1.0)
+	game.go_home()
+	check(game.audio.players["night"].volume_db < -50.0, "no crickets on the home screen")
+	var goals := {}
+	var tiers := {}
+	var reached: Array = game.Missions.check({"metres": 700, "coins": 5}, tiers, goals)
+	check(reached == ["metres"] and tiers["metres"] == 1, "a mission pays once")
+	check(game.Missions.check({"metres": 900}, tiers, goals).is_empty(), "and not twice in a run")
+	game.play()
+	game.total_coins = 500
+	game.distance = 400.0
+	var runs: int = game.scores.top().size()
+	game.crash()
+	check(game.can_revive(), "a crash can be continued")
+	game.revive()
+	check(game.state == game.State.RUNNING and game.total_coins == 400 and game.scores.top().size() == runs, "continuing costs coins and counts the run once")
+	game.crash()
+	check(not game.can_revive(), "only one continue a run")
+	game.page = "home"
+	game.go_home()
+	game.play()
+	game.day_clock = Stages.EVENT_AT
+	game._update_event(0.02)
+	check(game.event == "" and game.next_event == Stages.EVENT_AT + Rules.STAGE_SECONDS, "the first stage is for learning")
+	game.day_clock = Rules.STAGE_SECONDS + Stages.EVENT_AT
+	game._update_event(0.02)
+	check(game.stage == 2 and game.event == "festival", "the second stage is a festival")
+	game.start_event("portal")
+	game._on_boost("portal")
+	check(game.event == "bonus" and game.track.obstacles.is_empty() and game.event_left == game.BONUS_SECONDS, "a portal leads to the bonus road")
+	game.play()
+	game.boosts.clear()
+	game.distance = game.CLEAN_METRES
+	game._update_event(0.02)
+	check(game.boosts.has("shield"), "clean driving earns a shield")
+	var engines := {}
+	for name: String in game.Vehicles.ALL:
+		game.audio.set_engine(name)
+		engines[game.audio.players["engine"].stream] = true
+	check(engines.size() == game.Vehicles.ALL.size(), "every vehicle sounds different")
+	game.audio.set_engine(game.vehicle)
+	game.play()
+	game.next_event = 1e9
+	# swipes work all over the screen, also over the first-run guide
+	for swipe: Array in [[Vector2(360, 1100), Vector2(-80, 0), 0], [Vector2(360, 1100), Vector2(80, 0), 1], [Vector2(150, 1100), Vector2(80, 0), 2]]:
+		var press := InputEventScreenTouch.new()
+		press.position = swipe[0]
+		press.pressed = true
+		root.push_input(press, true)
+		var drag := InputEventScreenDrag.new()
+		drag.position = swipe[0] + swipe[1]
+		root.push_input(drag, true)
+		press = InputEventScreenTouch.new()
+		press.position = drag.position
+		root.push_input(press, true)
+		check(game.lane == swipe[2], "a swipe changes to lane %d" % swipe[2])
 	for name: String in ["Auto", "E-rickshaw", "Bike"]:
 		var body: Node3D = game.Vehicles.ALL[name]["scene"].instantiate()
 		check(body.find_child("head", true, false) != null, name + " driver can look back")
@@ -291,13 +457,12 @@ func _test_moves(game: Node) -> void:
 	# the car starts with a shield, which would hide a crash
 	game.boosts.clear()
 	game.next_event = 1e9
-	game.brake_left = 0.0
 	game.jump()
 	check(not game.grounded, "jumps")
 	for i in 6:
 		game._drive(0.02)
-	game.brake()
-	check(game.jump_velocity < 0.0 and game.brake_left <= 0.0, "swipe down in the air slams, not brakes")
+	game.slam()
+	check(game.jump_velocity < 0.0, "swipe down in the air slams")
 	game.jump()
 	var bounced := false
 	for i in 8:

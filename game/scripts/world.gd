@@ -10,11 +10,13 @@ const SEGMENT := 7.0
 const SEGMENTS := 18
 # what lines the road in each zone, in Rules.ZONES order
 const HOMES := [
-	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb")],
+	[preload("res://models/building_a.glb"), preload("res://models/building_c.glb"), preload("res://models/building_b.glb"),
+		preload("res://models/building_e.glb")],
 	[preload("res://models/heritage.glb"), preload("res://models/heritage.glb"), preload("res://models/building_d.glb")],
-	[preload("res://models/shack.glb"), preload("res://models/shack.glb"), preload("res://models/building_d.glb")],
+	[preload("res://models/shack.glb"), preload("res://models/shack.glb"), preload("res://models/building_d.glb"),
+		preload("res://models/building_f.glb")],
 ]
-const TREES: Array[PackedScene] = [preload("res://models/tree.glb"), preload("res://models/palm.glb")]
+const TREES: Array[PackedScene] = [preload("res://models/tree.glb"), preload("res://models/palm.glb"), preload("res://models/gulmohar.glb")]
 const LAMP := preload("res://models/lamp.glb")
 const STALL := preload("res://models/stall.glb")
 const SCOOTER := preload("res://models/scooter.glb")
@@ -24,15 +26,22 @@ const TOWERS: Array[PackedScene] = [preload("res://models/slab_tower.glb"), prel
 	preload("res://models/stepped_tower.glb")]
 # the city behind the street drifts by slower than the road, which reads as distance
 const FAR_PACE := 0.6
-const FAR_STEP := 16.0
-const FAR_ROWS := 12
+const FAR_STEP := 12.0
+const FAR_ROWS := 16
 const ARCH := preload("res://models/arch.glb")
-const SIGNS := [["HORN OK\nPLEASE", "मुंबई\nलोकल", "BEST\nBUS"], ["दिल्ली\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
+const SIGNS := [["HORN OK\nPLEASE", "लोकल\nट्रेन", "CITY\nBUS"], ["मंज़िल\nदूर नहीं", "SPEED\nTHRILLS", "गरम चाय\nआगे"], ["गड्ढे\nसावधान", "चाय\n₹10", "HORN OK\nPLEASE"]]
+const SKY := preload("res://shaders/sky.gdshader")
 const CURVE := 0.0016
+const SUN_ENERGY := 1.15
 # keep equal to bend.gdshader: beyond this the road stops bending, or far towers swing across the view
 const BEND_REACH := 110.0
 
 var zone := 0
+var _raining := false
+var _bonus := false
+var _tunnel: Node3D
+# darkness and sunset colour, from Rules.light_at
+var _light := Vector2.ZERO
 var _slices: Array[Node3D] = []
 var _ground := {}
 var _labels: Array[Label3D] = []
@@ -41,7 +50,7 @@ var _landmark: Node3D
 var _rng := RandomNumberGenerator.new()
 var _env: Environment
 var _sun: DirectionalLight3D
-var _sky: ProceduralSkyMaterial
+var _sky: ShaderMaterial
 var _rain: GPUParticles3D
 var _materials := {}
 var _boxes := {}
@@ -68,24 +77,21 @@ func _ready() -> void:
 	set_zone(0)
 
 func _sky_and_light() -> void:
-	# a clean gradient, no sun disc or clouds, so the towers stand out against it
-	_sky = ProceduralSkyMaterial.new()
-	_sky.sky_top_color = Color("1f6fd6")
-	_sky.sky_horizon_color = Color("bfe6ff")
-	_sky.sky_curve = 0.12
-	_sky.ground_horizon_color = Color("bfe6ff")
-	_sky.ground_bottom_color = Color("9a8a72")
-	_sky.sun_angle_max = 0.0
+	_sky = ShaderMaterial.new()
+	_sky.shader = SKY
 	var sky := Sky.new()
 	sky.sky_material = _sky
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
+	# the sky changes through the day: keep its reflection small and spread the work over frames
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	# part sky, part warm bounce off the street, so shade does not turn navy
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_color = Color("e8ddcc")
 	_env.ambient_light_sky_contribution = 0.45
-	_env.ambient_light_energy = 0.9
+	_env.ambient_light_energy = 0.7
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.12
 	_env.adjustment_contrast = 1.05
@@ -93,9 +99,6 @@ func _sky_and_light() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.95
 	_env.tonemap_white = 4.0
-	_env.glow_enabled = true
-	_env.glow_intensity = 0.4
-	_env.glow_hdr_threshold = 1.1
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_light_color = Color("cfe6fb")
@@ -108,11 +111,11 @@ func _sky_and_light() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-48, -32, 0)
 	_sun.light_color = Color("fff3de")
-	_sun.light_energy = 1.7
+	_sun.light_energy = SUN_ENERGY
 	_sun.shadow_enabled = true
 	_sun.shadow_blur = 1.2
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 55.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 45.0
 	add_child(_sun)
 
 # Cached: scenery is rebuilt all the time, and Look keeps every material it converts.
@@ -135,7 +138,8 @@ func _surface(name: String, width: float, x: float, y: float, tile: float) -> vo
 	material.set_shader_parameter("normal_strength", 1.0)
 	if name == "asphalt":
 		# the photo is pale concrete grey; obstacles read better against dark road
-		material.set_shader_parameter("albedo", Color(0.6, 0.62, 0.68))
+		material.set_shader_parameter("albedo", Color(0.45, 0.47, 0.53))
+		material.set_shader_parameter("wear", 1.0)
 	material.set_shader_parameter("roughness", 1.0)
 	material.set_shader_parameter("uv_scale", Vector2(width / tile, LENGTH / tile))
 	_ground[material] = tile
@@ -183,17 +187,48 @@ func _prop(scene: PackedScene, at: Vector3, turn: float, parent: Node3D) -> Node
 func _build_skylines() -> void:
 	for row in FAR_ROWS:
 		for side in [-1.0, 1.0]:
-			for rank in 2:
-				var x: float = side * ((17.0 if rank == 0 else 30.0) + _rng.randf_range(0.0, 7.0))
-				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / 2
+			for rank in 3:
+				var x: float = side * ([16.0, 26.0, 40.0][rank] + _rng.randf_range(0.0, 6.0))
+				var z := 16.0 - row * FAR_STEP - rank * FAR_STEP / 3
 				var node := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, z), _rng.randi_range(0, 3) * PI / 2, self)
-				node.scale = Vector3.ONE * (_rng.randf_range(0.65, 0.95) if rank == 0 else _rng.randf_range(0.95, 1.35))
+				var girth := _rng.randf_range(0.65, 0.9) if rank == 0 else _rng.randf_range(0.85, 1.15)
+				node.scale = Vector3(girth, girth * _rng.randf_range(0.9, 1.2) * (1.0 + rank * 0.2), girth)
 				# too far off for its shadow to reach the road
 				for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_far.append(node)
+	# the city carries on past the end of the road, so there is never bare sky ahead
+	for i in 13:
+		var x := (i - 6) * 7.5 + _rng.randf_range(-2.0, 2.0)
+		var end := _prop(TOWERS[_rng.randi_range(0, TOWERS.size() - 1)], Vector3(x, 0, -150.0 - _rng.randf_range(0.0, 30.0)), _rng.randi_range(0, 3) * PI / 2, self)
+		var girth := _rng.randf_range(0.8, 1.1)
+		end.scale = Vector3(girth, girth * _rng.randf_range(0.6, 1.5), girth)
+		for mesh: GeometryInstance3D in end.find_children("*", "MeshInstance3D", true, false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_landmark = _prop(ARCH, Vector3(0, 0, -112), 0, self)
 	_landmark.scale = Vector3.ONE * 1.6
+
+const TUNNEL_LENGTH := 36.0
+
+# The way from one district into the next is through a lit tunnel.
+func set_tunnel(distance: float) -> void:
+	if not _tunnel:
+		_tunnel = Node3D.new()
+		add_child(_tunnel)
+		var concrete := _material(Color("6c6f78"), 0.9)
+		var lamp := _material(Color("ffd98a"), 0.5)
+		for side in [-1.0, 1.0]:
+			_box(Vector3(0.8, 5.0, TUNNEL_LENGTH), Vector3(side * 6.4, 2.5, 0), concrete, _tunnel, 24)
+		# ribs with a light strip, open between them so the run stays readable
+		for i in 7:
+			var z := -TUNNEL_LENGTH / 2 + i * TUNNEL_LENGTH / 6
+			_box(Vector3(13.6, 0.7, 1.2), Vector3(0, 5.3, z), concrete, _tunnel)
+			for side in [-1.0, 1.0]:
+				_box(Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp, _tunnel)
+	# the nearest district border that has not been left behind
+	var border := ceilf((distance - TUNNEL_LENGTH) / Rules.ZONE_LENGTH) * Rules.ZONE_LENGTH
+	_tunnel.position.z = distance - maxf(border, Rules.ZONE_LENGTH)
+	_tunnel.visible = _tunnel.position.z > -120.0
 
 # One slice of road: lane dashes, painted kerb, and things beside it.
 func _fill(slice: Node3D) -> void:
@@ -202,6 +237,8 @@ func _fill(slice: Node3D) -> void:
 		slice.remove_child(child)
 		child.queue_free()
 	var index: int = slice.get_meta("index")
+	# how far into the run this slice will be when it is reached
+	var narrow := is_gully(_travelled - slice.position.z)
 	var white := _material(Color("e9e6dc"), 0.55)
 	var dark := _material(Color("222328"), 0.7)
 	for side in [-1.0, 1.0]:
@@ -212,10 +249,15 @@ func _fill(slice: Node3D) -> void:
 				white if k % 2 == 0 else dark, slice)
 		var homes: Array = HOMES[zone]
 		_prop(homes[_rng.randi_range(0, homes.size() - 1)],
-			Vector3(side * _rng.randf_range(8.8, 9.8), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
+			Vector3(side * (_rng.randf_range(6.6, 6.9) if narrow else _rng.randf_range(8.8, 9.8)), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
+		if narrow:
+			continue
 		match (index + (1 if side > 0 else 0)) % 6:
 			0, 3:
-				_prop(TREES[1 if zone == 0 else 0], Vector3(side * 5.6, 0.1, 2.6), _rng.randf() * TAU, slice)
+				# palms by the water, flowering trees among the rest
+				var tree: int = 1 if zone == 0 else (2 if _rng.randf() < 0.4 else 0)
+				var planted := _prop(TREES[tree], Vector3(side * 5.6, 0.1, 2.6), _rng.randf() * TAU, slice)
+				planted.scale = Vector3.ONE * _rng.randf_range(0.85, 1.2)
 			1:
 				_prop(LAMP, Vector3(side * 4.4, 0.1, 0), facing, slice)
 			2:
@@ -226,6 +268,23 @@ func _fill(slice: Node3D) -> void:
 				_prop(MILESTONE, Vector3(side * 4.3, 0.1, 2.4), 0, slice)
 			5:
 				_sign(Vector3(side * 6.0, 0.1, 0), SIGNS[zone][_rng.randi_range(0, 2)], slice)
+
+	if narrow:
+		_festoon(slice)
+
+# Washing lines and paper bunting strung across a gully.
+func _festoon(slice: Node3D) -> void:
+	var cord := _material(Color("22232a"), 0.8)
+	var colours := [Color("e8407a"), Color("ffbe0b"), Color("2a9d8f"), Color("f4f1e8")]
+	var at := _rng.randf_range(-2.0, 2.0)
+	_box(Vector3(12.6, 0.03, 0.03), Vector3(0, 5.6, at), cord, slice, 16)
+	for i in 15:
+		_box(Vector3(0.3, 0.4, 0.02), Vector3(-5.6 + i * 0.8, 5.38, at), _material(colours[_rng.randi_range(0, 3)], 0.8), slice)
+
+# In the middle of every district the road runs through old lanes.
+static func is_gully(distance: float) -> bool:
+	var into := fposmod(distance, Rules.ZONE_LENGTH)
+	return into > Rules.ZONE_LENGTH * 0.45 and into < Rules.ZONE_LENGTH * 0.75
 
 func _sign(at: Vector3, text: String, parent: Node3D) -> void:
 	var board := _prop(BILLBOARD, at, -PI / 2, parent)
@@ -269,22 +328,67 @@ func _build_rain() -> void:
 	add_child(_rain)
 
 func set_rain(on: bool) -> void:
+	_raining = on
 	_rain.emitting = on
-	_sun.light_energy = 0.7 if on else 1.7
-	_env.fog_light_color = Color("8d9bab") if on else Color("cfe6fb")
-	_env.fog_depth_end = 90.0 if on else 260.0
-	_sky.energy_multiplier = 0.55 if on else 1.0
-	_env.fog_sky_affect = 0.8 if on else 0.0
+	_apply_light()
+	# a wet road shines
+	for material: ShaderMaterial in _ground:
+		material.set_shader_parameter("roughness", 0.3 if on else 1.0)
+
+# through a portal the sky turns violet
+func set_bonus(on: bool) -> void:
+	_bonus = on
+	_apply_light()
+
+func set_time(seconds: float) -> void:
+	var light := Rules.light_at(seconds)
+	# the sky is costly to redraw, so only on a visible step
+	if light.distance_to(_light) < 0.02 and not (light != _light and (light.x == 0.0 or light.x == 1.0) and light.y < 0.02):
+		return
+	_light = light
+	_apply_light()
+
+func _apply_light() -> void:
+	var night := _light.x
+	var dusk := _light.y
+	var top := Color("1f6fd6").lerp(Color("0b1238"), night).lerp(Color("4a4f96"), dusk)
+	var horizon := Color("bfe6ff").lerp(Color("2b3566"), night).lerp(Color("ff9c5c"), dusk)
+	if _bonus:
+		top = Color("3a1466")
+		horizon = Color("ff6fd0")
+	_sky.set_shader_parameter("top", top)
+	RenderingServer.global_shader_parameter_set("rim_light", horizon.lerp(Color.BLACK, night * 0.5))
+	_sky.set_shader_parameter("horizon", horizon)
+	_sky.set_shader_parameter("glow", Color("fff2cc").lerp(Color("dfe6ff"), night).lerp(Color("ffb060"), dusk))
+	# the sun sinks as it turns orange; after dark the moon stands high
+	_sky.set_shader_parameter("orb", Vector3(-0.2, lerpf(lerpf(0.26, 0.3, night), 0.1, dusk), -1.0))
+	_sky.set_shader_parameter("night", night)
+	_sky.set_shader_parameter("cloud", 0.8 if _raining else 0.45)
+	_sky.set_shader_parameter("brightness", 0.55 if _raining else 1.0)
+	_sun.light_color = Color("fff3de").lerp(Color("93a8ff"), night).lerp(Color("ffa865"), dusk)
+	_sun.light_energy = lerpf(SUN_ENERGY, 0.35, night) * (0.55 if _raining else 1.0)
+	# night keeps enough fill that obstacles stay readable
+	_env.ambient_light_color = Color("e8ddcc").lerp(Color("8290c8"), night)
+	_env.ambient_light_energy = lerpf(0.7, 0.6, night)
+	_env.fog_light_color = Color("8d9bab") if _raining else Color("cfe6fb").lerp(Color("232c52"), night).lerp(Color("f2a878"), dusk)
+	_env.fog_depth_end = 90.0 if _raining else 260.0
+	_env.fog_sky_affect = 0.8 if _raining else 0.0
+	RenderingServer.global_shader_parameter_set("night", night)
+	RenderingServer.global_shader_parameter_set("lamp_glow", lerpf(0.35, 1.8, night))
 
 # New slices take the new look as they wrap round, so the city changes as you drive into it.
 func set_zone(value: int) -> void:
 	zone = value
-	_landmark.visible = Rules.ZONES[value] == "Delhi"
+	_landmark.visible = Rules.ZONES[value] == "Qila Bazaar"
 
 func reset() -> void:
+	_light = Vector2.ZERO
+	_bonus = false
 	set_rain(false)
 	_travelled = 0.0
 	set_zone(0)
+	if _tunnel:
+		_tunnel.visible = false
 	for slice in _slices:
 		_fill(slice)
 
@@ -292,6 +396,7 @@ func scroll(step: float) -> void:
 	_travelled += step
 	var curve := CURVE * sin(_travelled / 130.0)
 	RenderingServer.global_shader_parameter_set("road_curve", curve)
+	RenderingServer.global_shader_parameter_set("road_travel", _travelled)
 	for material: ShaderMaterial in _ground:
 		var now: float = material.get_shader_parameter("scroll") if material.get_shader_parameter("scroll") != null else 0.0
 		material.set_shader_parameter("scroll", fposmod(now - step / _ground[material], 1.0))

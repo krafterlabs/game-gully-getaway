@@ -6,7 +6,8 @@ const Rules := preload("res://scripts/rules.gd")
 var left := {}
 
 func start(kind: String, stretch := 1.0) -> void:
-	left[kind] = Rules.BOOSTS[kind] * stretch
+	# a pickup never shortens what is already running
+	left[kind] = maxf(left.get(kind, 0.0), Rules.BOOSTS[kind] * stretch)
 
 func has(kind: String) -> bool:
 	return left.has(kind)

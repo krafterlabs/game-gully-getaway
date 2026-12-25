@@ -140,11 +140,11 @@ def pothole():
 
 
 def coin():
-    gold = mat("f5b301", 0.22, 0.9, 0.08)
+    # a fat bright coin that reads at a distance
     face = (math.pi / 2, 0, 0)
-    cyl(0.36, 0.08, (0, 0, 0), gold, 24, face, bevel=0.015)
-    ring(0.3, 0.035, (0, 0, 0), mat("e39a00", 0.3, 0.9), face)
-    box((0.09, 0.12, 0.3), (0, 0, 0), mat("fff0a8", 0.2, 0.8, 0.5), 0.02)
+    cyl(0.4, 0.12, (0, 0, 0), mat("ffc21c", 0.3, 0.5, 0.45), 20, face, bevel=0.03)
+    ring(0.34, 0.05, (0, 0, 0), mat("ff9d00", 0.3, 0.6, 0.25), face)
+    box((0.11, 0.17, 0.38), (0, 0, 0), mat("fff6c8", 0.3, 0.2, 0.9), 0.03)
 
 
 def stall():
@@ -203,12 +203,6 @@ MODELS = {
     "lamp": lamp, "stall": stall,
     "billboard": billboard, "milestone": milestone, "scooter": scooter,
 }
-
-
-def bouncer():
-    cyl(0.62, 0.9, (0, 0, 0.62), mat("ff7a00", 0.4), 24, (0, math.pi / 2, 0), bevel=0.12)
-    for x in (-0.24, 0.24):
-        ring(0.63, 0.05, (x, 0, 0.62), mat("fff8e7", 0.4), (0, math.pi / 2, 0))
 
 
 def cone():
@@ -312,18 +306,20 @@ def export(name, build):
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_image_format="NONE")
 
 
-for _name in ("tree", "palm", "cow", "dog", "slab_tower", "round_tower", "stepped_tower"):
+for _name in ("tree", "palm", "gulmohar", "slab_tower", "round_tower", "stepped_tower"):
     MODELS[_name] = functools.partial(getattr(scenery_models, _name), mat)
 for _name, *_args in (("building_a", 3.6, 2.4, 3, "e8a15c", "fff1d6", "d9402f", 1, "शर्मा स्वीट्स"),
                       ("building_b", 2.8, 2.2, 2, "6fb7c9", "f5f0e6", "f0b429", 2, "CHAI POINT"),
                       ("building_c", 4.2, 2.6, 4, "d96c75", "ffe3c2", "2c8c7c", 3, "गुप्ता जनरल स्टोर"),
-                      ("building_d", 3.0, 2.0, 1, "c9bf9a", "8c6a4a", "3f6fb5", 4, "मोबाइल रिपेयर")):
+                      ("building_d", 3.0, 2.0, 1, "c9bf9a", "8c6a4a", "3f6fb5", 4, "मोबाइल रिपेयर"),
+                      ("building_e", 3.4, 2.4, 4, "4f9d8f", "fff4dc", "e76f51", 7, "बुक डिपो"),
+                      ("building_f", 3.2, 2.2, 2, "c4744f", "f7e1b5", "2a9d8f", 8, "JUICE CORNER")):
     MODELS[_name] = functools.partial(scenery_models.building, mat, *_args)
 for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "carrier"):
     MODELS[_name] = functools.partial(getattr(vehicle_models, _name), mat)
 
 MODELS.update({
-    "bouncer": bouncer, "cone": cone, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
+    "cone": cone, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
     "magnet": lambda: pickup("e63946", magnet_shape), "shield": lambda: pickup("2a9dff", shield_shape),
     "nitro": lambda: pickup("ffd000", bolt_shape), "double": lambda: pickup("ffae00", double_shape),
     "autohop": lambda: pickup("3ddc84", hop_shape),

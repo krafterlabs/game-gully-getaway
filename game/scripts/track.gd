@@ -5,9 +5,7 @@ const Rules := preload("res://scripts/rules.gd")
 const Look := preload("res://scripts/look.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const SCENES := {
-	"pothole": preload("res://models/pothole.glb"), "dog": preload("res://models/dog.glb"),
-	"cone": preload("res://models/cone.glb"), "barricade": preload("res://models/barricade.glb"),
-	"bouncer": preload("res://models/bouncer.glb"), "cow": preload("res://models/cow.glb"),
+	"pothole": preload("res://models/pothole.glb"), "cone": preload("res://models/cone.glb"), "barricade": preload("res://models/barricade.glb"),
 	"taxi": preload("res://models/taxi.glb"), "police": preload("res://models/police.glb"),
 	"vip": preload("res://models/vip.glb"), "truck": preload("res://models/truck.glb"),
 	"coin": preload("res://models/coin.glb"), "magnet": preload("res://models/magnet.glb"),
@@ -18,8 +16,10 @@ const SCENES := {
 	"bike": preload("res://models/bike.glb"), "carrier": preload("res://models/carrier.glb"),
 }
 const KERB_X := 4.7
-const SPAWN_AHEAD := 80.0
+const SPAWN_AHEAD := 100.0
 const FIRST_ROW := 30.0
+# half the length of the player's vehicle
+const REACH := 0.8
 
 signal obstacle_hit(node: Node3D)
 signal coin_taken
@@ -31,6 +31,9 @@ var rng := RandomNumberGenerator.new()
 var obstacles: Array[Node3D] = []
 var items: Array[Node3D] = []
 var signals_ahead: Array[Node3D] = []
+var green_lane := 1
+# made once, because Look keeps every material it converts
+var _paint := {}
 var next_row := FIRST_ROW
 var rows := 0
 var clock := 0.0
@@ -53,9 +56,10 @@ func clear() -> void:
 	next_row = FIRST_ROW
 	rows = 0
 
-func _place(kind: String, at: Vector3, list: Array[Node3D]) -> Node3D:
+func _place(kind: String, at: Vector3, list: Array[Node3D], pace := 1.0) -> Node3D:
 	var node: Node3D = SCENES[kind].instantiate()
 	node.position = at
+	node.set_meta("pace", pace)
 	node.set_meta("kind", kind)
 	node.set_meta("x", at.x)
 	node.set_meta("y", at.y)
@@ -70,6 +74,33 @@ func _remove(node: Node3D, list: Array[Node3D]) -> void:
 func start_event(event: String) -> void:
 	if event == "diversion":
 		closed_lane = 0 if rng.randf() < 0.5 else 2
+	elif event == "portal":
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.95
+		torus.outer_radius = 1.25
+		var light := StandardMaterial3D.new()
+		light.albedo_color = Color("b36bff")
+		light.emission_enabled = true
+		light.emission = Color("8a3cff")
+		light.emission_energy_multiplier = 2.0
+		torus.material = light
+		ring.mesh = torus
+		ring.rotation.x = PI / 2
+		var gate := Node3D.new()
+		gate.add_child(ring)
+		var lane := rng.randi_range(0, Rules.LANES - 1)
+		gate.position = Vector3(lane_x(lane), 1.2, -70)
+		gate.set_meta("kind", "portal")
+		gate.set_meta("pace", 1.0)
+		add_child(gate)
+		items.append(gate)
+		_clear_lane(lane)
+	elif event == "bonus":
+		# the other side has no traffic
+		for node in obstacles:
+			node.queue_free()
+		obstacles.clear()
 	elif event == "signal":
 		var gantry := _place("signal", Vector3(0, 0, -70), signals_ahead)
 		var lamp := OmniLight3D.new()
@@ -77,55 +108,115 @@ func start_event(event: String) -> void:
 		lamp.light_energy = 4.0
 		lamp.position.y = 3.9
 		gantry.add_child(lamp)
+		# the zebra crossing the light protects
+		var stripe := BoxMesh.new()
+		stripe.size = Vector3(0.5, 0.012, 2.2)
+		stripe.subdivide_depth = 2
+		stripe.material = _flat("ece9df")
+		for i in 7:
+			var mark := MeshInstance3D.new()
+			mark.mesh = stripe
+			mark.position = Vector3(-3.0 + i, 0.02, 1.6)
+			gantry.add_child(mark)
+		# the one lane the police wave through
+		green_lane = rng.randi_range(0, 2)
+		var carpet := BoxMesh.new()
+		carpet.size = Vector3(1.6, 0.014, 14.0)
+		carpet.subdivide_depth = 12
+		carpet.material = _flat("1fbf5b")
+		var way := MeshInstance3D.new()
+		way.mesh = carpet
+		way.position = Vector3(lane_x(green_lane), 0.02, 10.0)
+		gantry.add_child(way)
+		_clear_lane(green_lane)
 
-func spawn_row(z: float, event: String) -> void:
+func _flat(colour: String) -> ShaderMaterial:
+	if not _paint.has(colour):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(colour)
+		_paint[colour] = material
+	return Look.shaded(_paint[colour])
+
+# The lane a red light or a portal asks the player to take; -1 when there is none ahead.
+func _wanted_lane() -> int:
+	if signals_ahead.any(func(n: Node3D) -> bool: return n.position.z < 0.0):
+		return green_lane
+	for node in items:
+		if node.get_meta("kind") == "portal" and node.position.z < 0.0:
+			return int(round(node.position.x / Rules.LANE_WIDTH)) + 1
+	return -1
+
+# Nothing already on its way may stand in the lane being asked for. The closest rows are left alone.
+func _clear_lane(lane: int) -> void:
+	for node in obstacles.duplicate():
+		if node.position.z < -25.0 and absf(node.position.x - lane_x(lane)) < 0.1:
+			_remove(node, obstacles)
+
+func spawn_row(z: float, event: String, district := "") -> Dictionary:
 	rows += 1
-	var row := Rules.make_row(rng, event)
+	var row := Rules.make_row(rng, event, district)
+	row.erase(_wanted_lane())
 	if event == "diversion":
 		# the closed lane is coned off; one of the other two stays open
 		row.erase(closed_lane)
 		if row.size() > 1:
 			row.erase(row.keys()[0])
 		row[closed_lane] = "cone"
-	# a copy, because a lane change edits the row
-	var spawned := row.duplicate()
-	for lane: int in spawned:
-		var node := _place(spawned[lane], Vector3(lane_x(lane), 0, z), obstacles)
-		if spawned[lane] in Rules.TRAFFIC:
-			# some are already driving, some pull out from the kerb, some change lane
-			if event == "" and lane != 1 and rng.randf() < 0.35:
-				_plan_pull_out(node)
-			elif spawned[lane] != "truck" and rng.randf() < 0.3:
-				_plan_lane_change(node, lane, row)
-		if event == "animals":
-			# walks across the road as it approaches
-			node.set_meta("walk", 1.0 if node.position.x <= 0.0 else -1.0)
-	_place_coins(z, event, row, spawned)
+	for lane: int in row.keys():
+		var kind: String = row[lane]
+		# only the lanes going your way have a ramp to drive up
+		if kind == "carrier" and lane == Rules.ONCOMING:
+			kind = "truck"
+			row[lane] = kind
+		var moving := kind in Rules.TRAFFIC or kind == "carrier"
+		# a vehicle and a standing blocker in one lane would drive through each other: leave this one out
+		if kind != "pothole" and _lane_has(lane, not moving):
+			row.erase(lane)
+			continue
+		var pace: float = Rules.PACE[lane] if moving else 1.0
+		var node := _place(kind, Vector3(lane_x(lane), 0, z * pace), obstacles, pace)
+		if kind in Rules.TRAFFIC:
+			Vehicles.add_headlights(node)
+		if moving and lane == Rules.ONCOMING:
+			node.rotation.y = PI
+	_place_coins(z, event, row)
+	return row
+
+# Is something still ahead in this lane that moves (or stands still)?
+func _lane_has(lane: int, moving: bool) -> bool:
+	return obstacles.any(func(n: Node3D) -> bool:
+		return n.position.z < 0.0 and n.get_meta("kind") != "pothole" and absf(n.position.x - lane_x(lane)) < 0.1 \
+			and (n.get_meta("kind") in Rules.TRAFFIC or n.get_meta("kind") == "carrier") == moving)
 
 # Coins show the way: a line down a free lane, an arc over something low, a row on a carrier's deck.
-func _place_coins(z: float, event: String, row: Dictionary, spawned: Dictionary) -> void:
+func _place_coins(z: float, event: String, row: Dictionary) -> void:
 	var free: Array = range(Rules.LANES).filter(func(i: int) -> bool: return not row.has(i))
-	for lane: int in spawned:
-		if spawned[lane] == "carrier":
+	for lane: int in row:
+		if row[lane] == "carrier":
+			# they ride along with the deck
 			for i in 5:
-				_coin(lane, 0.8 + Rules.DECK_HEIGHT, z - 3.2 + i * 1.3)
+				_coin(lane, 0.8 + Rules.DECK_HEIGHT, z * Rules.PACE[lane] - 3.2 + i * 1.3, Rules.PACE[lane])
 			return
-	if event != "coins":
-		for lane: int in spawned:
-			if Rules.OBSTACLES[spawned[lane]]["top"] < 1.0 and row.get(lane) == spawned[lane] and rng.randf() < 0.45:
+	var shower := event in ["coins", "bonus"]
+	if not shower:
+		for lane: int in row:
+			if Rules.OBSTACLES[row[lane]]["top"] <= 1.0 and rng.randf() < 0.45:
 				for i in 5:
 					_coin(lane, 0.8 + 1.4 * sin(PI * i / 4.0), z + (i - 2) * 1.2)
 				return
-	if event == "coins" or rng.randf() < 0.6:
-		for lane: int in (free if event == "coins" else [free[rng.randi_range(0, free.size() - 1)]]):
+	if event == "festival" and rows % 3 == 0:
+		var gift: String = Rules.BOOSTS.keys()[rng.randi_range(0, Rules.BOOSTS.size() - 1)]
+		_place(gift, Vector3(lane_x(free[rng.randi_range(0, free.size() - 1)]), 1.0, z), items)
+	elif shower or event == "festival" or rng.randf() < 0.6:
+		for lane: int in (free if shower else [free[rng.randi_range(0, free.size() - 1)]]):
 			for i in 6:
 				_coin(lane, 0.8, z + (i - 2.5) * 1.35)
 	elif rows % 7 == 3:
 		var kind: String = Rules.BOOSTS.keys()[rng.randi_range(0, Rules.BOOSTS.size() - 1)]
 		_place(kind, Vector3(lane_x(free[0]), 1.0, z), items)
 
-func _coin(lane: int, y: float, z: float) -> void:
-	_place("coin", Vector3(lane_x(lane), y, z), items)
+func _coin(lane: int, y: float, z: float, pace := 1.0) -> void:
+	_place("coin", Vector3(lane_x(lane), y, z), items, pace)
 
 # What the vehicle at this place stands on: the road, or a carrier it has driven or jumped onto.
 func floor_at(vehicle_x: float, height: float) -> float:
@@ -138,38 +229,12 @@ func floor_at(vehicle_x: float, height: float) -> float:
 			return Rules.deck_height(along)
 	return 0.0
 
-# Starts beside the road and drives into its lane, indicating. The lane was already counted as taken.
-func _plan_pull_out(node: Node3D) -> void:
-	var into: float = node.position.x
-	node.position.x = signf(into) * KERB_X
-	_indicate(node, into)
-
-# Smart traffic: a vehicle may move to an empty lane, indicating first. Lane count taken stays the same.
-func _plan_lane_change(node: Node3D, lane: int, row: Dictionary) -> void:
-	var options := [lane - 1, lane + 1].filter(func(i: int) -> bool: return i >= 0 and i < Rules.LANES and not row.has(i))
-	if options.is_empty():
-		return
-	var target: int = options[rng.randi_range(0, options.size() - 1)]
-	row.erase(lane)
-	row[target] = node.get_meta("kind")
-	_indicate(node, lane_x(target))
-
-func _indicate(node: Node3D, to: float) -> void:
-	node.set_meta("to", to)
-	var arrow := Label3D.new()
-	arrow.text = "◀" if to < node.position.x else "▶"
-	arrow.font_size = 160
-	arrow.modulate = Color("ffb000")
-	arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	arrow.position.y = 2.6
-	arrow.name = "Arrow"
-	node.add_child(arrow)
-
 # True when a jumpable obstacle in this lane is about to arrive.
 func hop_due(vehicle_x: float, speed: float) -> bool:
 	for node in obstacles:
-		var time_away: float = (-node.position.z - Rules.OBSTACLES[node.get_meta("kind")]["half"]) / speed
-		if time_away > 0.0 and time_away < 0.16 and absf(node.position.x - vehicle_x) < 1.2 and Rules.OBSTACLES[node.get_meta("kind")]["top"] < 1.0:
+		# counted to where the hit is, so the jump is high enough when it gets there
+		var time_away: float = (-node.position.z - Rules.OBSTACLES[node.get_meta("kind")]["half"] - REACH) / (speed * node.get_meta("pace"))
+		if time_away > 0.0 and time_away < 0.18 and absf(node.position.x - vehicle_x) < 1.2 and Rules.OBSTACLES[node.get_meta("kind")]["top"] <= 1.0:
 			return true
 	return false
 
@@ -181,15 +246,16 @@ func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool, width :
 	for node in obstacles.duplicate():
 		var before: float = node.position.z
 		var kind: String = node.get_meta("kind")
-		node.position.z += step
+		var pace: float = node.get_meta("pace")
+		node.position.z += step * pace
 		_animate(node, kind, delta, before)
-		if kind in Rules.TRAFFIC:
-			Vehicles.roll_wheels(node, step * 0.5)
-		var reach: float = Rules.OBSTACLES[kind]["half"] + 0.8
+		if kind in Rules.TRAFFIC or kind == "carrier":
+			Vehicles.roll_wheels(node, step * absf(pace - (1.0 if pace < 1.0 else 0.0)))
+		var reach: float = Rules.OBSTACLES[kind]["half"] + REACH
 		# swept check, so a slow frame cannot skip past an obstacle
 		# a carrier is only a wall to a vehicle that is not up on it
 		var on_top: bool = kind == "carrier" and vehicle.y >= Rules.deck_height(before + Rules.OBSTACLES[kind]["half"]) - Rules.DECK_REACH
-		if not on_top and before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < width and Rules.hits(kind, vehicle.y, node.position.y):
+		if not on_top and before < reach and node.position.z > -reach and absf(node.position.x - vehicle.x) < width and Rules.hits(kind, vehicle.y):
 			obstacle_hit.emit(node)
 			if not is_inside_tree() or obstacles.is_empty():
 				return
@@ -199,39 +265,28 @@ func advance(delta: float, speed: float, vehicle: Vector3, magnet: bool, width :
 func _animate(node: Node3D, kind: String, delta: float, before: float) -> void:
 	var z := node.position.z
 	if node.has_meta("flee"):
+		# knocked aside: it tumbles off the road
 		node.position.x += node.get_meta("flee") * 9.0 * delta
-		node.position.y = absf(sin(clock * 14.0)) * 0.25
+		node.position.y = absf(sin(clock * 14.0)) * 0.9
+		node.rotation.z -= node.get_meta("flee") * 9.0 * delta
 		return
-	if node.has_meta("walk"):
-		node.position.x += node.get_meta("walk") * 0.8 * delta
-		node.position.y = absf(sin(clock * 9.0)) * 0.08
-		node.rotation.y = 0.0 if node.get_meta("walk") > 0.0 else PI
-	if kind == "bouncer":
-		node.position.y = absf(sin(clock * 3.5 + node.get_meta("x"))) * 2.6
-		node.rotation.x += delta * 6.0
-	elif node.has_node("Arrow"):
-		var arrow: Label3D = node.get_node("Arrow")
-		arrow.visible = fmod(clock, 0.3) < 0.18 and z < -12.0
-		if z > -34.0:
-			var from := node.position.x
-			node.position.x = move_toward(from, node.get_meta("to"), 5.0 * delta)
-			node.rotation.y = -(node.position.x - from) / maxf(delta, 0.001) * 0.03
-	elif kind in ["police", "vip"]:
-		node.position.y = 0.03 * absf(sin(clock * 12.0))
+	if kind in Rules.TRAFFIC:
+		# the engine shakes the body, so it reads as running even from behind
+		node.position.y = 0.025 * absf(sin(clock * 14.0 + node.position.x * 7.0))
 	if kind in ["police", "vip"] and before < -45.0 and z >= -45.0:
 		sound_wanted.emit("siren")
 	elif kind == "truck" and before < -22.0 and z >= -22.0:
 		sound_wanted.emit("horn")
-	elif kind == "dog" and before < -25.0 and z >= -25.0:
-		sound_wanted.emit("bark")
-	elif kind == "cow" and before < -30.0 and z >= -30.0:
-		sound_wanted.emit("moo")
 
 func _move_items(step: float, delta: float, vehicle: Vector3, magnet: bool) -> void:
 	for node in items.duplicate():
-		node.position.z += step
-		node.rotate_y(4.0 * delta)
+		node.position.z += step * node.get_meta("pace")
 		var kind: String = node.get_meta("kind")
+		# coins rock instead of spinning, so their face never goes edge-on
+		if kind == "coin":
+			node.rotation.y = 0.8 * sin(clock * 5.0 + node.position.z * 0.4)
+		elif kind != "portal":
+			node.rotate_y(4.0 * delta)
 		if magnet and kind == "coin" and node.position.z > -14.0 and node.position.z < 2.0:
 			node.position = node.position.move_toward(vehicle + Vector3(0, 0.8, 0), 30.0 * delta)
 		var taken := absf(node.position.z) < 1.0 and absf(node.position.x - vehicle.x) < 1.1 and absf(node.position.y - vehicle.y - 0.8) < 1.2
