@@ -8,6 +8,7 @@ signal pause_pressed
 signal tapped
 signal revive_pressed
 signal unlock_pressed
+signal upgrade_pressed(perk: String)
 signal vehicle_pressed(step: int)
 signal language_pressed
 signal page_pressed(page: String)
@@ -45,6 +46,7 @@ var _scrim: ColorRect
 var _screen: VBoxContainer
 var _run: Control
 var _score: Label
+var _metres: Label
 var _coins: Label
 var _pause: Button
 var _coach: Control
@@ -58,6 +60,8 @@ var _full := {}
 var _toast: Label
 var _toast_left := 0.0
 var _damage_bar: ProgressBar
+# update.gd: the home screen gives it a button, hidden until there is a newer version
+var updater: Node
 
 func _ready() -> void:
 	_root = Control.new()
@@ -100,6 +104,8 @@ func _build_run_hud() -> void:
 	_run.add_child(side)
 	_score = _outlined(side, "", 64, PAPER)
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_metres = _outlined(side, "", 30, PAPER)
+	_metres.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_coins = _chip(side, "coin", "0")
 	_coins.get_parent().get_parent().size_flags_horizontal = Control.SIZE_SHRINK_END
 	_timers = VBoxContainer.new()
@@ -380,13 +386,14 @@ func _sheet(title: String, closable := true) -> VBoxContainer:
 
 # --- screens ---
 
-# vehicle: name, owned, perk, coins, goal, level, metres, next (metres for the next level, 0 at the top), gain
+# vehicle: name, owned, perk, level, metres, next (metres for the next level, 0 at the top), gain,
+# needs (coins, metres, missions to unlock), driven and done so far
 func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_clear(false)
 	_newcomer = best == 0
 	var top := _row(_screen)
 	_chip(top, "coin", str(coins))
-	_chip(top, "flag", tr("%d m") % best)
+	_chip(top, "flag", str(best))
 	_spacer(top)
 	_icon_button("trophy", "Top runs", _page("board"), top).name = "Runs"
 	_icon_button("gear", "Settings", _page("settings"), top).name = "Gear"
@@ -402,6 +409,8 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 		word.add_theme_color_override("font_shadow_color", RED)
 		word.add_theme_constant_override("shadow_offset_y", 12)
 		word.add_theme_constant_override("shadow_outline_size", 30)
+	if updater:
+		updater.place(_button(updater.label(), updater.tap, _screen, MARIGOLD, "", 30, 84))
 	_spacer(_screen)
 
 	var picker := _row(_screen, 14)
@@ -417,16 +426,21 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 		_note(about, "− " + tr(vehicle["minus"]), 24, RED)
 		_bars(about, vehicle["bars"])
 		_mastery(about, vehicle)
+		_button("Upgrades", _page("upgrade"), about, MARIGOLD, "up", 30, 72).name = "Upgrades"
 	else:
-		_note(about, tr("or drive %d m in one run") % vehicle["goal"], 26)
-		_bar(about, float(coins) / vehicle["coins"])
+		var needs: Dictionary = vehicle["needs"]
+		for need: Array in [["Distance %d / %d m", vehicle["driven"], needs["metres"]],
+				["Missions %d / %d", vehicle["done"], needs["missions"]], ["Coins %d / %d", coins, needs["coins"]]]:
+			_note(about, tr(need[0]) % [mini(need[1], need[2]), need[2]], 24, GO if need[1] >= need[2] else INK)
+			_bar(about, float(need[1]) / need[2])
 	_icon_button("right", "Next vehicle", func() -> void: vehicle_pressed.emit(1), picker)
 
 	if vehicle["owned"]:
 		_button("Play", func() -> void: play_pressed.emit(), _screen, GO, "play", 62, 140)
 	else:
-		var price := _button(tr("Unlock: %d coins") % vehicle["coins"], func() -> void: unlock_pressed.emit(), _screen, MARIGOLD, "lock", 44, 140)
-		price.disabled = coins < vehicle["coins"]
+		var needs: Dictionary = vehicle["needs"]
+		var price := _button(tr("Unlock: %d coins") % needs["coins"], func() -> void: unlock_pressed.emit(), _screen, MARIGOLD, "lock", 44, 140)
+		price.disabled = coins < needs["coins"] or vehicle["driven"] < needs["metres"] or vehicle["done"] < needs["missions"]
 
 func _bars(parent: Node, bars: Array) -> void:
 	var grid := GridContainer.new()
@@ -467,6 +481,35 @@ func _bar(parent: Node, part: float) -> void:
 	bar.add_theme_stylebox_override("background", _style(Color("d9d3c4"), 7, 0))
 	bar.add_theme_stylebox_override("fill", _style(GO, 7, 0))
 	parent.add_child(bar)
+
+# rows: perk, name, level, price in XP (0 at the top)
+func show_upgrades(xp: int, vehicle: String, levels: int, rows: Array) -> void:
+	_clear(true)
+	var sheet := _sheet("Upgrades")
+	_label(sheet, vehicle, 40, INK)
+	_label(sheet, tr("%d XP") % xp, 48, GO).name = "Xp"
+	_note(sheet, "Each level adds x0.1 to your score", 24)
+	for entry: Dictionary in rows:
+		var row := _row(sheet)
+		var about := VBoxContainer.new()
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(about)
+		_note(about, entry["name"], 30, INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var dots := HBoxContainer.new()
+		dots.add_theme_constant_override("separation", 8)
+		about.add_child(dots)
+		for i in levels:
+			var dot := Panel.new()
+			dot.custom_minimum_size = Vector2(36, 18)
+			dot.add_theme_stylebox_override("panel", _style(GO if i < entry["level"] else Color("d9d3c4"), 9, 0))
+			dots.add_child(dot)
+		var perk: String = entry["perk"]
+		var words := tr("%d XP") % entry["price"] if entry["price"] else "Max"
+		var buy := _button(words, func() -> void: upgrade_pressed.emit(perk), row, MARIGOLD, "", 30, 84)
+		buy.name = "Buy_" + perk
+		buy.disabled = not entry["price"] or xp < entry["price"]
+		buy.size_flags_horizontal = Control.SIZE_SHRINK_END
+		buy.custom_minimum_size.x = 210
 
 func _page(name: String) -> Callable:
 	return func() -> void: page_pressed.emit(name)
@@ -537,18 +580,21 @@ func show_legal() -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.mouse_filter = Control.MOUSE_FILTER_PASS
 
-func show_crash(distance: int, best: int, coins: int, rank: int, caught := false, upgrade := "", revive_cost := 0) -> void:
+func show_crash(score: int, distance: int, tenths: int, best: int, coins: int, xp: int, rank: int, caught := false, upgrade := "", revive_cost := 0) -> void:
 	_clear(true)
 	var card := _panel(_screen, PAPER, 40, 28)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 6)
 	card.add_child(rows)
 	_label(_panel(rows, RED, 24, 10), "Busted!" if caught else "Dhadaam!", 56, PAPER)
-	_label(rows, tr("%d m") % distance, 120, INK)
-	_note(rows, tr("New best run!") if rank == 0 else (tr("Number %d on your board") % (rank + 1) if rank > 0 else tr("Best %d m") % best), 30)
+	_note(rows, "Score", 30)
+	_label(rows, str(score), 110, INK)
+	_label(rows, tr("%d m") % distance + "   x%.1f" % (tenths / 10.0), 40, INK)
+	_note(rows, tr("New best run!") if rank == 0 else (tr("Number %d on your board") % (rank + 1) if rank > 0 else tr("Best %d") % best), 30)
 	var won := _row(rows)
 	_picture(won, "coin", 48)
 	_label(won, "+%d" % coins, 44, INK)
+	_label(won, "   +" + tr("%d XP") % xp, 44, GO)
 	if upgrade:
 		_note(rows, tr("Level up: %s") % tr(upgrade), 30, GO)
 	var again := _button("Play again", func() -> void: play_pressed.emit(), _screen, GO, "retry", 52, 130)
@@ -596,11 +642,10 @@ func show_board(scores: RefCounted, highlight: int, vehicle := "") -> void:
 		var plate := _panel(rows, MARIGOLD if mine else Color("f0ebde"), 18, 8)
 		var row := _row(plate)
 		_label(row, "%d" % (i + 1), 32, INK).custom_minimum_size.x = 54
-		var metres := _label(row, tr("%d m") % board[i]["distance"], 34, INK)
-		metres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		metres.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if board[i].has("stage"):
-			_label(row, tr("Stage %d") % board[i]["stage"], 22, MUTED, BODY)
+		var points := _label(row, str(board[i]["score"]), 34, INK)
+		points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		points.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_label(row, tr("%d m") % board[i]["distance"], 24, INK, BODY)
 		_picture(row, "coin", 30)
 		_label(row, str(board[i]["coins"]), 26, INK, BODY).custom_minimum_size.x = 64
 		_label(row, board[i]["date"], 22, INK, BODY)
@@ -623,6 +668,7 @@ func show_run() -> void:
 func is_open() -> bool:
 	return _screen.visible
 
-func set_score(distance: int, coins: int, multiplier: int) -> void:
-	_score.text = tr("%d m") % distance
+func set_score(score: int, distance: int, tenths: int, coins: int, multiplier: int) -> void:
+	_score.text = str(score)
+	_metres.text = tr("%d m") % distance + "   x%.1f" % (tenths / 10.0)
 	_coins.text = str(coins) + ("  x%d" % multiplier if multiplier > 1 else "")

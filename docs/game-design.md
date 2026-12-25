@@ -1,6 +1,6 @@
 ---
 title: Game design
-description: The chase, the controls and how vehicles differ and improve.
+description: The chase, the controls, scoring, progression and how vehicles differ.
 updatedAt: 2026-12-25
 ---
 
@@ -41,7 +41,12 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each after the first open
 - Indicators blink on a lane change. The horn sounds by itself at a vehicle ahead in your lane, at most every 4 s.
 - Coins and pothole rims glow at night.
 - One continue per run, for 100 coins. It carries on from where you crashed.
-- Three missions: metres, coins and close shaves. Each pays 50 coins, then asks for more. The pause screen shows them.
+- Three missions: metres, coins and close shaves. Each pays 50 coins and 50 XP, then asks for more. The pause screen shows them.
+- Stages get harder up to stage 9: top speed rises from 24 to 26 m/s, two blocked lanes from 35% to 65% of rows, blockades from 10% to 25%, and rows close from 1.45 s apart towards the floor below. A lane is always open and there are always 0.9 s to react.
+
+## Score
+
+(metres + 10 x coins) x multiplier. The multiplier starts at 1.0, gains 0.1 for each perk level on the vehicle and for each stage after the first, and stops at 3.0. Coins are this run's, after fines. The score shows during the run and on the end screen, and ranks the leaderboard. Runs saved before there was a score count at x1.0.
 
 ## Coins and boosters
 
@@ -60,7 +65,7 @@ The e-rickshaw holds them half as long again.
 
 ## Screens and saving
 
-Home, vehicle card, leaderboard (top 10, overall and per vehicle), settings (music, sound, language, how to play, terms, version), pause and crash. Five languages: English, Hindi, Marathi, Bengali and Tamil (`i18n.gd`). Progress is saved on the phone only.
+Home, vehicle card, upgrades, leaderboard (top 10, overall and per vehicle), settings (music, sound, language, how to play, terms, version), pause and crash. Five languages: English, Hindi, Marathi, Bengali and Tamil (`i18n.gd`). Progress is saved on the phone only.
 
 ## Hits
 
@@ -71,7 +76,7 @@ Home, vehicle card, leaderboard (top 10, overall and per vehicle), settings (mus
 | Barricade | 40 damage and slower. All but the car can jump it |
 | Any vehicle or shut gate | the run ends |
 
-Damage is a bar over the vehicle, full at 100 (`rules.gd`). Ramming a **smaller** vehicle adds 50: bike, then auto and e-rickshaw, then car, then truck. A vehicle your size or bigger ends the run at once. A full bar stops you and you are busted. Damage drains after 6 s without a hit, and each coin repairs 2. From 50 the vehicle smokes. Whenever a knock slows you, the police show behind for a moment without catching you.
+Damage is a bar over the vehicle, full at the vehicle's capacity: auto and bike 100, e-rickshaw 125, car 150, plus 10 per Toughness level (`progression.gd`). Ramming a **smaller** vehicle adds 50: bike, then auto and e-rickshaw, then car, then truck. A vehicle your size or bigger ends the run at once. A full bar stops you and you are busted. Damage drains after 6 s without a hit, and each coin repairs 2. From half full the vehicle smokes. Whenever a knock slows you, the police show behind for a moment without catching you.
 
 Swiping off the road twice within 8 seconds gets you busted (`chase.gd`). A shield or nitro knocks aside whatever it hits. Boosters and road events show a draining bar.
 
@@ -88,15 +93,39 @@ Each trades something (`vehicles.gd`). Grip below 1 carries the vehicle past its
 
 Real speed never passes 28 m/s, and rows are at least 0.9 s apart.
 
-Levels come from total metres driven in that vehicle: 1,500, 5,000 and 12,000.
+Mileage levels come from total metres driven in that vehicle: 1,500, 5,000 and 12,000. They are free.
 
-The auto is free. The others unlock with coins, or by reaching a distance in one run:
+## Progression
 
-| Vehicle | Coins | Or metres |
-| --- | --- | --- |
-| E-rickshaw | 300 | 800 |
-| Car | 1,500 | 2,000 |
-| Bike | 3,000 | 3,500 |
+All the numbers are in `progression.gd`.
+
+The auto is free. Each other vehicle needs all three, then a purchase:
+
+| Vehicle | Metres driven, all vehicles | Missions finished | Coins |
+| --- | --- | --- | --- |
+| E-rickshaw | 5,000 | 3 | 1,500 |
+| Car | 20,000 | 10 | 6,000 |
+| Bike | 50,000 | 20 | 15,000 |
+
+Nothing unlocks by itself, and vehicles already owned stay owned. Coins buy vehicles and the one continue, nothing else.
+
+XP comes from each run (1 per 10 m) and each mission (50). It buys perk levels, per vehicle, 5 levels each at 100, 200, 350, 550 and 800 XP. Perks never change speed, turning, jump or grip.
+
+| Vehicle | Perks |
+| --- | --- |
+| Auto | magnet at start, bigger coin bonus, quick repair |
+| E-rickshaw | longer boosters, magnet at start, toughness |
+| Car | toughness, quick repair, longer boosters |
+| Bike | nitro at start, bigger coin bonus, quick repair |
+
+| Perk | Each level |
+| --- | --- |
+| Toughness | +10 damage capacity |
+| Quick repair | damage drains 20% faster |
+| Longer boosters | +10% booster time |
+| Bigger coin bonus | +5 coins every 500 m |
+| Magnet at start | 4 s of magnet |
+| Nitro at start | 1 s of nitro |
 
 ## Principles
 

@@ -1,15 +1,18 @@
 TERMS AND PRIVACY
-Gully Getaway • Last updated 24 December 2026
+Gully Getaway • Last updated 25 December 2026
 Published by [LEGAL NAME] • Contact: [CONTACT EMAIL]
 
 THE SHORT VERSION
 • The game is free. It has no ads and sells nothing.
 • Coins are a score inside the game. They have no cash value.
 • Your progress is kept only on this phone. If you uninstall the game, clear its data or change phone, it is gone and cannot be restored.
-• The game does not collect or send any personal data.
+• The game collects no data about you and sends none.
+• The version downloaded from GitHub uses the internet to look for updates. The Google Play version does not use the internet.
 
 PRIVACY
-We run no servers and no accounts, and the game does not use the internet. Scores, settings and unlocked vehicles stay on your phone.
+We run no servers and no accounts. Scores, settings and unlocked vehicles stay on your phone.
+
+The version downloaded from GitHub asks GitHub for the latest release when it opens, and downloads it if you tap Update. GitHub sees your IP address, as any website does. Nothing about you or your play is sent.
 
 To delete the game's data, uninstall it or clear its storage. For any privacy request or complaint, write to the contact above; we answer within 30 days.
 

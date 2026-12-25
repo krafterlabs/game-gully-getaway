@@ -13,7 +13,9 @@ const Vehicles := preload("res://scripts/vehicles.gd")
 const Look := preload("res://scripts/look.gd")
 const Effects := preload("res://scripts/effects.gd")
 const Scores := preload("res://scripts/scores.gd")
+const Progression := preload("res://scripts/progression.gd")
 const I18n := preload("res://scripts/i18n.gd")
+const Update := preload("res://scripts/update.gd")
 const HOME_Z := -4.0
 const CAMERA_AT := Vector3(0, 4.7, 7.2)
 const BONUS_EVERY := 500.0
@@ -47,8 +49,8 @@ const REPAIR_AFTER := 6.0
 const REPAIR_RATE := 5.0
 const COIN_REPAIR := 2.0
 const SHAKE_FOR := 0.35
-# wear from which the vehicle smokes
-const SMOKING := 50.0
+# share of its capacity from which a damaged vehicle smokes
+const SMOKING := 0.5
 const BLINK_FOR := 1.0
 const BLINK_PERIOD := 0.3
 # the automatic horn sounds no more often than this
@@ -63,8 +65,13 @@ var hud := Hud.new()
 var track := Track.new()
 var boosts := Boosts.new()
 var chase := Chase.new()
-# metres ever driven in each vehicle, which is what levels it up
+# metres ever driven in each vehicle, which levels it up; together they open new vehicles
 var mileage := {}
+# vehicle -> {perk: level bought}
+var upgrades := {}
+var xp := 0
+# XP this run has earned so far
+var run_xp := 0
 var police: Node3D
 var caught := false
 # a barricade has been driven through: one more wrecks the vehicle
@@ -107,6 +114,7 @@ var run_coins := 0
 var total_coins := 0
 var streak := 0
 var streak_left := 0.0
+# best score
 var best := 0
 var scores := Scores.new()
 var last_rank := -1
@@ -133,6 +141,8 @@ func _ready() -> void:
 	for node in [world, track, audio, hud, effects]:
 		add_child(node)
 	add_child(Quality.new(world))
+	hud.updater = Update.new()
+	add_child(hud.updater)
 	# the screens animate every frame, not every tick
 	hud.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	audio.apply_switches()
@@ -157,6 +167,7 @@ func _ready() -> void:
 	hud.page_pressed.connect(open_page)
 	hud.back_pressed.connect(back)
 	hud.unlock_pressed.connect(unlock_with_coins)
+	hud.upgrade_pressed.connect(buy_perk)
 	hud.revive_pressed.connect(revive)
 	hud.vehicle_pressed.connect(next_vehicle)
 	hud.language_pressed.connect(next_language)
@@ -213,7 +224,12 @@ func _load() -> void:
 	if loaded:
 		best = cfg.get_value("player", "best", 0)
 		total_coins = cfg.get_value("player", "coins", 0)
-		scores.boards = cfg.get_value("player", "boards", {Scores.ALL: cfg.get_value("player", "board", [])})
+		scores.load_boards(cfg.get_value("player", "boards", {Scores.ALL: cfg.get_value("player", "board", [])}))
+		# an older save holds the best distance here, which its best run's score can only raise
+		if not scores.top().is_empty():
+			best = maxi(best, scores.top()[0]["score"])
+		upgrades = cfg.get_value("player", "upgrades", upgrades)
+		xp = cfg.get_value("player", "xp", xp)
 		# "muted" is the single switch of version 0.1
 		var muted: bool = cfg.get_value("player", "muted", false)
 		audio.music_on = cfg.get_value("player", "music", not muted)
@@ -239,6 +255,8 @@ func _save() -> bool:
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "mileage", mileage)
 	cfg.set_value("player", "missions", tiers)
+	cfg.set_value("player", "upgrades", upgrades)
+	cfg.set_value("player", "xp", xp)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	# written beside the save and swapped in, so a kill mid-write loses nothing
 	var files := DirAccess.open("user://")
@@ -281,13 +299,48 @@ func unlock(name: String) -> void:
 	_save()
 
 func unlock_with_coins() -> void:
-	var price: int = Vehicles.ALL[vehicle]["coins"]
-	if state != State.HOME or vehicle in owned or total_coins < price:
+	if state != State.HOME or vehicle in owned or not Progression.can_unlock(vehicle, lifetime(), missions_done(), total_coins):
 		return
-	total_coins -= price
+	total_coins -= Progression.UNLOCK[vehicle]["coins"]
 	unlock(vehicle)
 	audio.play("record")
 	_refresh()
+
+func buy_perk(perk: String) -> void:
+	var price := Progression.price(perk_level(perk))
+	if state != State.HOME or vehicle not in owned or perk not in Progression.PERKS[vehicle] or price == 0 or xp < price:
+		return
+	xp -= price
+	var levels: Dictionary = upgrades.get(vehicle, {})
+	levels[perk] = perk_level(perk) + 1
+	upgrades[vehicle] = levels
+	_save()
+	audio.play("record")
+	_refresh()
+
+func perk_level(perk: String) -> int:
+	return upgrades.get(vehicle, {}).get(perk, 0)
+
+# damage the vehicle takes before it is busted
+func capacity() -> float:
+	return Progression.CAPACITY[vehicle] + Progression.TOUGH * perk_level("tough")
+
+func perk_levels() -> int:
+	return upgrades.get(vehicle, {}).values().reduce(func(sum: int, level: int) -> int: return sum + level, 0)
+
+# the score multiplier, in tenths
+func tenths() -> int:
+	return Progression.tenths(perk_levels(), Rules.stage_at(day_clock))
+
+func run_score() -> int:
+	return Progression.score(int(distance), run_coins, tenths())
+
+# metres driven in all vehicles together
+func lifetime() -> int:
+	return mileage.values().reduce(func(sum: int, metres: int) -> int: return sum + metres, 0)
+
+func missions_done() -> int:
+	return tiers.values().reduce(func(sum: int, tier: int) -> int: return sum + tier, 0)
 
 func open_page(name: String) -> void:
 	if state == State.HOME:
@@ -314,6 +367,10 @@ func _refresh() -> void:
 			hud.show_legal()
 		"help":
 			hud.show_help()
+		"upgrade":
+			var rows: Array = Progression.PERKS[vehicle].map(func(perk: String) -> Dictionary:
+				return {"perk": perk, "name": Progression.PERK_NAMES[perk], "level": perk_level(perk), "price": Progression.price(perk_level(perk))})
+			hud.show_upgrades(xp, vehicle, Progression.PRICES.size(), rows)
 		_:
 			var stats: Dictionary = Vehicles.ALL[vehicle]
 			var metres: int = mileage.get(vehicle, 0)
@@ -321,7 +378,8 @@ func _refresh() -> void:
 			hud.show_home(best, total_coins, {"name": vehicle, "owned": vehicle in owned, "perk": stats["perk"],
 				"level": level, "metres": metres, "next": Vehicles.LEVEL_AT[level] if level < Vehicles.LEVEL_AT.size() else 0,
 				"gain": Vehicles.GAIN_TEXT[stats["upgrades"][level]] if level < Vehicles.LEVEL_AT.size() else "",
-				"coins": stats["coins"], "goal": stats["goal"], "minus": stats["minus"], "bars": Vehicles.bars(stats)})
+				"minus": stats["minus"], "bars": Vehicles.bars(_stats()), "needs": Progression.UNLOCK[vehicle],
+					"driven": lifetime(), "done": missions_done()})
 
 # Version, then the date and commit that scripts/build-android.sh wrote.
 func build_name() -> String:
@@ -347,6 +405,7 @@ func _reset() -> void:
 	jump_velocity = 0.0
 	distance = 0.0
 	run_coins = 0
+	run_xp = 0
 	streak = 0
 	last_rank = -1
 	grounded = true
@@ -402,6 +461,9 @@ func play() -> void:
 	_reset()
 	if vehicle == "Car":
 		boosts.start("shield", UNTIL_HIT)
+	for start: Array in [["magnet", Progression.MAGNET_SECONDS], ["nitro", Progression.NITRO_SECONDS]]:
+		if perk_level(start[0]):
+			boosts.start(start[0], start[1] * perk_level(start[0]) / Rules.BOOSTS[start[0]])
 	chase.start()
 	police.position.z = POLICE_CLOSE_Z
 	police.visible = true
@@ -424,8 +486,11 @@ func _run() -> void:
 	state = State.RUNNING
 	# a new or continued run moves things in one jump
 	reset_physics_interpolation()
-	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
+	_show_score()
 	hud.show_run()
+
+func _show_score() -> void:
+	hud.set_score(run_score(), int(distance), tenths(), run_coins, Rules.multiplier(streak))
 
 func pause() -> void:
 	if state == State.RUNNING:
@@ -588,10 +653,11 @@ func _physics_process(delta: float) -> void:
 	if damage > 0.0:
 		_repair_left -= delta
 		if _repair_left <= 0.0:
-			_mend(REPAIR_RATE * delta)
+			_mend(REPAIR_RATE * (1.0 + Progression.HEAL * perk_level("heal")) * delta)
 	_shake_left = maxf(_shake_left - delta, 0.0)
 	_camera.h_offset = sin(_shake_left * 90.0) * 0.3 * _shake_left
-	var speed: float = Rules.speed_at(distance) * _stats()["pace"] * chase.pace()
+	var hard := Rules.hardness(Rules.stage_at(day_clock))
+	var speed: float = Rules.speed_at(distance, hard) * _stats()["pace"] * chase.pace()
 	if boosts.has("nitro"):
 		speed *= Rules.NITRO
 	speed = minf(speed, Rules.SPEED_CAP)
@@ -612,8 +678,8 @@ func _physics_process(delta: float) -> void:
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
 		# the district the row will be met in
 		var coins_only := Stages.is_calm(day_clock)
-		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)])
-		track.next_row += Rules.row_gap(Rules.speed_at(distance), _stats()["pace"])
+		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)], hard)
+		track.next_row += Rules.row_gap(Rules.speed_at(distance, hard), _stats()["pace"], hard)
 		if "carrier" in row.values():
 			track.next_row += Rules.CARRIER_GAP
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
@@ -621,11 +687,11 @@ func _physics_process(delta: float) -> void:
 	_honk(delta)
 	_follow(delta, speed)
 	_police_act(delta)
-	hud.set_score(int(distance), run_coins, Rules.multiplier(streak))
+	_show_score()
 	if _smoke:
 		_smoke.position = car.position + Vector3(0, 1.0, 0.8)
 	hud.set_timers(boosts.left, event, event_part())
-	hud.set_damage(damage / Rules.FULL, _camera.unproject_position(car.position + Vector3(0, 2.9, 0)))
+	hud.set_damage(damage / capacity(), _camera.unproject_position(car.position + Vector3(0, 2.9, 0)))
 
 func _drive(delta: float) -> void:
 	var stats := _stats()
@@ -759,18 +825,14 @@ func _build_sparks() -> void:
 	_sparks.initial_velocity_max = 4.0
 	add_child(_sparks)
 
-# Bonus coins along the way, and vehicles earned by distance.
+# Bonus coins along the way.
 func _check_rewards() -> void:
 	if distance >= next_bonus:
 		next_bonus += BONUS_EVERY
-		_add_coins(BONUS_COINS)
-		hud.toast("Bonus +20 coins!")
+		var bonus := BONUS_COINS + Progression.BONUS * perk_level("bonus")
+		_add_coins(bonus)
+		hud.toast(tr("Bonus +%d coins!") % bonus)
 		audio.play("bell")
-	for name: String in Vehicles.ALL:
-		if name not in owned and distance >= Vehicles.ALL[name]["goal"]:
-			unlock(name)
-			hud.toast(tr("%s unlocked!") % tr(name))
-			audio.play("record")
 
 func _update_zone() -> void:
 	var zone := Rules.zone_at(distance)
@@ -857,7 +919,7 @@ func _on_boost(kind: String) -> void:
 		_end_event()
 		start_event("bonus")
 		return
-	boosts.start(kind, 1.5 if vehicle == "E-rickshaw" else 1.0)
+	boosts.start(kind, (1.5 if vehicle == "E-rickshaw" else 1.0) * (1.0 + Progression.BOOST * perk_level("boost")))
 	audio.play("power")
 	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
 
@@ -915,14 +977,14 @@ func _damage(wear: int) -> void:
 	if wear <= 0:
 		return
 	var before := damage
-	damage = minf(damage + wear, Rules.FULL)
+	damage = minf(damage + wear, capacity())
 	_repair_left = REPAIR_AFTER
 	_shake_left = SHAKE_FOR
-	if damage >= Rules.FULL:
+	if damage >= capacity():
 		_camera.h_offset = 0.0
 		hud.set_damage(1.0, _camera.unproject_position(car.position + Vector3(0, 2.9, 0)))
 		_busted()
-	elif damage >= SMOKING and before < SMOKING:
+	elif damage >= capacity() * SMOKING and before < capacity() * SMOKING:
 		hud.toast("Damaged! Do not hit another")
 		_start_smoke()
 
@@ -930,7 +992,7 @@ func _mend(amount: float) -> void:
 	if damage <= 0.0:
 		return
 	damage = maxf(damage - amount, 0.0)
-	if damage < SMOKING and _smoke.emitting:
+	if damage < capacity() * SMOKING and _smoke.emitting:
 		_smoke.emitting = false
 	if damage == 0.0:
 		hud.toast("Repaired!")
@@ -972,7 +1034,7 @@ func crash(kind := "truck") -> void:
 	page = "home"
 	_crash_left = CRASH_TIME
 	_stop_blinking()
-	_before = {"mileage": mileage.get(vehicle, 0), "best": best, "boards": scores.boards.duplicate()}
+	_before = {"xp": xp, "mileage": mileage.get(vehicle, 0), "best": best, "boards": scores.boards.duplicate()}
 	_crash_fov = _camera.fov
 	effects.wreck(car.position)
 	_start_smoke()
@@ -983,7 +1045,8 @@ func crash(kind := "truck") -> void:
 		audio.play("record")
 	var levelled := Vehicles.level(mileage.get(vehicle, 0)) - _level_before
 	var news: String = Vehicles.GAIN_TEXT[_stats()["upgrades"][Vehicles.level(mileage[vehicle]) - 1]] if levelled > 0 else ""
-	hud.show_crash(int(distance), best, run_coins, last_rank, caught, news, REVIVE_COST if can_revive() else 0)
+	hud.show_crash(run_score(), int(distance), tenths(), best, run_coins, run_xp + Progression.xp(int(distance)), last_rank, caught, news,
+		REVIVE_COST if can_revive() else 0)
 
 func can_revive() -> bool:
 	return state == State.CRASHED and not revived and total_coins >= REVIVE_COST
@@ -995,6 +1058,7 @@ func revive() -> void:
 	revived = true
 	total_coins -= REVIVE_COST
 	mileage[vehicle] = _before["mileage"]
+	xp = _before["xp"]
 	best = _before["best"]
 	scores.boards = _before["boards"]
 	_save()
@@ -1024,6 +1088,8 @@ func _check_missions() -> void:
 	progress["metres"] = int(distance)
 	for kind: String in Missions.check(progress, tiers, _done):
 		_add_coins(Missions.REWARD)
+		run_xp += Progression.MISSION_XP
+		xp += Progression.MISSION_XP
 		hud.toast("Mission done!")
 		audio.play("record")
 
@@ -1037,8 +1103,9 @@ func mission_lines() -> Array:
 func _record_run() -> bool:
 	_level_before = Vehicles.level(mileage.get(vehicle, 0))
 	mileage[vehicle] = mileage.get(vehicle, 0) + int(distance)
-	var record := int(distance) > best
-	best = maxi(best, int(distance))
-	last_rank = scores.add(int(distance), run_coins, Time.get_date_string_from_system(), vehicle, Rules.stage_at(day_clock))
+	xp += Progression.xp(int(distance))
+	var record := run_score() > best
+	best = maxi(best, run_score())
+	last_rank = scores.add(int(distance), run_coins, Time.get_date_string_from_system(), vehicle, Rules.stage_at(day_clock), perk_levels())
 	_save()
 	return record

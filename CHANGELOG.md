@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 ## [Unreleased]
 
 - A smaller download: about 52 MB instead of 68 MB.
+- The home screen shows when a newer version is out. Tap to download it, check it and install it. It works only over a version signed with the same key; while releases use temporary keys, Android refuses the update, and uninstalling loses your scores.
+- The downloaded APK now asks for internet access and permission to install updates. The game sends nothing about you.
+
+### Changed
+
+- Score is (metres + 10 x coins) x a multiplier that grows with perk levels and stages, up to x3. The leaderboard ranks by score; older runs get one at x1.
+- A new vehicle now needs distance driven, missions finished and coins. Reaching a distance no longer unlocks it. Vehicles you own stay yours.
+- Runs get harder stage by stage: faster, more blocked lanes and tighter rows.
+- The car now takes 150 damage and the e-rickshaw 125 (was 100).
+
+### Added
+
+- XP from runs and missions, spent on perks: each vehicle has three, with five levels each.
 
 ## [0.5.0] - 2026-12-25
 

@@ -1,22 +1,22 @@
 # The vehicles a player can pick, and how each one moves.
 extends RefCounted
 
-# Collected coins or goal (metres in one run) unlock a vehicle.
+# What opens one is in progression.gd.
 # steer: lane-change speed, hop: jump strength, pace: speed multiplier,
 # grip: below 1 it skids past the lane, width: how close an obstacle must be to hit. flank: half the body's width, which a wreck lies on.
 # upgrades are earned one per mastery level, by total metres driven in that vehicle.
 const ALL := {
 	"Auto": {"scene": preload("res://models/rickshaw.glb"), "size": 2, "flank": 0.69, "steer": 14.0, "hop": 9.5, "pace": 1.0, "grip": 0.85, "width": 1.3,
-		"lean": 0.012, "turn": 0.02, "coins": 0, "goal": 0, "perk": "Near miss pays double", "minus": "Ordinary speed",
+		"lean": 0.012, "turn": 0.02, "perk": "Near miss pays double", "minus": "Ordinary speed",
 		"blinker": Vector3(0.66, 0.72, 1.2), "upgrades": ["hop", "grip", "pace"]},
 	"E-rickshaw": {"scene": preload("res://models/erickshaw.glb"), "size": 2, "flank": 0.66, "steer": 12.0, "hop": 9.2, "pace": 0.92, "grip": 0.95, "width": 1.3,
-		"lean": 0.02, "turn": 0.015, "coins": 300, "goal": 800, "perk": "Boosters last longer", "minus": "Slow",
+		"lean": 0.02, "turn": 0.015, "perk": "Boosters last longer", "minus": "Slow",
 		"blinker": Vector3(0.63, 0.66, 1.16), "upgrades": ["steer", "hop", "pace"]},
 	"Car": {"scene": preload("res://models/car.glb"), "size": 3, "flank": 0.8, "steer": 12.5, "hop": 7.4, "pace": 1.12, "grip": 0.6, "width": 1.3,
-		"lean": 0.006, "turn": 0.025, "coins": 1500, "goal": 2000, "perk": "Starts with a shield", "minus": "Cannot hop barricades",
+		"lean": 0.006, "turn": 0.025, "perk": "Starts with a shield", "minus": "Cannot hop barricades",
 		"blinker": Vector3(0.74, 0.9, 1.4), "upgrades": ["grip", "steer", "pace"]},
 	"Bike": {"scene": preload("res://models/bike.glb"), "size": 1, "flank": 0.2, "steer": 18.0, "hop": 10.0, "pace": 1.08, "grip": 0.7, "width": 1.0,
-		"lean": -0.035, "turn": 0.012, "coins": 3000, "goal": 3500, "perk": "+1 on every coin", "minus": "Skids",
+		"lean": -0.035, "turn": 0.012, "perk": "+1 on every coin", "minus": "Skids",
 		"blinker": Vector3(0.22, 0.76, 1.0), "upgrades": ["hop", "grip", "pace"]},
 }
 const LEVEL_AT: Array[int] = [1500, 5000, 12000]

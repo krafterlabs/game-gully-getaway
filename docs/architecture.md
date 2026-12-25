@@ -6,7 +6,7 @@ updatedAt: 2026-12-25
 
 # Architecture
 
-One Godot app on the phone. It has no network access, ads or purchases.
+One Godot app on the phone. It has no ads or purchases. Its only network use is the [update check](adr/0004-in-app-update.md) (`scripts/update.gd`), off in the Play build.
 
 ## Domain model
 
@@ -30,6 +30,7 @@ See [game design](game-design.md) for the chase and vehicle rules.
 
 ## Graphics
 
+- `scripts/progression.gd` holds the score, XP, perk and unlock numbers; `main.gd` spends and saves them.
 - `scripts/stages.gd` says what each stage brings; `missions.gd` and `scores.gd` hold goals and boards. None of them touches the scene.
 - `scripts/i18n.gd` holds the text in five languages; `hud.gd` draws the screens.
 - Rules run on fixed 60 Hz physics ticks (`main.gd` `_physics_process`). Godot's physics interpolation draws between ticks; `world.gd` does the same for the road shader. A node that jumps calls `reset_physics_interpolation()`.

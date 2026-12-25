@@ -223,12 +223,12 @@ func _beyond(lane: int, least: float) -> float:
 			least = maxf(least, away + Rules.SPEED_CAP * Rules.MIN_REACT)
 	return least
 
-func spawn_row(z: float, event: String, district := "") -> Dictionary:
+func spawn_row(z: float, event: String, district := "", hard := 0.0) -> Dictionary:
 	# nothing new beyond a shut crossing: it would drive through the gates
 	if signals_ahead.any(func(n: Node3D) -> bool: return n.get_meta("kind") == "crossing" and n.position.z < 0.0):
 		return {}
 	rows += 1
-	var row := Rules.make_row(rng, event, district)
+	var row := Rules.make_row(rng, event, district, hard)
 	row.erase(_wanted_lane())
 	if event == "diversion":
 		# the closed lane is coned off; one of the other two stays open
