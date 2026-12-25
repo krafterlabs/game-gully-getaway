@@ -1,5 +1,5 @@
 name: setup-build
-description: Java, Godot, its Android templates and the Gradle cache, shared by ci and release.
+description: Java, Godot, its Android templates, the trimmed engine and the Gradle cache, shared by ci and release.
 runs:
   using: composite
   steps:
@@ -14,6 +14,13 @@ runs:
           ~/.local/share/godot/export_templates
           ~/.gradle/caches
           ~/.gradle/wrapper
-        key: build-${{ runner.os }}-${{ hashFiles('scripts/setup-godot.sh') }}
+        key: build-${{ runner.os }}-${{ hashFiles('scripts/setup-godot.sh', 'scripts/build-engine.sh') }}
     - run: sh scripts/setup-godot.sh
+      shell: bash
+    # compiling the engine takes long, so keep it until its script changes
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/engine
+        key: engine-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
+    - run: sh scripts/build-engine.sh
       shell: bash

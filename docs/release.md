@@ -10,6 +10,16 @@ updatedAt: 2026-12-25
 
 The `ci` workflow checks, tests and builds every pull request. It keeps no files and publishes nothing; only the `release` workflow does, run by hand.
 
+## Engine
+
+CI and releases compile a smaller engine before exporting ([ADR 0003](adr/0003-trimmed-engine.md)). To do the same on your machine, run this once before `build-android.sh` (long):
+
+```bash
+sh scripts/build-engine.sh
+```
+
+It replaces the engine in your installed Godot 4.8 release template; delete `~/.local/share/godot/export_templates/4.8.stable` and run `setup-godot.sh` to get the official one back.
+
 ## GitHub release
 
 Raise `config/version` and `version/code`, add the version's section to [CHANGELOG.md](../CHANGELOG.md), merge, then run the `release` workflow on the default branch from the Actions tab. It publishes one APK for every phone (`arm64` and `armv7` inside) with its SHA-256, and never overwrites a version. The APK (about 68 MiB) is signed with a throwaway key made for that build, so it is a test build: players must uninstall the old version first and lose their scores.
