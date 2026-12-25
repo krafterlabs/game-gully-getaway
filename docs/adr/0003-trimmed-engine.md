@@ -20,7 +20,7 @@ Left out, with no source patch:
 
 - Vulkan and the Forward renderers (`rendering_device=no vulkan=no`): the game draws with GLES3.
 - Physics, navigation, XR and advanced GUI controls.
-- Every module except GDScript, the advanced text server (the Indian languages need it), FreeType, MSDF, SVG and WebP.
+- Every module except GDScript, the advanced text server (the Indian languages need it), FreeType, MSDF, SVG, WebP and mbedTLS (HTTPS for the [in-app update](0004-in-app-update.md)).
 - Swappy frame pacing: Godot 4.8 uses it only with Vulkan.
 
 Screen reader support (AccessKit) stays.

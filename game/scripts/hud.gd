@@ -60,6 +60,8 @@ var _full := {}
 var _toast: Label
 var _toast_left := 0.0
 var _damage_bar: ProgressBar
+# update.gd: the home screen gives it a button, hidden until there is a newer version
+var updater: Node
 
 func _ready() -> void:
 	_root = Control.new()
@@ -407,6 +409,8 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 		word.add_theme_color_override("font_shadow_color", RED)
 		word.add_theme_constant_override("shadow_offset_y", 12)
 		word.add_theme_constant_override("shadow_outline_size", 30)
+	if updater:
+		updater.place(_button(updater.label(), updater.tap, _screen, MARIGOLD, "", 30, 84))
 	_spacer(_screen)
 
 	var picker := _row(_screen, 14)

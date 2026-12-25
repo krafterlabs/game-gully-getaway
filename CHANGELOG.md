@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 ## [Unreleased]
 
 - A smaller download: about 52 MB instead of 68 MB.
+- The home screen shows when a newer version is out. Tap to download it, check it and install it. It works only over a version signed with the same key; while releases use temporary keys, Android refuses the update, and uninstalling loses your scores.
+- The downloaded APK now asks for internet access and permission to install updates. The game sends nothing about you.
 
 ### Changed
 

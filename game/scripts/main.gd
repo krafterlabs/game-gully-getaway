@@ -15,6 +15,7 @@ const Effects := preload("res://scripts/effects.gd")
 const Scores := preload("res://scripts/scores.gd")
 const Progression := preload("res://scripts/progression.gd")
 const I18n := preload("res://scripts/i18n.gd")
+const Update := preload("res://scripts/update.gd")
 const HOME_Z := -4.0
 const CAMERA_AT := Vector3(0, 4.7, 7.2)
 const BONUS_EVERY := 500.0
@@ -140,6 +141,8 @@ func _ready() -> void:
 	for node in [world, track, audio, hud, effects]:
 		add_child(node)
 	add_child(Quality.new(world))
+	hud.updater = Update.new()
+	add_child(hud.updater)
 	# the screens animate every frame, not every tick
 	hud.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	audio.apply_switches()

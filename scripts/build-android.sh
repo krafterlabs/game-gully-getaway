@@ -54,6 +54,7 @@ case "$kind" in
       exit 1
     fi
     "$godot" --headless --path game ${install_template:-} --export-release "Android Play" ../build/gully-getaway.aab
+    sh scripts/check-apk.sh build/gully-getaway.aab
     ;;
   *) echo "usage: sh scripts/build-android.sh debug|apk|release" >&2; exit 1 ;;
 esac

@@ -6,7 +6,7 @@ updatedAt: 2026-12-25
 
 # Architecture
 
-One Godot app on the phone. It has no network access, ads or purchases.
+One Godot app on the phone. It has no ads or purchases. Its only network use is the [update check](adr/0004-in-app-update.md) (`scripts/update.gd`), off in the Play build.
 
 ## Domain model
 

@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_test_traffic(1.0)
 	_test_progression()
 	_test_quality()
+	_test_update()
 	for script in ["main", "track", "world", "hud"]:
 		var loaded: GDScript = load("res://scripts/%s.gd" % script)
 		check(loaded != null and loaded.can_instantiate(), "%s.gd compiles" % script)
@@ -26,6 +27,30 @@ func _initialize() -> void:
 		await _test_game()
 	print("failures: ", failures)
 	quit(1 if failures else 0)
+
+# The in-app update, offline: versions, GitHub's reply and a file that does not match.
+func _test_update() -> void:
+	var update: GDScript = load("res://scripts/update.gd")
+	check(update.is_newer("v0.6.0", "0.5.0") and update.is_newer("0.10.0", "0.9.9") and update.is_newer("1.0.0", "0.99.0"), "newer versions")
+	for old: String in ["0.5.0", "v0.4.9", "0.6", "v0.6.0-rc1", "", "latest"]:
+		check(not update.is_newer(old, "0.5.0"), "not newer: " + old)
+	var hex := "ab".repeat(32)
+	var apk := {"name": "g.apk", "browser_download_url": update.PAGES + "download/v0.6.0/g.apk", "digest": "sha256:" + hex, "size": 5}
+	var reply := {"tag_name": "v0.6.0", "html_url": update.PAGES + "tag/v0.6.0", "assets": [{"name": "g.apk.sha256"}, apk]}
+	var found: Dictionary = update.parse(JSON.stringify(reply), "0.5.0")
+	check(found.get("version") == "0.6.0" and found.get("sha256") == hex and found.get("size") == 5, "release is read")
+	check(update.parse(JSON.stringify(reply), "0.6.0").is_empty(), "same version offers nothing")
+	for bad: Array in [["browser_download_url", "https://example.com/g.apk"], ["digest", null], ["size", 0]]:
+		var changed := reply.duplicate(true)
+		changed["assets"][1][bad[0]] = bad[1]
+		check(update.parse(JSON.stringify(changed), "0.5.0").is_empty(), "refused: bad " + bad[0])
+	for junk: String in ["", "<html>", "[]", "{}", "{\"tag_name\": \"v9.0.0\", \"assets\": 3}"]:
+		check(update.parse(junk, "0.5.0").is_empty(), "junk reply: " + junk)
+	var path := "user://update_test.bin"
+	FileAccess.open(path, FileAccess.WRITE).store_string("abc")
+	check(update.verify(path, "abc".sha256_text()) and FileAccess.file_exists(path), "a matching file is kept")
+	check(not update.verify(path, hex) and not FileAccess.file_exists(path), "a wrong file is deleted")
+	check(not update.verify(path, hex), "a missing file does not match")
 
 # A slow phone steps down, one step at a time; a good one or a single stall changes nothing.
 func _test_quality() -> void:

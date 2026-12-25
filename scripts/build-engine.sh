@@ -14,7 +14,8 @@ flags="target=template_release lto=thin rendering_device=no vulkan=no swappy=no
   disable_physics_2d=yes disable_physics_3d=yes disable_navigation_2d=yes disable_navigation_3d=yes
   disable_xr=yes disable_advanced_gui=yes modules_enabled_by_default=no
   module_gdscript_enabled=yes module_text_server_adv_enabled=yes module_freetype_enabled=yes
-  module_msdfgen_enabled=yes module_svg_enabled=yes module_webp_enabled=yes"
+  module_msdfgen_enabled=yes module_svg_enabled=yes module_webp_enabled=yes
+  module_mbedtls_enabled=yes"
 
 # $1 url, $2 file, $3 checksum tool, $4 checksum
 fetch() {

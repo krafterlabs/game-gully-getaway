@@ -24,6 +24,16 @@ It replaces the engine in your installed Godot 4.8 release template; delete `~/.
 
 Raise `config/version` and `version/code`, add the version's section to [CHANGELOG.md](../CHANGELOG.md), merge, then run the `release` workflow on the default branch from the Actions tab. It publishes one APK for every phone (`arm64` and `armv7` inside) with its SHA-256, and never overwrites a version. The APK (about 52 MiB) is signed with a throwaway key made for that build, so it is a test build: players must uninstall the old version first and lose their scores.
 
+## Signing key
+
+The game offers updates from inside the app ([ADR 0004](adr/0004-in-app-update.md)), and Android installs one only if it is signed with the same key as the installed version. The `release` workflow has no key, and [the security rule](../.claude/rules/security.md) forbids asking for a secret for CI. So to release with a kept key, do not run the workflow. On your machine:
+
+1. Make the key once ([Only you can do](#only-you-can-do), step 2). Back it up: a lost key means every player reinstalls.
+2. From a clean default branch, set the three `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables as under [itch.io](#itchio).
+3. Run `setup-godot.sh`, `build-engine.sh`, `test.sh`, `build-android.sh apk`, `check-apk.sh build/gully-getaway.apk` and then `release.sh` (all in `scripts/`).
+
+A release built this way has no GitHub build attestation. Players on a temporary-key version must uninstall one last time.
+
 60 fps is the target. Before calling a release final, measure it on a real phone.
 
 Check a download:
@@ -55,7 +65,7 @@ Upload by hand; CI holds no itch.io token.
 
 ## Limits CI checks
 
-`scripts/check-apk.sh` fails a build that targets below API 36, lacks `arm64` or `armv7` libraries, has `arm64` libraries that are not 16 KB aligned, asks for a permission or exceeds the size budget in [release/limits.sh](../release/limits.sh).
+`scripts/check-apk.sh` fails a build that targets below API 36, lacks `arm64` or `armv7` libraries, has `arm64` libraries that are not 16 KB aligned, asks for any permission but `INTERNET` and `REQUEST_INSTALL_PACKAGES` (a Play bundle: any at all) or exceeds the size budget in [release/limits.sh](../release/limits.sh).
 
 Google is bringing in developer verification for apps installed outside Play, first in a few countries from September 2026 and worldwide in 2027. Register in the Android Developer Console before then, or installs from itch.io and GitHub get harder.
 
