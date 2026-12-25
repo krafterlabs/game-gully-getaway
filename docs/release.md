@@ -32,7 +32,7 @@ The game offers updates from inside the app ([ADR 0004](adr/0004-in-app-update.m
 2. From a clean default branch, set the three `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables as under [itch.io](#itchio).
 3. Run `setup-godot.sh`, `build-engine.sh`, `test.sh`, `build-android.sh apk`, `check-apk.sh build/gully-getaway.apk` and then `release.sh` (all in `scripts/`).
 
-A release built this way has no GitHub build attestation. Players on a temporary-key version must uninstall one last time.
+A release built this way, or from a private repository, has no GitHub build attestation. Players on a temporary-key version must uninstall one last time.
 
 60 fps is the target. Before calling a release final, measure it on a real phone.
 

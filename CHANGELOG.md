@@ -2,6 +2,16 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- How to play now covers swiping down and the rail crossing.
+
+### Fixed
+
+- How to play and the terms screen no longer run off the side in Tamil.
+
 ## [0.6.1] - 2026-12-25
 
 **Uninstall the old version first.** Each release is still signed with a new temporary key, so it will not install over an older version, and uninstalling loses your scores. This is a test build: the smaller engine has not been tried on a phone.
