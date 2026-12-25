@@ -38,10 +38,10 @@ if [ ! -f "$libs/arm64-v8a.so" ] || [ ! -f "$libs/armeabi-v7a.so" ]; then
   echo 0.23.1 >"$src/bin/build_deps/accesskit/version"
 
   python3 -m venv "$work/venv"
-  # zstandard packs a header during the engine build; hashes are for Python 3.12 and 3.13 on x86_64 Linux
+  # zstandard packs a header during the engine build; hashes are for Python 3.12 to 3.14 on x86_64 Linux
   cat >"$work/requirements.txt" <<REQUIREMENTS
 scons==4.11.1 --hash=sha256:454cef364348053422696e3d2ecb4fa593c96a624f955842eaaea64f95c8d11d
-zstandard==0.26.0 --hash=sha256:9ee8f2c780ebbb80bc8e801f27a75d47a9472a278fc2135cca7cec4656e53b34 --hash=sha256:11a4300b83d33dc531e33f2680750ed336af385c0b8a28152aa8b05cdfd92e82
+zstandard==0.26.0 --hash=sha256:9ee8f2c780ebbb80bc8e801f27a75d47a9472a278fc2135cca7cec4656e53b34 --hash=sha256:11a4300b83d33dc531e33f2680750ed336af385c0b8a28152aa8b05cdfd92e82 --hash=sha256:a09cc4fdc5551e8bd28a560f74f294ec484b42c2d26de9dd14c9ae5782ab207c
 REQUIREMENTS
   "$work/venv/bin/pip" install -q --require-hashes -r "$work/requirements.txt"
 
