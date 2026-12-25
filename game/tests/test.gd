@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_night_glow()
 	_test_motion()
 	_test_traffic()
+	_test_quality()
 	for script in ["main", "track", "world", "hud"]:
 		var loaded: GDScript = load("res://scripts/%s.gd" % script)
 		check(loaded != null and loaded.can_instantiate(), "%s.gd compiles" % script)
@@ -22,6 +23,21 @@ func _initialize() -> void:
 		await _test_game()
 	print("failures: ", failures)
 	quit(1 if failures else 0)
+
+# A slow phone steps down, one step at a time; a good one or a single stall changes nothing.
+func _test_quality() -> void:
+	var quality: Node = load("res://scripts/quality.gd").new()
+	var steps := func(fps: float, seconds: float) -> int:
+		var taken := 0
+		for i in int(seconds * 10):
+			taken += int(quality.tick(fps, 0.1))
+		return taken
+	check(steps.call(20.0, quality.SETTLE - 0.5) == 0, "loading does not count")
+	check(steps.call(60.0, 30.0) == 0, "60 fps keeps full quality")
+	check(steps.call(30.0, quality.PATIENCE - 0.5) + steps.call(60.0, 1.0) + steps.call(30.0, 1.0) == 0, "a short dip is forgiven")
+	check(steps.call(30.0, quality.PATIENCE) == 1 and quality.level == 1, "a slow phone steps down once")
+	check(steps.call(30.0, 60.0) == quality.LAST - 1 and quality.level == quality.LAST, "and stops at the last step")
+	quality.free()
 
 # The baked lighting and the wheel nodes come out of tools/make_models.py; a rebuild must keep both.
 func _test_models() -> void:
@@ -226,6 +242,12 @@ func _test_game() -> void:
 	for slice in game.world._slices:
 		game.world._fill(slice)
 	check(game.Look._done.size() == cached, "rebuilding scenery must not leak materials")
+	for i in 100:
+		game.world.scroll(5.0)
+	check(range(game.world._far.size()).all(func(kind: int) -> bool:
+		return game.world._places[kind].all(func(at: Transform3D) -> bool:
+			var z: float = game.world._far[kind].position.z + at.origin.z
+			return z <= 20.0 and z > 20.0 - game.world.FAR_STEP * (game.world.FAR_ROWS + 1))), "towers that pass go to the far end")
 	_test_moves(game)
 	_test_chase(game)
 	game.distance = 100.0
@@ -428,6 +450,8 @@ func _materials(node: Node, into: Dictionary, shown_only := false) -> void:
 	var mesh: Mesh = null
 	if node is MeshInstance3D or node is CPUParticles3D:
 		mesh = node.mesh
+	elif node is MultiMeshInstance3D:
+		mesh = node.multimesh.mesh
 	elif node is GPUParticles3D:
 		mesh = node.draw_pass_1
 		into[node.process_material] = true

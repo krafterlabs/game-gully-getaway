@@ -21,6 +21,8 @@ func _initialize() -> void:
 	root.add_child(game)
 	for i in 8:
 		await process_frame
+	# measure and show the full-quality picture, however slow this machine is
+	game.get_node("Quality").set_process(false)
 	await shot("home")
 	game.track.rng.seed = 5
 	game.owned = ["Auto", "E-rickshaw", "Car", "Bike"]

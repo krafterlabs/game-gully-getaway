@@ -4,6 +4,7 @@ extends Node3D
 const Rules := preload("res://scripts/rules.gd")
 const Audio := preload("res://scripts/audio.gd")
 const World := preload("res://scripts/world.gd")
+const Quality := preload("res://scripts/quality.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Track := preload("res://scripts/track.gd")
 const Chase := preload("res://scripts/chase.gd")
@@ -125,6 +126,7 @@ func _ready() -> void:
 	_load()
 	for node in [world, track, audio, hud, effects]:
 		add_child(node)
+	add_child(Quality.new(world))
 	# the screens animate every frame, not every tick
 	hud.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	audio.apply_switches()

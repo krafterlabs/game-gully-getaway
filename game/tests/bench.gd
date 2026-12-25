@@ -8,6 +8,8 @@ func _initialize() -> void:
 	Engine.max_fps = 0
 	for i in 12:
 		await process_frame
+	# measure and show the full-quality picture, however slow this machine is
+	game.get_node("Quality").set_process(false)
 	game.track.rng.seed = 5
 	game.play()
 	game.next_event = 1e9
