@@ -18,6 +18,5 @@ updatedAt: 2026-12-25
 - [ ] Sign releases with a kept key, so updates keep scores (`roadmap.md`, D2)
 - [ ] Remove the "Voice" paragraph from `game/legal.txt`: the game has no voice
 - [ ] Add swipe down and the rail crossing to the in-game help
-- [ ] Retake the README screenshots
 - [ ] Update `tools/make_diagrams.py` to match `docs/diagrams/`: running it now overwrites them
 - [ ] Delete the `v0.2.0` tag

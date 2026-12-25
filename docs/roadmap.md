@@ -117,7 +117,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Record the APK size for each release and fail CI if it grows unnoticed
 - [ ] Encrypt scripts and assets (needs the trimmed engine, a key kept as a CI secret, and APK expansion on Android; check by unzipping the APK). This only slows a copier: the key is inside the app
 - [x] Strip symbols; keep no secrets in the game
-- [ ] Refresh README screenshots
+- [x] Refresh README screenshots
 
 ## Vehicles
 
