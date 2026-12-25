@@ -51,7 +51,7 @@ More in [game design](docs/game-design.md) and [architecture](docs/architecture.
 ## Build
 
 ```bash
-godot --headless --path game -s tests/test.gd
+sh scripts/test.sh
 ```
 
 ```bash

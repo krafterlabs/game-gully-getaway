@@ -2,6 +2,22 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com) and versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- A rail crossing you pass by steering into the open lane.
+- Drivers move, and jumps, lane changes, crashes and broken barricades are animated.
+
+### Changed
+
+- The game runs at a steady 60 Hz and loads its graphics up front.
+- Rounder vehicle panels with glossier paint.
+
+### Fixed
+
+- Traffic no longer vanishes when a red light or portal appears.
+
 ## [0.3.0] - 2026-12-24
 
 **Install:** take the `arm64` APK; `armv7` is for old phones. Signed with a temporary key: uninstall 0.2.0 first, which loses its scores.

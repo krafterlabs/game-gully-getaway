@@ -37,7 +37,7 @@ jobs:
       - name: Test
         run: |
           godot --headless --path game --import
-          godot --headless --path game -s tests/test.gd
+          sh scripts/test.sh
       - name: Build APKs
         run: sh scripts/build-android.sh apk
       - name: Check Google Play limits
