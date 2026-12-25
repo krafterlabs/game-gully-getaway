@@ -69,6 +69,6 @@ Keep it current.
 │   └── tests/         headless tests, frame-cost bench and screenshots
 ├── graphify-out/    code map of the tools, scripts and docs
 ├── release/         size budget and pointers to build settings
-├── scripts/         checks, setup and Android build
+├── scripts/         checks, setup, engine and Android build
 └── tools/           model, media and diagram generators
 ```

@@ -22,7 +22,7 @@ Most of it arrived in 0.3.0 ([#8](https://github.com/krafterlabs/game-gully-geta
 ## Left open
 
 - Smooth drawing between ticks and the warm-up at load are built; both still need a check on a phone.
-- Trimmed engine in CI, and with it encryption; encryption also needs a key kept as a CI secret, which `.claude/rules/security.md` rules out today.
+- Encryption: it needs a key kept as a CI secret, which `.claude/rules/security.md` rules out today.
 - 60 fps is the target and has not been measured on a phone.
 - Touch gestures and notification pause on a real phone.
 
@@ -113,9 +113,9 @@ Found by a second agent's review of the code. Each needs a test that fails first
 
 - [x] A tracked `release/` folder: export settings, engine build options, asset compression
 - [x] Export only what the game loads
-- [ ] Trimmed engine built in CI and cached; without Vulkan it needs a small source patch
+- [x] Trimmed engine built in CI and cached ([ADR 0003](adr/0003-trimmed-engine.md))
 - [x] Record the APK size for each release and fail CI if it grows unnoticed
-- [ ] Encrypt scripts and assets (needs the trimmed engine, a key kept as a CI secret, and APK expansion on Android; check by unzipping the APK). This only slows a copier: the key is inside the app
+- [ ] Encrypt scripts and assets (needs a key kept as a CI secret, and APK expansion on Android; check by unzipping the APK). This only slows a copier: the key is inside the app
 - [x] Strip symbols; keep no secrets in the game
 - [x] Refresh README screenshots
 

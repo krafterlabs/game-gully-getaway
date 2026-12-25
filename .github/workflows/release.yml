@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     # with required reviewers set on this environment, a release waits for the owner to approve it
     environment: release
-    timeout-minutes: 40
+    # compiling the engine when it is not cached takes most of this
+    timeout-minutes: 150
     permissions:
       contents: write
       # signs a record of which commit and workflow built the APK
