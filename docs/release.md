@@ -39,11 +39,11 @@ A release built this way, or from a private repository, has no GitHub build atte
 Check a download:
 
 ```bash
-sha256sum -c gully-getaway-0.7.0.apk.sha256
+sha256sum -c gully-getaway-0.8.0.apk.sha256
 ```
 
 ```bash
-gh attestation verify gully-getaway-0.7.0.apk --repo krafterlabs/game-gully-getaway
+gh attestation verify gully-getaway-0.8.0.apk --repo krafterlabs/game-gully-getaway
 ```
 
 ## itch.io
