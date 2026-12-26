@@ -227,12 +227,6 @@ def backdrop(big=1024):
     draw.ellipse((470, 20, 1290, 840), fill=(30, 100, 255, 235))
     draw.ellipse((210, 190, 814, 794), fill=(255, 176, 30, 255))
     image.alpha_composite(glows.filter(ImageFilter.GaussianBlur(110)))
-    rays = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(rays)
-    for k in range(18):
-        a = k * math.tau / 18
-        draw.polygon([(512, 500)] + [(512 + 900 * math.cos(a + d), 500 + 900 * math.sin(a + d)) for d in (-0.07, 0.07)], fill=(255, 236, 190, 34))
-    image.alpha_composite(rays)
     draw = ImageDraw.Draw(image)
     draw.polygon([(430, 690), (594, 690), (1080, 1024), (-56, 1024)], fill=(34, 34, 46, 255))
     for y, h, w in ((720, 34, 8), (790, 60, 14), (900, 100, 24)):
@@ -267,7 +261,7 @@ def emblem(size, background=True, car=True):
 
 def wordmark(width):
     """GULLY / GETAWAY in heavy leaning letters with a dark edge and a drop shadow."""
-    font = ImageFont.truetype(str(GAME / "fonts" / "baloo-latin-800.woff2"), 170)
+    font = ImageFont.truetype(str(GAME / "fonts" / "barlow-800i.woff2"), 170)
     image = Image.new("RGBA", (900, 380), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     for text, y, colour in (("GULLY", 105, (255, 248, 236)), ("GETAWAY", 260, (255, 194, 28))):
@@ -290,7 +284,7 @@ def splash():
     image.alpha_composite(art, ((720 - art.width) // 2, 40))
     words = wordmark(600)
     image.alpha_composite(words, ((720 - words.width) // 2, 400))
-    ImageDraw.Draw(image).text((360, 680), "KRAFTER LABS", font=ImageFont.truetype(str(GAME / "fonts" / "baloo-latin-800.woff2"), 30), fill=(190, 188, 214), anchor="mm")
+    ImageDraw.Draw(image).text((360, 680), "KRAFTER LABS", font=ImageFont.truetype(str(GAME / "fonts" / "barlow-800i.woff2"), 30), fill=(190, 188, 214), anchor="mm")
     image.convert("RGB").save(GAME / "art" / "splash.png")
     mask = Image.new("L", (512, 512), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, 511, 511), radius=112, fill=255)
@@ -305,26 +299,26 @@ def splash():
     emblem(432, car=False).save(GAME / "art" / "icon_bg.png")
 
 
-# One icon family: 64 units, white, 7-unit round strokes. The game tints them.
+# One icon family: 64 units, white, thin mitred strokes and solid shapes. The game tints them.
 ICONS = {
-    "gear": '<circle cx="32" cy="32" r="10"/><path d="M32 6v9M32 49v9M6 32h9M49 32h9M13.6 13.6l6.4 6.4M44 44l6.4 6.4M50.4 13.6L44 20M20 44l-6.4 6.4"/><circle cx="32" cy="32" r="18"/>',
-    "trophy": '<path d="M20 10h24v14a12 12 0 0 1-24 0zM20 14H9v4a11 11 0 0 0 12 11M44 14h11v4a11 11 0 0 1-12 11M32 37v12M22 55h20"/>',
-    "flag": '<path d="M15 57V8M15 11h35l-9 11 9 11H15"/>',
-    "pause": '<path d="M23 14v36M41 14v36"/>',
-    "play": '<path d="M19 11l34 21-34 21z" fill="#fff"/>',
-    "left": '<path d="M40 12L19 32l21 20"/>',
-    "right": '<path d="M24 12l21 20-21 20"/>',
-    "up": '<path d="M12 40l20-21 20 21"/>',
-    "down": '<path d="M12 24l20 21 20-21"/>',
-    "sides": '<path d="M22 18L8 32l14 14M42 18l14 14-14 14M8 32h48"/>',
-    "close": '<path d="M16 16l32 32M48 16L16 48"/>',
-    "lock": '<rect x="14" y="28" width="36" height="28" rx="6"/><path d="M21 28v-8a11 11 0 0 1 22 0v8"/>',
-    "music": '<path d="M24 46V14l28-6v32"/><circle cx="17" cy="46" r="7" fill="#fff"/><circle cx="45" cy="40" r="7" fill="#fff"/>',
-    "sound": '<path d="M10 25h10l13-11v36L20 39H10z"/><path d="M42 23a13 13 0 0 1 0 18M49 15a24 24 0 0 1 0 34"/>',
-    "globe": '<circle cx="32" cy="32" r="24"/><path d="M8 32h48M32 8c-16 14-16 34 0 48M32 8c16 14 16 34 0 48"/>',
-    "page": '<path d="M16 7h22l12 12v38H16zM37 8v12h12M24 32h18M24 43h18"/>',
-    "home": '<path d="M9 31L32 11l23 20M16 27v28h32V27"/>',
-    "retry": '<path d="M50 24a20 20 0 1 0 2 14M52 9v16H36"/>',
+    "gear": '<path d="M27 6h10l2 8 5 3 8-3 5 9-6 6v6l6 6-5 9-8-3-5 3-2 8H27l-2-8-5-3-8 3-5-9 6-6v-6l-6-6 5-9 8 3 5-3z"/><circle cx="32" cy="32" r="8"/>',
+    "trophy": '<path d="M19 9h26v16l-8 10H27l-8-10zM19 14H8v8l12 7M45 14h11v8l-12 7M32 35v13M20 55h24l-4-7H24z"/>',
+    "flag": '<path d="M13 58V7"/><path fill="#fff" d="M13 9h13v10H13zM39 9h13v10H39zM26 19h13v10H26z"/><path d="M13 9h39v20H13"/>',
+    "pause": '<path fill="#fff" stroke="none" d="M18 12h10v40H18zM36 12h10v40H36z"/>',
+    "play": '<path fill="#fff" d="M18 10l36 22-36 22z"/>',
+    "left": '<path d="M40 12L20 32l20 20"/>',
+    "right": '<path d="M24 12l20 20-20 20"/>',
+    "up": '<path d="M12 34l20-20 20 20M12 52l20-20 20 20"/>',
+    "down": '<path d="M12 12l20 20 20-20M12 30l20 20 20-20"/>',
+    "sides": '<path d="M20 18L6 32l14 14M44 18l14 14-14 14M6 32h52"/>',
+    "close": '<path d="M15 15l34 34M49 15L15 49"/>',
+    "lock": '<path d="M13 28h38v28H13zM20 28v-9l6-10h12l6 10v9M32 39v8"/>',
+    "music": '<path d="M24 48V13l30-5v35"/><path fill="#fff" d="M10 45h14v10H10zM40 40h14v10H40z"/>',
+    "sound": '<path fill="#fff" d="M8 24h11l15-13v42L19 40H8z"/><path d="M43 22l5 10-5 10M51 15l7 17-7 17"/>',
+    "globe": '<path d="M20 8h24l14 14v20L44 56H20L6 42V22zM6 32h52M32 8L22 32l10 24 10-24z"/>',
+    "page": '<path d="M14 6h25l12 12v40H14zM38 6v13h13M23 33h19M23 45h19"/>',
+    "home": '<path d="M7 30L32 9l25 21M14 27v29h36V27M26 56V39h12v17"/>',
+    "retry": '<path d="M50 22l-10-11H23L11 23v18l12 12h18l12-12M52 8v16H36"/>',
 }
 
 
@@ -333,12 +327,13 @@ def icons():
     for name, body in ICONS.items():
         (GAME / "art" / "icons" / f"{name}.svg").write_text(
             '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64" fill="none" '
-            f'stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">{body}</svg>\n')
+            f'stroke="#fff" stroke-width="4.5" stroke-linecap="square" stroke-linejoin="miter">{body}</svg>\n')
     # the coin keeps its own colours
     (GAME / "art" / "icons" / "coin.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64">'
-        '<circle cx="32" cy="32" r="28" fill="#ffc21c" stroke="#b97800" stroke-width="6"/>'
-        '<path d="M32 18v28" stroke="#fff3c4" stroke-width="9" stroke-linecap="round"/></svg>\n')
+        '<circle cx="32" cy="32" r="28" fill="#f2b01c" stroke="#ffdb4d" stroke-width="5"/>'
+        '<circle cx="32" cy="32" r="21" fill="none" stroke="#b97800" stroke-width="2"/>'
+        '<path fill="#fff1bf" d="M32 17l4.4 9.6 10.4 1.2-7.7 7.1 2.1 10.3-9.2-5.2-9.2 5.2 2.1-10.3-7.7-7.1 10.4-1.2z"/></svg>\n')
 
 
 if __name__ == "__main__":

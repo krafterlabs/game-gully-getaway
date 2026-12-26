@@ -35,6 +35,8 @@ const CYCLE := DAY + DUSK + NIGHT + DAWN
 const OBSTACLES := {
 	"pothole": {"half": 0.7, "top": 0.35},
 	"cone": {"half": 0.3, "top": 0.8},
+	# fallen from the hillside: low enough to jump
+	"rock": {"half": 0.6, "top": 0.7},
 	"barricade": {"half": 0.5, "top": 1.05},
 	# a shut level crossing, train behind: steer to the open lane
 	"gate": {"half": 0.3, "top": 9.0},
@@ -51,7 +53,7 @@ const OBSTACLES := {
 }
 # Potholes, barricades and smaller vehicles wear the vehicle down; at FULL it stops and the police have you.
 # A vehicle your size or bigger ends the run at once. Cones only slow you.
-const WEAR := {"cone": 0, "pothole": 25, "barricade": 40}
+const WEAR := {"cone": 0, "pothole": 25, "barricade": 40, "rock": 40}
 const RAM_WEAR := 50
 const FULL := 100
 # traffic by size; anything not listed cannot be rammed
@@ -122,10 +124,16 @@ static func zone_at(distance: float) -> int:
 # One row: lane -> obstacle kind. At least one lane is always left empty.
 static func make_row(rng: RandomNumberGenerator, event := "", district := "", hard := 0.0) -> Dictionary:
 	var rough := district == "Basti"
-	if event in ["coins", "festival", "bonus"]:
+	if event in ["coins", "festival"]:
 		return {}
 	var free := rng.randi_range(0, LANES - 1)
 	var row := {}
+	if event == "bonus":
+		# the hill road: rocks and holes, and the score counts double
+		for lane in LANES:
+			if lane != free and rng.randf() < 0.55:
+				row[lane] = "rock" if rng.randf() < 0.65 else "pothole"
+		return row
 	if event == "" and not rough and rng.randf() < lerpf(BLOCKADE_CHANCE, HARD_BLOCKADE_CHANCE, hard):
 		var pair: Array = BLOCKADES[rng.randi_range(0, BLOCKADES.size() - 1)].duplicate()
 		for lane in LANES:

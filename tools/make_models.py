@@ -117,6 +117,29 @@ def disc(x, y, z, radius):
         slab(points, 0.03, mat("ffe58a", 0.2, 0.6, 1.1), y=y + side * 0.055)
 
 
+def pine():
+    """Tiers of drooping needle points: the ragged edge is what reads as a pine."""
+    random.seed(31)
+    cyl(0.14, 1.2, (0, 0, 0.6), mat("6b4a2f", 0.95, kind="bark"), 7)
+    greens = ("1f4d33", "2a6340", "347549")
+    for tier in range(5):
+        z, radius, points = 0.85 + tier * 0.6, 1.15 - tier * 0.19, 11
+        verts = [(0, 0, z + 0.95 - tier * 0.04)]
+        for i in range(points * 2):
+            a = (i + tier * 0.5) * math.pi / points
+            r = radius * (random.uniform(0.9, 1.15) if i % 2 == 0 else 0.55)
+            verts.append((r * math.cos(a), r * math.sin(a), z + (0.0 if i % 2 == 0 else 0.2)))
+        faces = [[0, 1 + i, 1 + (i + 1) % (points * 2)] for i in range(points * 2)]
+        modelkit.add_mesh("tier", verts, faces, mat(greens[tier % 3], 0.9, kind="leaf"))
+
+
+def rock():
+    random.seed(8)
+    ball(0.75, (0, 0, 0.4), mat("8a8078", 0.95, kind="plaster"), 2, (1.05, 0.9, 0.75), 0.22)
+    ball(0.38, (0.5, 0.2, 0.2), mat("6f675f", 0.95, kind="plaster"), 1, (1, 1, 0.8), 0.25)
+    ball(0.3, (-0.05, -0.1, 0.85), mat("5d7a3c", 0.95, kind="plaster"), 1, (1.4, 1.2, 0.4), 0.2)
+
+
 def wheel(x, y, radius, width):
     side = (0, math.pi / 2, 0)
     cyl(radius, width, (x, y, radius), mat("15151a", 0.95), rot=side, bevel=0.07)
@@ -275,7 +298,6 @@ def wagon():
     box((0.22, 0.25, 0.14), (1.1, 0, 0.6), steel, 0.02)
 
 
-# a glow below 1 is imported as 1 (the strength moves into the glow colour, which look.gd does not read)
 def pickup(colour, shape):
     ring(0.56, 0.028, (0, 0, 0), mat(colour, 0.2, 0.3, 0.7), (math.pi / 2, 0, 0))
     for k in range(4):
@@ -386,7 +408,7 @@ for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "car
     MODELS[_name] = functools.partial(getattr(vehicle_models, _name), mat)
 
 MODELS.update({
-    "cone": cone, "gate": gate, "wagon": wagon, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
+    "pine": pine, "rock": rock, "cone": cone, "gate": gate, "wagon": wagon, "signal": signal, "shack": shack, "heritage": heritage, "arch": arch,
     "magnet": lambda: pickup("e63946", magnet_shape), "shield": lambda: pickup("2a9dff", shield_shape),
     "nitro": lambda: pickup("ffd000", bolt_shape), "double": lambda: pickup("ffae00", double_shape),
     "autohop": lambda: pickup("3ddc84", hop_shape),

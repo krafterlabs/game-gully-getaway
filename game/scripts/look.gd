@@ -51,6 +51,13 @@ static func _baked(ao: Texture2D, glossy: bool) -> ShaderMaterial:
 		_merged[key] = material
 	return _merged[key]
 
+# A glow below 1 arrives from the model importer as a darker glow colour at strength 1, so both count.
+static func glow(source: StandardMaterial3D) -> float:
+	if not source.emission_enabled:
+		return 0.0
+	var of := source.albedo_color.srgb_to_linear().get_luminance()
+	return source.emission_energy_multiplier * minf(source.emission.srgb_to_linear().get_luminance() / maxf(of, 0.001), 1.0)
+
 # Every flat material becomes vertex data, so a model is at most two draw calls:
 # one matte surface and one clear-coated paint surface.
 # lods must be off for a mesh that relies on its cuts to follow the road curve: they are flat, so LOD drops them
@@ -66,7 +73,7 @@ static func merge(mesh: ArrayMesh, ao: Texture2D = null, lods := false, coated :
 		var group: Array = groups[glossy]
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 		var colour := source.albedo_color
-		colour.a = source.emission_energy_multiplier / GLOW_RANGE if source.emission_enabled else 0.0
+		colour.a = glow(source) / GLOW_RANGE
 		for index: int in arrays[Mesh.ARRAY_INDEX]:
 			group[5].append(index + group[0].size())
 		group[0].append_array(arrays[Mesh.ARRAY_VERTEX])

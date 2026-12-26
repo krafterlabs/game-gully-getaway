@@ -1,6 +1,6 @@
 [gd_resource type="FontVariation" load_steps=5 format=3]
 
-[ext_resource type="FontFile" path="res://fonts/baloo-latin-800.woff2" id="1"]
+[ext_resource type="FontFile" path="res://fonts/barlow-800i.woff2" id="1"]
 [ext_resource type="FontFile" path="res://fonts/baloo-devanagari-800.woff2" id="2"]
 [ext_resource type="FontFile" path="res://fonts/baloo-bengali.woff2" id="3"]
 [ext_resource type="FontFile" path="res://fonts/baloo-tamil.woff2" id="4"]

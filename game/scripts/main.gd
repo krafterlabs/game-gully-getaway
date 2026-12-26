@@ -23,7 +23,7 @@ const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Portal ahead!", "bonus": "Bonus road!",
+	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Hill road portal: double score!", "bonus": "Hill road! Double score",
 	"crossing": "Train! Take the open lane"}
 const EVENT_SECONDS := 11.0
 
@@ -43,7 +43,7 @@ const REVIVE_COST := 100
 const Stages := preload("res://scripts/stages.gd")
 # this far without a knock earns a shield
 const CLEAN_METRES := 700.0
-const BONUS_SECONDS := 15.0
+const BONUS_SECONDS := 30.0
 # seconds without a hit until wear starts to drain, how fast it drains, and what a coin mends
 const REPAIR_AFTER := 6.0
 const REPAIR_RATE := 5.0
@@ -75,6 +75,9 @@ var city_level := 1
 # the level this run started on
 var run_level := 1
 var level_done := false
+# metres and coins gathered on the hill road: the score counts them twice
+var hill_metres := 0.0
+var hill_coins := 0
 # XP this run has earned so far
 var run_xp := 0
 var police: Node3D
@@ -340,7 +343,7 @@ func tenths() -> int:
 	return Progression.tenths(perk_levels(), Rules.stage_at(day_clock))
 
 func run_score() -> int:
-	return Progression.score(int(distance), run_coins, tenths())
+	return Progression.score(int(distance + hill_metres), run_coins + hill_coins, tenths())
 
 # metres driven in all vehicles together
 func lifetime() -> int:
@@ -415,6 +418,8 @@ func _reset() -> void:
 	run_xp = 0
 	run_level = city_level
 	level_done = false
+	hill_metres = 0.0
+	hill_coins = 0
 	streak = 0
 	last_rank = -1
 	grounded = true
@@ -676,6 +681,8 @@ func _physics_process(delta: float) -> void:
 		speed *= Rules.NITRO
 	speed = minf(speed, Rules.SPEED_CAP)
 	distance += speed * delta
+	if event == "bonus":
+		hill_metres += speed * delta
 	day_clock += delta
 	world.set_time(day_clock)
 	audio.set_night(Rules.light_at(day_clock).x)
@@ -914,6 +921,8 @@ func start_event(name: String) -> void:
 		audio.play("rain")
 
 func _add_coins(amount: int) -> void:
+	if event == "bonus":
+		hill_coins += maxi(amount, 0)
 	run_coins = maxi(run_coins + amount, 0)
 	total_coins = maxi(total_coins + amount, 0)
 
