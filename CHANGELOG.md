@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ## [Unreleased]
 
+### Added
+
+- City levels: reach each level's distance for coins and a harder next one.
+- Some traffic signals and changes lane, and police move towards you.
+
 ### Changed
 
 - Nitro shows exhaust flames and wind streaks, widens the view and roars.
