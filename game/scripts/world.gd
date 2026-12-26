@@ -3,6 +3,7 @@ extends Node3D
 
 const Rules := preload("res://scripts/rules.gd")
 const Look := preload("res://scripts/look.gd")
+const Hills := preload("res://scripts/hills.gd")
 const FONT := preload("res://fonts/display.tres")
 const ROAD_WIDTH := 7.2
 const LENGTH := 160.0
@@ -39,6 +40,10 @@ const BEND_REACH := 110.0
 var zone := 0
 var _raining := false
 var _bonus := false
+var _hills := Hills.new()
+# everything that is city, hidden on the hill road
+var _city: Array[Node3D] = []
+var _verges: Array[MeshInstance3D] = []
 var _tunnel: Node3D
 # darkness and sunset colour, from Rules.light_at
 var _light := Vector2.ZERO
@@ -85,6 +90,8 @@ func _ready() -> void:
 		add_child(slice)
 		_slices.append(slice)
 		_fill(slice)
+	_hills.hide()
+	add_child(_hills)
 	set_zone(0)
 
 func _sky_and_light() -> void:
@@ -107,6 +114,11 @@ func _sky_and_light() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.95
 	_env.tonemap_white = 4.0
+	# bloom: windows, lamps and the low sun spill light
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.7
+	_env.glow_bloom = 0.04
+	_env.glow_hdr_threshold = 0.9
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_light_color = Color("cfe6fb")
@@ -149,6 +161,7 @@ func warm_up(into: Node3D) -> void:
 	rain.position = Vector3.UP
 	rain.emitting = true
 	into.add_child(rain)
+	_hills.warm_up(into)
 
 # Cached: scenery is rebuilt all the time, and Look keeps every material it converts.
 func _material(color: Color, rough := 0.9) -> ShaderMaterial:
@@ -161,7 +174,7 @@ func _material(color: Color, rough := 0.9) -> ShaderMaterial:
 	_materials[key] = Look.shaded(source)
 	return _materials[key]
 
-func _surface(name: String, width: float, x: float, y: float, tile: float) -> void:
+func _surface(name: String, width: float, x: float, y: float, tile: float) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = Look.SHADER
 	material.set_shader_parameter("albedo_tex", load("res://art/%s_albedo.jpg" % name))
@@ -185,6 +198,7 @@ func _surface(name: String, width: float, x: float, y: float, tile: float) -> vo
 	node.position = Vector3(x, y, -LENGTH / 2 + 25)
 	node.extra_cull_margin = 14.0
 	add_child(node)
+	return node
 
 # Many boxes in one mesh cost one draw call for each material, not one for each box.
 func _add_box(tools: Dictionary, size: Vector3, at: Vector3, material: Material, cuts := 0) -> void:
@@ -213,8 +227,8 @@ func _scenery_mesh(mesh: Mesh, parent: Node3D) -> MeshInstance3D:
 func _build_ground() -> void:
 	_surface("asphalt", ROAD_WIDTH, 0, 0, 3.6)
 	for side in [-1.0, 1.0]:
-		_surface("paver", 2.8, side * (ROAD_WIDTH / 2 + 1.4), 0.1, 2.4)
-		_surface("verge", 24, side * 18.4, 0.02, 6.0)
+		_city.append(_surface("paver", 2.8, side * (ROAD_WIDTH / 2 + 1.4), 0.1, 2.4))
+		_verges.append(_surface("verge", 24, side * 18.4, 0.02, 6.0))
 
 # Lane dashes, the yellow lines and the painted kerb. They repeat every SEGMENT, so one mesh
 # that slides forward and jumps back one length stands for the whole road.
@@ -272,7 +286,8 @@ func _build_skylines() -> void:
 	for kind in TOWERS.size():
 		_far.append(_instances(TOWERS[kind], moving[kind]))
 		_places.append(moving[kind])
-		_instances(TOWERS[kind], still[kind])
+		_city.append(_instances(TOWERS[kind], still[kind]))
+	_city.append_array(_far)
 	_landmark = _prop(ARCH, Vector3(0, 0, -112), 0, self)
 	_landmark.scale = Vector3.ONE * 1.6
 
@@ -426,6 +441,9 @@ func _build_rain() -> void:
 	_rain.emitting = false
 	add_child(_rain)
 
+func set_glow(on: bool) -> void:
+	_env.glow_enabled = on
+
 func set_shadows(on: bool) -> void:
 	_sun.shadow_enabled = on
 
@@ -437,9 +455,18 @@ func set_rain(on: bool) -> void:
 	for material: ShaderMaterial in _ground:
 		material.set_shader_parameter("roughness", 0.3 if on else 1.0)
 
-# through a portal the sky turns violet
+# through a portal: the hill road at golden hour
 func set_bonus(on: bool) -> void:
 	_bonus = on
+	_hills.visible = on
+	for node in _city + _slices:
+		node.visible = not on
+	_landmark.visible = not on and Rules.ZONES[zone] == "Qila Bazaar"
+	# meadow on the hills, street dirt in town
+	for verge in _verges:
+		(verge.mesh as PlaneMesh).material.set_shader_parameter("albedo", Color(0.42, 0.85, 0.34) if on else Color.WHITE)
+	# the peaks stay clear of the haze
+	_env.fog_depth_begin = 130.0 if on else 70.0
 	_apply_light()
 
 func set_time(seconds: float) -> void:
@@ -456,8 +483,10 @@ func _apply_light() -> void:
 	var top := Color("1f6fd6").lerp(Color("0b1238"), night).lerp(Color("4a4f96"), dusk)
 	var horizon := Color("bfe6ff").lerp(Color("2b3566"), night).lerp(Color("ff9c5c"), dusk)
 	if _bonus:
-		top = Color("3a1466")
-		horizon = Color("ff6fd0")
+		night = 0.0
+		dusk = 0.75
+		top = Color("41639f")
+		horizon = Color("ffb877")
 	_sky.set_shader_parameter("top", top)
 	RenderingServer.global_shader_parameter_set("rim_light", horizon.lerp(Color.BLACK, night * 0.5))
 	_sky.set_shader_parameter("horizon", horizon)
@@ -481,11 +510,11 @@ func _apply_light() -> void:
 # New slices take the new look as they wrap round, so the city changes as you drive into it.
 func set_zone(value: int) -> void:
 	zone = value
-	_landmark.visible = Rules.ZONES[value] == "Qila Bazaar"
+	_landmark.visible = not _bonus and Rules.ZONES[value] == "Qila Bazaar"
 
 func reset() -> void:
 	_light = Vector2.ZERO
-	_bonus = false
+	set_bonus(false)
 	set_rain(false)
 	_travelled = 0.0
 	_was = 0.0
@@ -527,6 +556,7 @@ func scroll(step: float) -> void:
 				_places[kind][i] = at
 				towers.multimesh.set_instance_transform(i, at)
 				towers.multimesh.reset_instance_physics_interpolation(i)
+	_hills.scroll(step)
 	_marks.position.z = fposmod(_travelled, SEGMENT)
 	# jumped back one length: it must not be drawn sliding there
 	if fposmod(_travelled - step, SEGMENT) > _marks.position.z:

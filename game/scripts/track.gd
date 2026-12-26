@@ -5,7 +5,7 @@ const Rules := preload("res://scripts/rules.gd")
 const Look := preload("res://scripts/look.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const SCENES := {
-	"pothole": preload("res://models/pothole.glb"), "cone": preload("res://models/cone.glb"), "barricade": preload("res://models/barricade.glb"),
+	"pothole": preload("res://models/pothole.glb"), "cone": preload("res://models/cone.glb"), "rock": preload("res://models/rock.glb"), "barricade": preload("res://models/barricade.glb"),
 	"taxi": preload("res://models/taxi.glb"), "police": preload("res://models/police.glb"),
 	"vip": preload("res://models/vip.glb"), "truck": preload("res://models/truck.glb"),
 	"coin": preload("res://models/coin.glb"), "magnet": preload("res://models/magnet.glb"),

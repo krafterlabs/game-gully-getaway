@@ -40,16 +40,23 @@ void sky() {
 		// high streaks first, then heaped cloud in front of them
 		float streak = fbm(ground * vec2(0.7, 2.6) + vec2(TIME * 0.004, 5.0));
 		colour = mix(colour, mix(horizon, vec3(1.0), 0.5 * (1.0 - night)), smoothstep(0.5, 0.85, streak) * 0.45 * fade * (1.0 - night * 0.7));
-		vec2 drift = ground * 1.1 + vec2(TIME * 0.01, 0.0);
-		float puff = fbm(drift);
-		cover = smoothstep(1.0 - cloud, 1.0 - cloud + 0.2, puff) * fade;
-		// thinner toward the sun means lit; thicker means a shaded belly
-		float lit_side = clamp((puff - fbm(drift + sunward)) * 5.0 + 0.55, 0.0, 1.0);
-		vec3 shade = mix(horizon, top, 0.35) * mix(0.92, 0.7, night);
-		vec3 bright = mix(vec3(1.12, 1.1, 1.06), glow * 1.2, 0.35) * mix(1.0, 0.4, night);
-		vec3 body = mix(shade, bright, lit_side);
-		body += glow * pow(facing, 10.0) * (1.0 - smoothstep(0.0, 0.5, cover)) * 0.8;
-		colour = mix(colour, body, cover * 0.95);
+		// three slices stacked upwards give the heaps a height: dark flat bases, lit rounded tops
+		for (int slice = 0; slice < 3; slice++) {
+			float up_in = float(slice) / 2.0;
+			vec2 drift = ground * (1.1 - 0.14 * up_in) + vec2(TIME * 0.01, 0.0);
+			float puff = fbm(drift);
+			float edge = 1.0 - cloud + up_in * 0.09;
+			float thick = smoothstep(edge, edge + 0.16, puff) * fade;
+			// thinner toward the sun means lit
+			float lit_side = clamp((puff - fbm(drift + sunward)) * 5.0 + 0.3 + up_in * 0.5, 0.0, 1.0);
+			vec3 shade = mix(horizon, top, 0.35) * mix(0.9, 0.7, night);
+			vec3 bright = mix(vec3(1.14, 1.11, 1.06), glow * 1.25, 0.35) * mix(1.0, 0.4, night);
+			vec3 body = mix(shade, bright, lit_side);
+			// the silver lining round a sun behind cloud
+			body += glow * pow(facing, 10.0) * (1.0 - smoothstep(0.0, 0.5, thick)) * 0.8;
+			colour = mix(colour, body, thick * 0.85);
+			cover = max(cover, thick);
+		}
 	}
 
 	if (night > 0.01) {

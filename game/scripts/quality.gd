@@ -7,9 +7,9 @@ const LOW_FPS := 55.0
 const PATIENCE := 4.0
 # loading and the shader warm-up are slow on every phone
 const SETTLE := 6.0
-# the second step: smaller 3D picture; the third: no shadows
+# the steps: no bloom, then a smaller 3D picture, then no shadows
 const LOW_SCALE := 0.6
-const LAST := 2
+const LAST := 3
 
 var level := 0
 var _world: World
@@ -35,6 +35,8 @@ func _process(delta: float) -> void:
 	# one long stall, like coming back to the app, is not a slow phone
 	if tick(Engine.get_frames_per_second(), minf(delta, 0.25)):
 		if level == 1:
+			_world.set_glow(false)
+		elif level == 2:
 			get_viewport().scaling_3d_scale = LOW_SCALE
 		else:
 			_world.set_shadows(false)

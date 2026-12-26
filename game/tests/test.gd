@@ -91,6 +91,11 @@ func _test_models() -> void:
 # Coins and potholes must show after dark: their own glow, baked into the vertices (look.gd).
 func _test_night_glow() -> void:
 	var Look: GDScript = load("res://scripts/look.gd")
+	var dim := StandardMaterial3D.new()
+	dim.albedo_color = Color(0.8, 0.6, 0.2)
+	dim.emission_enabled = true
+	dim.emission = (dim.albedo_color.srgb_to_linear() * 0.3).linear_to_srgb()
+	check(absf(Look.glow(dim) - 0.3) < 0.02, "a faint glow stays faint")
 	for name: String in ["coin", "pothole"]:
 		var scene: PackedScene = load("res://models/%s.glb" % name)
 		Look.apply(scene)
@@ -964,6 +969,22 @@ func _test_chase(game: Node) -> void:
 	game.start_event("portal")
 	game._on_boost("portal")
 	check(game.event == "bonus" and game.track.obstacles.is_empty() and game.event_left == game.BONUS_SECONDS, "a portal leads to the bonus road")
+	check(game.world._hills.visible, "which is the hill road")
+	var score: int = game.run_score()
+	var coins: int = game.hill_coins
+	game._add_coins(5)
+	check(game.hill_coins == coins + 5 and game.run_score() > score, "where the score counts double")
+	var rng := RandomNumberGenerator.new()
+	var rocks := 0
+	for i in 2000:
+		var row := Rules.make_row(rng, "bonus")
+		rocks += row.values().count("rock")
+		if row.size() >= Rules.LANES:
+			check(false, "the hill road keeps a lane open")
+			break
+	check(rocks > 0, "and it has rocks to dodge")
+	game._end_event()
+	check(not game.world._hills.visible, "then the city comes back")
 	game.play()
 	game.boosts.clear()
 	game.distance = game.CLEAN_METRES

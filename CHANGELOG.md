@@ -6,11 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ### Added
 
+- A hill road behind the portal: peaks, pines, meadow and lake, rocks to dodge and double score.
+- Bloom on lights and two layers of cloud.
 - City levels: reach each level's distance for coins and a harder next one.
 - Some traffic signals and changes lane, and police move towards you.
 
 ### Changed
 
+- A darker interface with new icons, title and type.
+- Windows and lamps glow as faintly as they were modelled, so night keeps its contrast.
 - Nitro shows exhaust flames and wind streaks, widens the view and roars.
 - New models for coins and boosters, and calmer glow at night.
 
