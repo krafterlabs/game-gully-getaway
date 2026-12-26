@@ -120,7 +120,7 @@ def text(words, size, loc, material, facing="back"):
     obj = bpy.data.objects.new("text", curve)
     obj.location = loc
     # "back" faces -Y, the side the camera sees
-    obj.rotation_euler = (math.pi / 2, 0, {"back": 0, "right": math.pi / 2, "left": -math.pi / 2}[facing])
+    obj.rotation_euler = (math.pi / 2, 0, {"back": 0, "front": math.pi, "right": math.pi / 2, "left": -math.pi / 2}[facing])
     bpy.context.collection.objects.link(obj)
     curve.materials.append(material)
     return obj

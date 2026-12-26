@@ -90,6 +90,9 @@ func _test_models() -> void:
 
 # Coins and potholes must show after dark: their own glow, baked into the vertices (look.gd).
 func _test_night_glow() -> void:
+	var World: GDScript = load("res://scripts/world.gd")
+	var bends := range(0, 4000, 10).map(func(d: int) -> float: return World.curve_at(d))
+	check(bends.max() <= World.CURVE and bends.min() >= -World.CURVE and bends.max() > 0.5 * World.CURVE, "the road bends both ways within its limit")
 	var Look: GDScript = load("res://scripts/look.gd")
 	var dim := StandardMaterial3D.new()
 	dim.albedo_color = Color(0.8, 0.6, 0.2)

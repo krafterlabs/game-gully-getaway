@@ -27,7 +27,8 @@ def lamp(c, x, y, z, w, h, lens):
 
 def plate(c, mat, y, z, words, colour="ffd21f", facing="back"):
     kit.panel([(-0.29, y, z - 0.085), (0.29, y, z - 0.085), (0.29, y, z + 0.085), (-0.29, y, z + 0.085)], mat(colour, 0.4))
-    kit.text(words, 0.078, (0, y - 0.016, z), c["black"])
+    out = -0.016 if facing == "back" else 0.016
+    kit.text(words, 0.078, (0, y + out, z), c["black"], *(() if facing == "back" else ("front",)))
 
 
 def person(c, mat, x, y, z, shirt, trousers, cap=None):
@@ -228,6 +229,13 @@ def hatch(mat, colour, number="GG 02 CD 7781", beacon=False, stripe=None, sign=N
     kit.shell([(1.352, 0.58), (1.352, 0.72), (1.3, 0.72), (1.3, 0.58)], 0.55, trim, 0.015)
     for z in (0.62, 0.66):
         kit.tube([(-0.25, 1.36, z), (0.25, 1.36, z)], 0.008, c["chrome"])
+    # the nose: traffic coming the other way is seen from here
+    plate(c, mat, 1.415, 0.46, number, facing="front")
+    for x in (-0.3, 0.16):
+        kit.tube([(x, 0.64, 1.12), (x + 0.3, 0.5, 1.29)], 0.009, trim)
+    for side in (-1, 1):
+        kit.shell([(1.405, 0.4), (1.405, 0.48), (1.37, 0.48), (1.37, 0.4)], 0.14, c["head"], 0.015).location.x = side * 0.58
+        kit.tube([(side * 0.72, 0.6, 1.035), (side * 0.6, 1.2, 0.905)], 0.007, trim)
     # tailgate details
     kit.tube([(-0.22, -1.335, 0.94), (0.22, -1.335, 0.94)], 0.014, c["chrome"])
     plate(c, mat, -1.375, 0.76, number)
@@ -364,6 +372,20 @@ def truck(mat):
     kit.shell([(-1.62, 0.52), (-1.62, 0.64), (-1.5, 0.64), (-1.5, 0.52)], 1.64, c["black"], 0.025)
     kit.shell([(-1.5, 0.5), (-1.5, 0.76), (1.4, 0.76), (1.4, 0.5)], 0.7, c["black"], 0.03)
     plate(c, mat, -1.635, 0.58, "RJ 14 GA 5050")
+    # the face: chrome bumper and grille, wipers, mirrors, sun shade and marker lamps
+    kit.shell([(1.44, 0.56), (1.44, 0.74), (1.53, 0.72), (1.53, 0.58)], 1.66, c["chrome"], 0.03)
+    kit.shell([(1.45, 0.86), (1.45, 1.3), (1.465, 1.3), (1.465, 0.86)], 0.72, c["black"], 0.008)
+    for i in range(5):
+        z = 0.92 + i * 0.085
+        kit.tube([(-0.34, 1.475, z), (0.34, 1.475, z)], 0.014, c["chrome"])
+    for x in (-0.45, 0.12):
+        kit.tube([(x, 1.44, 1.42), (x + 0.3, 1.36, 1.66)], 0.012, c["black"])
+    for x in (-1, 1):
+        kit.tube([(x * 0.79, 1.22, 1.45), (x * 1.02, 1.36, 1.5), (x * 1.02, 1.36, 1.72)], 0.022, c["black"])
+        kit.shell([(1.33, 1.44), (1.33, 1.76), (1.39, 1.76), (1.39, 1.44)], 0.14, c["black"], 0.02).location.x = x * 1.02
+    kit.shell([(1.16, 1.93), (1.14, 2.0), (1.42, 1.9), (1.4, 1.85)], 1.5, yellow, 0.015)
+    for x in (-0.5, 0.0, 0.5):
+        kit.shell([(1.0, 2.0), (1.0, 2.06), (1.08, 2.05), (1.08, 1.99)], 0.12, c["amber"], 0.012).location.x = x
     for x, side in ((-0.76, "l"), (0.76, "r")):
         kit.wheel(f"wheel_r{side}", x, -1.0, 0.42, 0.34, c["tyre"], c["steel"], c["hub"], 8)
         kit.wheel(f"wheel_f{side}", x, 0.98, 0.42, 0.28, c["tyre"], c["steel"], c["hub"], 8)

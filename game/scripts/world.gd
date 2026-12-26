@@ -349,8 +349,10 @@ func _fill(slice: Node3D) -> void:
 	for side in [-1.0, 1.0]:
 		var facing := 0.0 if side < 0 else PI
 		var homes: Array = HOMES[zone]
-		_prop(homes[_rng.randi_range(0, homes.size() - 1)],
+		var home := _prop(homes[_rng.randi_range(0, homes.size() - 1)],
 			Vector3(side * (_rng.randf_range(6.6, 6.9) if narrow else _rng.randf_range(8.8, 9.8)), 0, _rng.randf_range(-0.8, 0.8)), facing, slice)
+		# no two roofs in line
+		home.scale.y = _rng.randf_range(0.85, 1.25)
 		if narrow:
 			continue
 		match (index + (1 if side > 0 else 0)) % 6:
@@ -507,6 +509,10 @@ func _apply_light() -> void:
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("lamp_glow", lerpf(0.35, 1.8, night))
 
+# how far the road swings at this point: a long bend with a shorter one riding on it, never the same twice running
+static func curve_at(travel: float) -> float:
+	return CURVE * (0.65 * sin(travel / 130.0) + 0.35 * sin(travel / 53.0))
+
 # New slices take the new look as they wrap round, so the city changes as you drive into it.
 func set_zone(value: int) -> void:
 	zone = value
@@ -537,14 +543,14 @@ func travel_at(fraction: float) -> float:
 # The engine draws nodes between ticks, but not shader values: the road follows here.
 func _process(_delta: float) -> void:
 	var travel := travel_at(Engine.get_physics_interpolation_fraction())
-	RenderingServer.global_shader_parameter_set("road_curve", CURVE * sin(travel / 130.0))
+	RenderingServer.global_shader_parameter_set("road_curve", curve_at(travel))
 	RenderingServer.global_shader_parameter_set("road_travel", travel)
 	for material: ShaderMaterial in _ground:
 		material.set_shader_parameter("scroll", fposmod(-travel / _ground[material], 1.0))
 
 func scroll(step: float) -> void:
 	_travelled += step
-	var curve := CURVE * sin(_travelled / 130.0)
+	var curve := curve_at(_travelled)
 	var wrapped: Array[Node3D] = []
 	for kind in _far.size():
 		var towers := _far[kind]

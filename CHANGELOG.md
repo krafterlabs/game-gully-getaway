@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 - A darker interface with new icons, title and type.
 - Windows and lamps glow as faintly as they were modelled, so night keeps its contrast.
+- Oncoming cars and lorries have proper fronts, roofs differ in height and the road bends less predictably.
 - Nitro shows exhaust flames and wind streaks, widens the view and roars.
 - New models for coins and boosters, and calmer glow at night.
 
