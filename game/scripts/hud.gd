@@ -1,4 +1,4 @@
-# All on-screen UI, styled after Indian highway signs and truck art. Reports taps as signals.
+# All on-screen UI: dark glass over the road, condensed racing type, one amber accent. Reports taps as signals.
 extends CanvasLayer
 
 signal play_pressed
@@ -19,13 +19,15 @@ const I18n := preload("res://scripts/i18n.gd")
 
 const DISPLAY := preload("res://fonts/display.tres")
 const BODY := preload("res://fonts/body.tres")
-# truck paint: marigold, signal red, leaf green for "go", on warm white and tar
-const INK := Color("1d1f2e")
-const PAPER := Color("fff8ec")
-const MARIGOLD := Color("ffc21c")
-const RED := Color("e0392f")
-const GO := Color("169a47")
-const MUTED := Color("6b6f80")
+# night asphalt, street-lamp amber, tail-light red and signal green
+const INK := Color("0b0d12")
+const PANEL := Color(0.075, 0.086, 0.118, 0.9)
+const RAISED := Color("262b37")
+const PAPER := Color("f2f4f8")
+const AMBER := Color("ffab1a")
+const RED := Color("ff4b3e")
+const GO := Color("22c36b")
+const MUTED := Color("949bac")
 const WIDTH := 620.0
 const LEVELS := 3
 const WEBSITE := "https://harshitbargujar.in"
@@ -85,7 +87,7 @@ func _ready() -> void:
 	_screen.offset_top = 28
 	_screen.offset_bottom = -36
 	_screen.alignment = BoxContainer.ALIGNMENT_CENTER
-	_screen.add_theme_constant_override("separation", 20)
+	_screen.add_theme_constant_override("separation", 14)
 	_root.add_child(_screen)
 	_apply_safe_area()
 
@@ -123,7 +125,7 @@ func _build_run_hud() -> void:
 	_damage_bar.step = 0.0
 	_damage_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_damage_bar.add_theme_stylebox_override("background", _style(Color(INK, 0.8), 8, 0))
-	_damage_bar.add_theme_stylebox_override("fill", _style(MARIGOLD, 8, 0))
+	_damage_bar.add_theme_stylebox_override("fill", _style(AMBER, 8, 0))
 	_damage_bar.hide()
 	_run.add_child(_damage_bar)
 	_build_coach()
@@ -144,7 +146,7 @@ func _build_coach() -> void:
 		card.custom_minimum_size = Vector2(200, 0)
 		var rows := VBoxContainer.new()
 		card.add_child(rows)
-		_picture(rows, move[0], 76, MARIGOLD)
+		_picture(rows, move[0], 76, AMBER)
 		_label(rows, move[1], 28, PAPER)
 	_coach = row
 	_coach.hide()
@@ -217,14 +219,15 @@ func _style(fill: Color, radius: int, margin: int, lip := 0) -> StyleBoxFlat:
 	style.bg_color = fill
 	style.set_corner_radius_all(radius)
 	style.set_content_margin_all(margin)
-	# the darker lower edge is what says "press me"
-	style.border_color = fill.darkened(0.3)
+	# a coloured edge marks the thing to press
+	style.border_color = fill.lightened(0.35)
 	style.border_width_bottom = lip
-	style.content_margin_bottom = margin + lip
 	return style
 
 func _panel(parent: Node, fill: Color, radius: int, margin: int) -> PanelContainer:
-	var style := _style(fill, radius, margin)
+	var style := _style(fill, mini(radius, 12), margin)
+	style.set_border_width_all(1)
+	style.border_color = Color(1, 1, 1, 0.1)
 	style.shadow_color = Color(0, 0, 0, 0.25)
 	style.shadow_size = 14
 	style.shadow_offset = Vector2(0, 8)
@@ -248,8 +251,8 @@ func _label(parent: Node, text: String, size: int, color: Color, font: Font = DI
 # Text that sits straight on the 3D scene.
 func _outlined(parent: Node, text: String, size: int, color: Color) -> Label:
 	var label := _label(parent, text, size, color)
-	label.add_theme_color_override("font_outline_color", INK)
-	label.add_theme_constant_override("outline_size", maxi(10, size / 4))
+	label.add_theme_color_override("font_outline_color", Color(INK, 0.85))
+	label.add_theme_constant_override("outline_size", maxi(6, size / 8))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
 	label.add_theme_constant_override("shadow_offset_y", 6)
 	return label
@@ -273,11 +276,11 @@ func _picture(parent: Node, icon: String, size: int, tint := Color.WHITE) -> Tex
 
 # An icon and a number in a dark pill. Returns the number.
 func _chip(parent: Node, icon: String, text: String) -> Label:
-	var pill := _panel(parent, Color(INK, 0.8), 40, 10)
+	var pill := _panel(parent, PANEL, 8, 10)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	pill.add_child(row)
-	_picture(row, icon, 44, Color.WHITE if icon == "coin" else MARIGOLD)
+	_picture(row, icon, 44, Color.WHITE if icon == "coin" else AMBER)
 	var label := _label(row, text, 34, PAPER)
 	label.custom_minimum_size = Vector2(56, 0)
 	return label
@@ -289,9 +292,11 @@ func _button(text: String, action: Callable, parent: Node, fill := PAPER, icon :
 	button.custom_minimum_size = Vector2(height, height)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
+	if fill == PAPER:
+		fill = RAISED
 	button.add_theme_font_override("font", DISPLAY)
 	button.add_theme_font_size_override("font_size", size)
-	var ink := PAPER if fill in [GO, RED, INK] else INK
+	var ink := PAPER if fill in [RED, INK, RAISED] else INK
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color",
 			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_disabled_color"]:
 		button.add_theme_color_override(state, Color(ink, 0.5) if "disabled" in state else ink)
@@ -308,12 +313,12 @@ func _button(text: String, action: Callable, parent: Node, fill := PAPER, icon :
 			var font := button.get_theme_font("font")
 			var words := font.get_string_size(tr(button.text), HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
 			var x := (button.size.x + mark + 16 - words) / 2 - mark - 16
-			button.draw_texture_rect(ICONS[icon], Rect2(x, (button.size.y - 8 - mark) / 2, mark, mark), false,
+			button.draw_texture_rect(ICONS[icon], Rect2(x, (button.size.y - mark) / 2, mark, mark), false,
 				Color(ink, 0.5) if button.disabled else ink))
-	var radius := mini(34, height / 3)
+	var radius := 8
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var colour := fill.lerp(Color("9a9ca6"), 0.55) if state == "disabled" else (fill.darkened(0.1) if state == "pressed" else fill)
-		var style := _style(colour, radius, 14, 3 if state == "pressed" else 10)
+		var colour := fill.lerp(Color("3a404e"), 0.7) if state == "disabled" else (fill.darkened(0.2) if state == "pressed" else fill)
+		var style := _style(colour, radius, 14, 0 if state == "pressed" else 3)
 		style.content_margin_left += button.get_meta("mark", 0)
 		button.add_theme_stylebox_override(state, style)
 	var focus := _style(Color.TRANSPARENT, radius, 14)
@@ -373,18 +378,18 @@ func _clear(dim: bool) -> void:
 
 # A sheet of paper over the scene: title, optional close, then its rows.
 func _sheet(title: String, closable := true) -> VBoxContainer:
-	var panel := _panel(_screen, PAPER, 40, 28)
+	var panel := _panel(_screen, PANEL, 12, 28)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 18)
 	panel.add_child(rows)
 	var head := _row(rows)
-	var name := _label(head, title, 52, INK)
+	var name := _label(head, title, 52, PAPER)
 	# a long title in another language wraps, so it cannot widen the sheet
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if closable:
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_icon_button("close", "Back", func() -> void: back_pressed.emit(), head, Color("e7e2d6"), 84)
+		_icon_button("close", "Back", func() -> void: back_pressed.emit(), head, RAISED, 72)
 	return rows
 
 # --- screens ---
@@ -404,42 +409,39 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	# above the name, so it does not hide the vehicle
 	var city: Array = vehicle["city"]
 	if updater:
-		updater.place(_button(updater.label(), updater.tap, _screen, MARIGOLD, "", 30, 72))
+		updater.place(_button(updater.label(), updater.tap, _screen, AMBER, "", 30, 72))
 
-	# the name, painted like the back of a truck
 	var logo := VBoxContainer.new()
-	logo.add_theme_constant_override("separation", -46)
+	logo.add_theme_constant_override("separation", -38)
 	_screen.add_child(logo)
-	for line: Array in [["Gully", 96, PAPER], ["Getaway", 118, MARIGOLD]]:
+	for line: Array in [["GULLY", 88, PAPER], ["GETAWAY", 120, AMBER]]:
 		var word := _outlined(logo, line[0], line[1], line[2])
 		word.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		word.add_theme_constant_override("outline_size", 30)
-		word.add_theme_color_override("font_shadow_color", RED)
-		word.add_theme_constant_override("shadow_offset_y", 12)
-		word.add_theme_constant_override("shadow_outline_size", 30)
+		word.add_theme_constant_override("outline_size", 12)
+		word.add_theme_color_override("font_outline_color", Color(INK, 0.75))
 	var goal := _outlined(_screen, tr("City level %d: drive %d m") % city, 32, PAPER)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_spacer(_screen)
 
 	var picker := _row(_screen, 14)
 	_icon_button("left", "Previous vehicle", func() -> void: vehicle_pressed.emit(-1), picker)
-	var card := _panel(picker, PAPER, 32, 18)
+	var card := _panel(picker, PANEL, 12, 18)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var about := VBoxContainer.new()
 	about.add_theme_constant_override("separation", 4)
 	card.add_child(about)
-	_label(about, vehicle["name"], 46, INK)
+	_label(about, vehicle["name"], 46, PAPER)
 	if vehicle["owned"]:
 		_note(about, "+ " + tr(vehicle["perk"]), 24, GO)
 		_note(about, "− " + tr(vehicle["minus"]), 24, RED)
 		_bars(about, vehicle["bars"])
 		_mastery(about, vehicle)
-		_button("Upgrades", _page("upgrade"), about, MARIGOLD, "up", 30, 72).name = "Upgrades"
+		_button("Upgrades", _page("upgrade"), about, RAISED, "up", 30, 72).name = "Upgrades"
 	else:
 		var needs: Dictionary = vehicle["needs"]
 		for need: Array in [["Distance %d / %d m", vehicle["driven"], needs["metres"]],
 				["Missions %d / %d", vehicle["done"], needs["missions"]], ["Coins %d / %d", coins, needs["coins"]]]:
-			_note(about, tr(need[0]) % [mini(need[1], need[2]), need[2]], 24, GO if need[1] >= need[2] else INK)
+			_note(about, tr(need[0]) % [mini(need[1], need[2]), need[2]], 24, GO if need[1] >= need[2] else PAPER)
 			_bar(about, float(need[1]) / need[2])
 	_icon_button("right", "Next vehicle", func() -> void: vehicle_pressed.emit(1), picker)
 
@@ -447,7 +449,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 		_button("Play", func() -> void: play_pressed.emit(), _screen, GO, "play", 62, 140)
 	else:
 		var needs: Dictionary = vehicle["needs"]
-		var price := _button(tr("Unlock: %d coins") % needs["coins"], func() -> void: unlock_pressed.emit(), _screen, MARIGOLD, "lock", 44, 140)
+		var price := _button(tr("Unlock: %d coins") % needs["coins"], func() -> void: unlock_pressed.emit(), _screen, AMBER, "lock", 44, 140)
 		price.disabled = coins < needs["coins"] or vehicle["driven"] < needs["metres"] or vehicle["done"] < needs["missions"]
 
 func _bars(parent: Node, bars: Array) -> void:
@@ -466,12 +468,12 @@ func _bars(parent: Node, bars: Array) -> void:
 # Level dots and a bar toward the next upgrade.
 func _mastery(parent: Node, vehicle: Dictionary) -> void:
 	var dots := _row(parent, 8)
-	_label(dots, tr("Level %d") % (vehicle["level"] + 1), 24, INK, BODY)
+	_label(dots, tr("Level %d") % (vehicle["level"] + 1), 24, PAPER, BODY)
 	for i in LEVELS:
 		var dot := Panel.new()
-		dot.custom_minimum_size = Vector2(18, 18)
+		dot.custom_minimum_size = Vector2(34, 8)
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dot.add_theme_stylebox_override("panel", _style(GO if i < vehicle["level"] else Color("d9d3c4"), 9, 0))
+		dot.add_theme_stylebox_override("panel", _style(GO if i < vehicle["level"] else RAISED, 9, 0))
 		dots.add_child(dot)
 	if vehicle["next"]:
 		var from: int = [0, 1500, 5000][vehicle["level"]]
@@ -486,7 +488,7 @@ func _bar(parent: Node, part: float) -> void:
 	bar.max_value = 1.0
 	bar.step = 0.0
 	bar.value = clampf(part, 0.0, 1.0)
-	bar.add_theme_stylebox_override("background", _style(Color("d9d3c4"), 7, 0))
+	bar.add_theme_stylebox_override("background", _style(RAISED, 7, 0))
 	bar.add_theme_stylebox_override("fill", _style(GO, 7, 0))
 	parent.add_child(bar)
 
@@ -494,7 +496,7 @@ func _bar(parent: Node, part: float) -> void:
 func show_upgrades(xp: int, vehicle: String, levels: int, rows: Array) -> void:
 	_clear(true)
 	var sheet := _sheet("Upgrades")
-	_label(sheet, vehicle, 40, INK)
+	_label(sheet, vehicle, 40, PAPER)
 	_label(sheet, tr("%d XP") % xp, 48, GO).name = "Xp"
 	_note(sheet, "Each level adds x0.1 to your score", 24)
 	for entry: Dictionary in rows:
@@ -502,18 +504,18 @@ func show_upgrades(xp: int, vehicle: String, levels: int, rows: Array) -> void:
 		var about := VBoxContainer.new()
 		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(about)
-		_note(about, entry["name"], 30, INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_note(about, entry["name"], 30, PAPER).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var dots := HBoxContainer.new()
 		dots.add_theme_constant_override("separation", 8)
 		about.add_child(dots)
 		for i in levels:
 			var dot := Panel.new()
 			dot.custom_minimum_size = Vector2(36, 18)
-			dot.add_theme_stylebox_override("panel", _style(GO if i < entry["level"] else Color("d9d3c4"), 9, 0))
+			dot.add_theme_stylebox_override("panel", _style(GO if i < entry["level"] else RAISED, 9, 0))
 			dots.add_child(dot)
 		var perk: String = entry["perk"]
 		var words := tr("%d XP") % entry["price"] if entry["price"] else "Max"
-		var buy := _button(words, func() -> void: upgrade_pressed.emit(perk), row, MARIGOLD, "", 30, 84)
+		var buy := _button(words, func() -> void: upgrade_pressed.emit(perk), row, AMBER, "", 30, 84)
 		buy.name = "Buy_" + perk
 		buy.disabled = not entry["price"] or xp < entry["price"]
 		buy.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -525,8 +527,8 @@ func _page(name: String) -> Callable:
 # A settings line: icon, words, then the control at the far end.
 func _line(parent: Node, icon: String, text: String) -> HBoxContainer:
 	var row := _row(parent)
-	_picture(row, icon, 46, INK)
-	var label := _label(row, text, 36, INK)
+	_picture(row, icon, 46, PAPER)
+	var label := _label(row, text, 36, PAPER)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
@@ -540,7 +542,7 @@ func _switch(parent: Node, name: String, spoken: String) -> void:
 	button.name = name
 	var on: bool = switches[name]
 	for state in ["normal", "hover", "pressed", "focus"]:
-		button.add_theme_stylebox_override(state, _style(GO if on else Color("b9b4a6"), 38, 0))
+		button.add_theme_stylebox_override(state, _style(GO if on else RAISED, 38, 0))
 	button.draw.connect(func() -> void:
 		button.draw_circle(Vector2(button.size.x - 38 if on else 38.0, button.size.y / 2), 30, Color.WHITE))
 	button.pressed.connect(func() -> void:
@@ -556,12 +558,12 @@ func show_settings(locale: String, build: String) -> void:
 		_switch(_line(rows, entry[0], entry[1]), entry[0], entry[1])
 	_note(rows, "Game", 24)
 	var language := _button(I18n.NAMES.get(locale, "English"), func() -> void: language_pressed.emit(),
-		_line(rows, "globe", "Language"), MARIGOLD, "", 32, 76)
+		_line(rows, "globe", "Language"), AMBER, "", 32, 76)
 	language.size_flags_horizontal = Control.SIZE_SHRINK_END
 	language.custom_minimum_size.x = 220
-	_button("How to play", _page("help"), rows, Color("e7e2d6"), "flag", 32, 84)
-	_button("Terms and privacy", _page("legal"), rows, Color("e7e2d6"), "page", 32, 84)
-	var site := _button(WEBSITE.trim_prefix("https://"), func() -> void: OS.shell_open(WEBSITE), rows, Color("e7e2d6"), "", 30, 72)
+	_button("How to play", _page("help"), rows, RAISED, "flag", 32, 84)
+	_button("Terms and privacy", _page("legal"), rows, RAISED, "page", 32, 84)
+	var site := _button(WEBSITE.trim_prefix("https://"), func() -> void: OS.shell_open(WEBSITE), rows, RAISED, "", 30, 72)
 	site.name = "Website"
 	site.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_note(rows, tr("Version %s") % build + "\nHarshit Bargujar • Krafter Labs", 22)
@@ -573,8 +575,8 @@ func show_help() -> void:
 			["flag", "At a rail crossing, take the open lane"],
 			["flag", "At a red light, be in the green lane"], ["flag", "Potholes and hits damage you. A full bar or a big vehicle ends the run"]]:
 		var row := _row(rows)
-		_picture(row, move[0], 56, INK)
-		var words := _note(row, move[1], 28, INK)
+		_picture(row, move[0], 56, PAPER)
+		var words := _note(row, move[1], 28, PAPER)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
@@ -585,7 +587,7 @@ func show_legal() -> void:
 	scroll.custom_minimum_size = Vector2(0, 860)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rows.add_child(scroll)
-	var text := _label(scroll, FileAccess.get_file_as_string("res://legal.txt"), 25, INK, BODY)
+	var text := _label(scroll, FileAccess.get_file_as_string("res://legal.txt"), 25, PAPER, BODY)
 	text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -594,25 +596,25 @@ func show_legal() -> void:
 
 func show_crash(score: int, distance: int, tenths: int, best: int, coins: int, xp: int, rank: int, caught := false, upgrade := "", revive_cost := 0) -> void:
 	_clear(true)
-	var card := _panel(_screen, PAPER, 40, 28)
+	var card := _panel(_screen, PANEL, 12, 28)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 6)
 	card.add_child(rows)
 	_label(_panel(rows, RED, 24, 10), "Busted!" if caught else "Dhadaam!", 56, PAPER)
 	_note(rows, "Score", 30)
-	_label(rows, str(score), 110, INK)
-	_label(rows, tr("%d m") % distance + "   x%.1f" % (tenths / 10.0), 40, INK)
+	_label(rows, str(score), 110, PAPER)
+	_label(rows, tr("%d m") % distance + "   x%.1f" % (tenths / 10.0), 40, PAPER)
 	_note(rows, tr("New best run!") if rank == 0 else (tr("Number %d on your board") % (rank + 1) if rank > 0 else tr("Best %d") % best), 30)
 	var won := _row(rows)
 	_picture(won, "coin", 48)
-	_label(won, "+%d" % coins, 44, INK)
+	_label(won, "+%d" % coins, 44, PAPER)
 	_label(won, "   +" + tr("%d XP") % xp, 44, GO)
 	if upgrade:
 		_note(rows, tr("Level up: %s") % tr(upgrade), 30, GO)
 	var again := _button("Play again", func() -> void: play_pressed.emit(), _screen, GO, "retry", 52, 130)
 	var more: Button
 	if revive_cost:
-		more = _button(tr("Continue: %d coins") % revive_cost, func() -> void: revive_pressed.emit(), _screen, MARIGOLD, "play")
+		more = _button(tr("Continue: %d coins") % revive_cost, func() -> void: revive_pressed.emit(), _screen, AMBER, "play")
 		more.disabled = true
 	var home := _button("Home", func() -> void: home_pressed.emit(), _screen, PAPER, "home")
 	# nothing can be tapped while it cannot be seen
@@ -633,11 +635,11 @@ func show_pause(missions: Array = []) -> void:
 	var rows := _sheet("Paused", false)
 	_button("Keep driving", func() -> void: resume_pressed.emit(), rows, GO, "play", 48, 130)
 	for mission: Array in missions:
-		_note(rows, mission[0], 26, INK)
+		_note(rows, mission[0], 26, PAPER)
 		_bar(rows, mission[1])
 	for entry: Array in [["music", "Music"], ["sound", "Sound"]]:
 		_switch(_line(rows, entry[0], entry[1]), entry[0], entry[1])
-	_button("Home", func() -> void: home_pressed.emit(), rows, Color("e7e2d6"), "home")
+	_button("Home", func() -> void: home_pressed.emit(), rows, RAISED, "home")
 
 func show_board(scores: RefCounted, highlight: int, vehicle := "") -> void:
 	_clear(true)
@@ -645,22 +647,22 @@ func show_board(scores: RefCounted, highlight: int, vehicle := "") -> void:
 	# one button steps through everyone, then each vehicle that has a run
 	var keys: Array = [""] + scores.boards.keys().filter(func(k: String) -> bool: return k != "")
 	var next: String = keys[(keys.find(vehicle) + 1) % keys.size()]
-	_button(vehicle if vehicle else "All vehicles", func() -> void: show_board(scores, highlight, next), rows, MARIGOLD, "sides", 28, 72)
+	_button(vehicle if vehicle else "All vehicles", func() -> void: show_board(scores, highlight, next), rows, AMBER, "sides", 28, 72)
 	var board: Array = scores.top(vehicle)
 	if board.is_empty():
 		_note(rows, "No runs yet. Drive one!", 32)
 	for i in board.size():
 		var mine: bool = vehicle == "" and i == highlight
-		var plate := _panel(rows, MARIGOLD if mine else Color("f0ebde"), 18, 8)
+		var plate := _panel(rows, AMBER if mine else RAISED, 18, 8)
 		var row := _row(plate)
-		_label(row, "%d" % (i + 1), 32, INK).custom_minimum_size.x = 54
-		var points := _label(row, str(board[i]["score"]), 34, INK)
+		_label(row, "%d" % (i + 1), 32, PAPER).custom_minimum_size.x = 54
+		var points := _label(row, str(board[i]["score"]), 34, PAPER)
 		points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		points.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_label(row, tr("%d m") % board[i]["distance"], 24, INK, BODY)
+		_label(row, tr("%d m") % board[i]["distance"], 24, PAPER, BODY)
 		_picture(row, "coin", 30)
-		_label(row, str(board[i]["coins"]), 26, INK, BODY).custom_minimum_size.x = 64
-		_label(row, board[i]["date"], 22, INK, BODY)
+		_label(row, str(board[i]["coins"]), 26, PAPER, BODY).custom_minimum_size.x = 64
+		_label(row, board[i]["date"], 22, PAPER, BODY)
 
 func show_run() -> void:
 	# everything over the road lets swipes through, except the pause button
