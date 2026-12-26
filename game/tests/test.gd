@@ -314,6 +314,15 @@ func _test_progression() -> void:
 # Help is complete, and no screen is wider than its column in any language.
 func _test_screens(game: Node) -> void:
 	game.go_home()
+	game.play()
+	game.next_event = 1e9
+	game._on_boost("nitro")
+	game._physics_process(0.05)
+	check(game.effects.boosting(), "nitro shows flames and wind")
+	game.boosts.clear()
+	game._physics_process(0.05)
+	check(not game.effects.boosting(), "and they stop with it")
+	game.go_home()
 	game.city_level = 1
 	game.play()
 	game.next_event = 1e9
