@@ -87,7 +87,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Headlights, tail lights, street lamps, windows and signs switch on at dusk, off at dawn
 - [x] Fake light beams and glowing surfaces, not real lights, to hold frame rate
 - [x] Events follow the clock: VIP convoy by day, festival at dusk, police and barricade checkpoints at night
-- [ ] School traffic by day and more trucks at night
+- [x] School traffic by day and more trucks at night
 - [x] Night stays readable: obstacles keep a lit edge
 - [x] Pause and continue keep the time of day
 - [ ] Done when: screenshots at four times of day; frame rate holds on the test phone

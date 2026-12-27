@@ -18,6 +18,9 @@ func _initialize() -> void:
 	_test_traffic()
 	_test_traffic(1.0)
 	_test_traffic(1.0, 1.0)
+	_test_traffic(1.0, 1.0, "day")
+	_test_traffic(1.0, 1.0, "night")
+	_test_hours()
 	_test_progression()
 	_test_quality()
 	_test_update()
@@ -187,7 +190,7 @@ func _test_levels() -> void:
 	check(Progression.level_goal(1) == 500 and Progression.level_goal(3) > Progression.level_goal(2), "each level asks for more distance")
 	check(Progression.level_hard(1) == 0.0 and Progression.level_hard(6) > 0.0 and Progression.level_hard(99) == 1.0, "and gets harder")
 
-func _test_traffic(hard := 0.0, swerve := 0.0) -> void:
+func _test_traffic(hard := 0.0, swerve := 0.0, hour := "") -> void:
 	var track: Node3D = load("res://scripts/track.gd").new()
 	root.add_child(track)
 	track.rng.seed = 3
@@ -201,7 +204,7 @@ func _test_traffic(hard := 0.0, swerve := 0.0) -> void:
 		var speed := Rules.speed_at(travelled, hard)
 		travelled += speed * 0.05
 		if travelled + track.SPAWN_AHEAD >= next:
-			track.spawn_row(travelled - next, "", "", hard)
+			track.spawn_row(travelled - next, "", "", hard, hour)
 			next += Rules.row_gap(speed, 1.0, hard)
 		track.advance(0.05, speed, far, false)
 		var blocked := {}
@@ -218,6 +221,27 @@ func _test_traffic(hard := 0.0, swerve := 0.0) -> void:
 	check(oncoming > 0, "some traffic comes the other way")
 	check((changed > 0) == (swerve > 0.0), "lane changers change lane")
 	track.queue_free()
+
+# School traffic by day, more trucks at night, and every row keeps a lane open.
+func _test_hours() -> void:
+	var rng := RandomNumberGenerator.new()
+	var seen := {}
+	for hour: String in ["day", "dusk", "night", "dawn"]:
+		rng.seed = 4
+		seen[hour] = {"truck": 0, "schoolbus": 0}
+		for i in 4000:
+			var row := Rules.make_row(rng, "", "", 1.0, hour)
+			if row.size() >= Rules.LANES:
+				check(false, "no open lane at %s: %s" % [hour, row])
+				break
+			for kind: String in row.values():
+				if kind in seen[hour]:
+					seen[hour][kind] += 1
+	check(seen["day"]["schoolbus"] > 0, "school buses by day")
+	for hour: String in ["dusk", "night", "dawn"]:
+		check(seen[hour]["schoolbus"] == 0, "no school buses at " + hour)
+	check(seen["night"]["truck"] > seen["day"]["truck"] * 1.5, "more trucks at night")
+	check(Rules.wear("schoolbus", 3) == Rules.FULL and "schoolbus" in Rules.TRAFFIC, "a school bus drives and cannot be rammed")
 
 func _test_rules() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -609,12 +633,28 @@ func _test_game() -> void:
 	game._unhandled_input(second)
 	check(game.lane == lane, "a second finger does not steer")
 	_test_pothole(game)
+	_test_traffic_clock(game)
 	_test_signals(game)
 	_test_damage(game)
 	await _test_screens(game)
 	_test_garage(game)
 	for file in ["user://save.cfg.bak", "user://save.cfg.tmp", "user://save.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+
+# The run asks for the traffic of the hour it is in.
+func _test_traffic_clock(game: Node) -> void:
+	for moment: Array in [[0.0, true], [Rules.DAY + Rules.DUSK, false]]:
+		game.go_home()
+		game.play()
+		game.next_event = 1e9
+		game.day_clock = moment[0]
+		game.track.rng.seed = 2
+		var buses := 0
+		for i in 1200:
+			game.safe_left = 1.0
+			game._physics_process(1.0 / 60.0)
+			buses += game.track.obstacles.filter(func(n: Node3D) -> bool: return n.get_meta("kind") == "schoolbus").size()
+		check((buses > 0) == moment[1], "school buses on the road at %d s: %s" % [moment[0], moment[1]])
 
 func _fresh_run(game: Node) -> void:
 	game.go_home()

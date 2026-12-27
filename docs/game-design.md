@@ -21,6 +21,8 @@ You are running from a police car through Neel Bay, Qila Bazaar and a basti. All
 
 Only vehicles move. The basti has more potholes and less traffic. The left and middle lanes drive your way; the right lane comes at you. A row blocks one lane, sometimes two, and arrives together whatever each lane's pace, so a lane is always open (`rules.gd`).
 
+In the city, school buses join the traffic by day and more trucks drive at night. Neither can be rammed. The basti keeps its own mix.
+
 ## A run
 
 Twelve stages of 70 s, then round again (`stages.gd`). Each after the first opens with 6 s of coins; an event starts 20 s in and lasts 11 s (the bonus road 15 s). Police checkpoints and barricade checkpoints fall at night, the VIP convoy by day.

@@ -14,6 +14,7 @@ const SCENES := {
 	"signal": preload("res://models/signal.glb"), "car": preload("res://models/car.glb"),
 	"rickshaw": preload("res://models/rickshaw.glb"), "erickshaw": preload("res://models/erickshaw.glb"),
 	"bike": preload("res://models/bike.glb"), "carrier": preload("res://models/carrier.glb"),
+	"schoolbus": preload("res://models/schoolbus.glb"),
 	"gate": preload("res://models/gate.glb"), "wagon": preload("res://models/wagon.glb"),
 }
 const KERB_X := 4.7
@@ -232,12 +233,12 @@ func _beyond(lane: int, least: float) -> float:
 			least = maxf(least, away + Rules.SPEED_CAP * Rules.MIN_REACT)
 	return least
 
-func spawn_row(z: float, event: String, district := "", hard := 0.0) -> Dictionary:
+func spawn_row(z: float, event: String, district := "", hard := 0.0, hour := "") -> Dictionary:
 	# nothing new beyond a shut crossing: it would drive through the gates
 	if signals_ahead.any(func(n: Node3D) -> bool: return n.get_meta("kind") == "crossing" and n.position.z < 0.0):
 		return {}
 	rows += 1
-	var row := Rules.make_row(rng, event, district, hard)
+	var row := Rules.make_row(rng, event, district, hard, hour)
 	row.erase(_wanted_lane())
 	if event == "diversion":
 		# the closed lane is coned off; one of the other two stays open

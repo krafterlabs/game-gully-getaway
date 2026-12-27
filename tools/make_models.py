@@ -383,7 +383,7 @@ def arch():
 
 
 # name -> AO texture size: things seen close up get more pixels
-AO_SIZE = {"slab_tower": 256, "round_tower": 256, "stepped_tower": 256, "rickshaw": 1024, "erickshaw": 1024, "car": 1024, "bike": 1024, "truck": 1024, "carrier": 1024, "taxi": 1024, "police": 1024, "vip": 1024, "coin": 128, "pothole": 256}
+AO_SIZE = {"slab_tower": 256, "round_tower": 256, "stepped_tower": 256, "rickshaw": 1024, "erickshaw": 1024, "car": 1024, "bike": 1024, "truck": 1024, "carrier": 1024, "schoolbus": 1024, "taxi": 1024, "police": 1024, "vip": 1024, "coin": 128, "pothole": 256}
 
 
 def export(name, build):
@@ -404,7 +404,7 @@ for _name, *_args in (("building_a", 3.6, 2.4, 3, "e8a15c", "fff1d6", "d9402f", 
                       ("building_e", 3.4, 2.4, 4, "4f9d8f", "fff4dc", "e76f51", 7, "बुक डिपो"),
                       ("building_f", 3.2, 2.2, 2, "c4744f", "f7e1b5", "2a9d8f", 8, "JUICE CORNER")):
     MODELS[_name] = functools.partial(scenery_models.building, mat, *_args)
-for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "carrier"):
+for _name in ("erickshaw", "car", "bike", "truck", "taxi", "police", "vip", "carrier", "schoolbus"):
     MODELS[_name] = functools.partial(getattr(vehicle_models, _name), mat)
 
 MODELS.update({
