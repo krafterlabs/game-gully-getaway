@@ -4,7 +4,7 @@
   "2": "make_media.py",
   "3": "steps",
   "4": "pr.yml",
-  "5": "Releasing",
+  "5": "Changelog",
   "6": "NNNN. Short title",
   "7": "modelkit.py",
   "8": "updates",
@@ -28,5 +28,18 @@
   "26": "scenery_models.py",
   "27": "steps",
   "28": "10-changelog.sh",
-  "29": "steps"
+  "29": "steps",
+  "30": "Roadmap and to-dos",
+  "31": "Game design",
+  "32": "Releasing",
+  "33": "Architecture",
+  "34": "Gully Getaway",
+  "35": "Gully Getaway",
+  "36": "0002. Godot 4.8 with generated assets",
+  "37": "0003. Trimmed Android engine",
+  "38": "0004. In-app update",
+  "39": "Development strategy",
+  "40": "Security",
+  "41": "repository-settings.md",
+  "42": "TODO.md"
 }
