@@ -28,6 +28,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
+        # no cache: a tampered one must not reach the published APK
+        with:
+          cache: "false"
       - name: Test
         run: |
           godot --headless --path game --import
