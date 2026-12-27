@@ -25,14 +25,24 @@ In the city, school buses join the traffic by day and more trucks drive at night
 
 ## A run
 
-Twelve stages of 70 s, then round again (`stages.gd`). Each after the first opens with 6 s of coins; an event starts 20 s in and lasts 11 s (the bonus road 15 s). Police checkpoints and barricade checkpoints fall at night, the VIP convoy by day.
+Twelve stages of 70 s, then round again (`stages.gd`). Each has a district, a traffic mix added to the district's own, and a new element. Each after the first opens with 6 s of coins; an event starts 20 s in and lasts 11 s (the bonus road 30 s). Police checkpoints and barricade checkpoints fall at night, the VIP convoy by day. A tunnel leads into the next district.
 
-| Stages | Events |
-| --- | --- |
-| 1–3 | none, festival, police |
-| 4–6 | red light, monsoon, barricade checkpoint |
-| 7–9 | VIP convoy, road work, portal to a 15 s bonus road |
-| 10–12 | coin festival, rail crossing, police |
+| Stage | District | Extra traffic | New |
+| --- | --- | --- | --- |
+| 1 | Neel Bay | none | the road itself |
+| 2 | Qila Bazaar | taxis | festival |
+| 3 | Basti | bikes | police |
+| 4 | Neel Bay | cars | red light |
+| 5 | Qila Bazaar | rickshaws, e-rickshaws | monsoon |
+| 6 | Basti | e-rickshaws | barricade checkpoint |
+| 7 | Neel Bay | cars, taxis | VIP convoy |
+| 8 | Qila Bazaar | trucks | road work |
+| 9 | Basti | rickshaws, bikes | portal to the bonus road |
+| 10 | Neel Bay | bikes, taxis | coin festival |
+| 11 | Qila Bazaar | trucks, cars | rail crossing |
+| 12 | Basti | rickshaws | fog |
+
+**Checkpoint.** The furthest stage reached is saved. Home and the crash screen offer to start there. Such a run starts at that stage's speed, hour, district and difficulty, with distance, coins and multiplier from zero: skipped stages earn nothing.
 
 - A day lasts 210 s (day 80, dusk 30, night 70, dawn 30): lamps, windows and headlights follow it.
 - At a rail crossing, gates and a goods train shut two lanes: steer into the open one at the edge. A shut gate ends the run; a shield or nitro knocks it aside.
@@ -51,7 +61,7 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each after the first open
 
 ## Score
 
-(metres + 10 x coins) x multiplier. The multiplier starts at 1.0, gains 0.1 for each perk level on the vehicle and for each stage after the first, and stops at 3.0. Coins are this run's, after fines. The score shows during the run and on the end screen, and ranks the leaderboard. Runs saved before there was a score count at x1.0.
+(metres + 10 x coins) x multiplier. The multiplier starts at 1.0, gains 0.1 for each perk level on the vehicle and for each stage driven after the first, and stops at 3.0. Coins are this run's, after fines. The score shows during the run and on the end screen, and ranks the leaderboard. Runs saved before there was a score count at x1.0.
 
 ## Coins and boosters
 

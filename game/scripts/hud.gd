@@ -2,6 +2,7 @@
 extends CanvasLayer
 
 signal play_pressed
+signal checkpoint_pressed
 signal home_pressed
 signal resume_pressed
 signal pause_pressed
@@ -175,7 +176,7 @@ func set_timers(boosts: Dictionary, event: String, part: float) -> void:
 	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop",
 		"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
 		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint",
-		"portal": "Hill road portal: double score!", "bonus": "Hill road! Double score", "crossing": "Train! Take the open lane"}
+		"portal": "Hill road portal: double score!", "bonus": "Hill road! Double score", "crossing": "Train! Take the open lane", "fog": "Fog!"}
 	var running := {}
 	for kind: String in boosts:
 		_full[kind] = maxf(_full.get(kind, 0.0), boosts[kind])
@@ -446,11 +447,25 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_icon_button("right", "Next vehicle", func() -> void: vehicle_pressed.emit(1), picker)
 
 	if vehicle["owned"]:
-		_button("Play", func() -> void: play_pressed.emit(), _screen, GO, "play", 62, 140)
+		# beside Play, so a short screen does not lose it off the bottom
+		var start := _row(_screen)
+		_button("Play", func() -> void: play_pressed.emit(), start, GO, "play", 62, 140)
+		var resume := _checkpoint_button(start, tr("Stage %d") % vehicle["checkpoint"], vehicle["checkpoint"])
+		if resume:
+			resume.accessibility_name = tr("Start at stage %d") % vehicle["checkpoint"]
+			resume.size_flags_horizontal = Control.SIZE_SHRINK_END
+			resume.custom_minimum_size = Vector2(210, 140)
 	else:
 		var needs: Dictionary = vehicle["needs"]
 		var price := _button(tr("Unlock: %d coins") % needs["coins"], func() -> void: unlock_pressed.emit(), _screen, AMBER, "lock", 44, 140)
 		price.disabled = coins < needs["coins"] or vehicle["driven"] < needs["metres"] or vehicle["done"] < needs["missions"]
+
+func _checkpoint_button(parent: Node, words: String, stage: int) -> Button:
+	if stage < 2:
+		return null
+	var button := _button(words, func() -> void: checkpoint_pressed.emit(), parent, RAISED, "flag", 32, 84)
+	button.name = "Checkpoint"
+	return button
 
 func _bars(parent: Node, bars: Array) -> void:
 	var grid := GridContainer.new()
@@ -594,7 +609,7 @@ func show_legal() -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.mouse_filter = Control.MOUSE_FILTER_PASS
 
-func show_crash(score: int, distance: int, tenths: int, best: int, coins: int, xp: int, rank: int, caught := false, upgrade := "", revive_cost := 0) -> void:
+func show_crash(score: int, distance: int, tenths: int, best: int, coins: int, xp: int, rank: int, caught := false, upgrade := "", revive_cost := 0, checkpoint := 1) -> void:
 	_clear(true)
 	var card := _panel(_screen, PANEL, 12, 28)
 	var rows := VBoxContainer.new()
@@ -616,10 +631,13 @@ func show_crash(score: int, distance: int, tenths: int, best: int, coins: int, x
 	if revive_cost:
 		more = _button(tr("Continue: %d coins") % revive_cost, func() -> void: revive_pressed.emit(), _screen, AMBER, "play")
 		more.disabled = true
+	var resume := _checkpoint_button(_screen, tr("Start at stage %d") % checkpoint, checkpoint)
 	var home := _button("Home", func() -> void: home_pressed.emit(), _screen, PAPER, "home")
 	# nothing can be tapped while it cannot be seen
 	again.disabled = true
 	home.disabled = true
+	if resume:
+		resume.disabled = true
 	_screen.modulate.a = 0.0
 	# the wreck gets a moment before the panel covers it
 	var fade := again.create_tween()
@@ -628,6 +646,8 @@ func show_crash(score: int, distance: int, tenths: int, best: int, coins: int, x
 		again.disabled = false
 		if more:
 			more.disabled = false
+		if resume:
+			resume.disabled = false
 		home.disabled = false)
 
 func show_pause(missions: Array = []) -> void:

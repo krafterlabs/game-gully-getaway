@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_traffic(1.0, 1.0, "day")
 	_test_traffic(1.0, 1.0, "night")
 	_test_hours()
+	_test_stages()
 	_test_progression()
 	_test_quality()
 	_test_update()
@@ -222,6 +223,35 @@ func _test_traffic(hard := 0.0, swerve := 0.0, hour := "") -> void:
 	check((changed > 0) == (swerve > 0.0), "lane changers change lane")
 	track.queue_free()
 
+# Each stage names its district, traffic mix and new element.
+func _test_stages() -> void:
+	var Stages: GDScript = load("res://scripts/stages.gd")
+	var events := {}
+	var mixes := {}
+	for stage in range(1, Stages.TABLE.size() + 1):
+		var district: String = Stages.district(stage)
+		check(district in Rules.ZONES and district != Stages.district(stage + 1), "stage %d has a district of its own" % stage)
+		events[Stages.event(stage)] = true
+		mixes[str(Stages.mix(stage))] = true
+	check(events.size() == Stages.TABLE.size(), "every stage brings something not seen before")
+	check(mixes.size() == Stages.TABLE.size(), "every stage has its own traffic mix")
+	check(Rules.STAGE_SECONDS <= 90.0, "something new at least every 90 seconds")
+	var rng := RandomNumberGenerator.new()
+	var bikes := [0, 0]
+	for with_mix: int in [0, 1]:
+		rng.seed = 6
+		for i in 3000:
+			var row := Rules.make_row(rng, "", "", 0.0, "", ["bike", "bike"] if with_mix else [])
+			bikes[with_mix] += row.values().count("bike")
+			if row.size() >= Rules.LANES:
+				check(false, "a mixed row leaves a lane open")
+				break
+	check(bikes[1] > bikes[0] * 1.5, "a stage's mix shows in its rows")
+	check(Rules.checkpoint_metres(1) == 0.0 and Rules.speed_at(Rules.checkpoint_metres(9)) == Rules.MAX_SPEED, "a resumed stage is driven at its speed")
+	var scores: RefCounted = load("res://scripts/scores.gd").new()
+	scores.add(1000, 0, "d", "Auto", 5, 0, 4)
+	check(scores.top()[0]["score"] == 1000 and scores.top()[0]["stage"] == 5, "skipped stages add no multiplier")
+
 # School traffic by day, more trucks at night, and every row keeps a lane open.
 func _test_hours() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -255,7 +285,6 @@ func _test_rules() -> void:
 	check(Rules.speed_at(1e9) == Rules.MAX_SPEED, "speed is capped")
 	check(Rules.hits("pothole", 0.0) and not Rules.hits("pothole", 1.0), "pothole can be hopped")
 	check(Rules.hits("truck", 1.5) and not Rules.hits("barricade", 1.5) and Rules.hits("barricade", 0.0), "a barricade can be hopped, a truck cannot")
-	check(Rules.zone_at(0) == 0 and Rules.zone_at(Rules.ZONE_LENGTH) == 1, "zones change with distance")
 	check(Rules.multiplier(0) == 1 and Rules.multiplier(10) == 3 and Rules.multiplier(999) == 5, "combo is capped")
 	check(Rules.deck_height(0.0) == 0.0 and Rules.deck_height(Rules.RAMP_LENGTH) == Rules.DECK_HEIGHT, "the ramp climbs to the deck")
 	var chase: RefCounted = load("res://scripts/chase.gd").new()
@@ -634,6 +663,7 @@ func _test_game() -> void:
 	check(game.lane == lane, "a second finger does not steer")
 	_test_pothole(game)
 	_test_traffic_clock(game)
+	_test_checkpoint(game)
 	_test_signals(game)
 	_test_damage(game)
 	await _test_screens(game)
@@ -655,6 +685,54 @@ func _test_traffic_clock(game: Node) -> void:
 			game._physics_process(1.0 / 60.0)
 			buses += game.track.obstacles.filter(func(n: Node3D) -> bool: return n.get_meta("kind") == "schoolbus").size()
 		check((buses > 0) == moment[1], "school buses on the road at %d s: %s" % [moment[0], moment[1]])
+
+# A run resumes from the last stage reached.
+func _test_checkpoint(game: Node) -> void:
+	var Stages: GDScript = load("res://scripts/stages.gd")
+	game.checkpoint = 1
+	game.go_home()
+	check(game.hud.find_child("Checkpoint", true, false) == null, "no checkpoint to offer at first")
+	_fresh_run(game)
+	for stage in [2, 3]:
+		game.day_clock = (stage - 1) * Rules.STAGE_SECONDS
+		game._update_event(0.02)
+	check(game.checkpoint == 3, "reaching a stage is its checkpoint")
+	var saved: Node = load("res://scripts/main.gd").new()
+	saved._load()
+	check(saved.checkpoint == 3, "kept through a restart, even mid run")
+	saved.free()
+	game.distance = 100.0
+	game.crash()
+	check(game.hud.find_child("Checkpoint", true, false) != null, "the crash screen offers it")
+	game.go_home()
+	var resume: Button = game.hud.find_child("Checkpoint", true, false)
+	check(resume != null, "and so does home")
+	if not resume:
+		return
+	resume.pressed.emit()
+	check(game.state == game.State.RUNNING and game.stage == 3 and game.day_clock == 2 * Rules.STAGE_SECONDS and game.distance == 0.0, "the run starts at that stage")
+	check(game.world.zone == Rules.ZONES.find(Stages.district(3)), "in its district")
+	check(game.next_event == game.day_clock + Stages.EVENT_AT and game.tenths() == 10, "with its event due and no free multiplier")
+	game._physics_process(0.05)
+	check(game.distance > Rules.START_SPEED * 0.05 * 1.5, "at road speed")
+	game.day_clock = 3 * Rules.STAGE_SECONDS
+	game._update_event(0.02)
+	check(game.tenths() == 11, "stages driven still raise it")
+	game.distance += game.world.TUNNEL_AHEAD + 1.0
+	game._update_zone()
+	check(game.world.zone == Rules.ZONES.find(Stages.district(4)), "the next district comes through the tunnel")
+	game.go_home()
+	game.play()
+	check(game.stage == 1 and game.day_clock == 0.0 and game.world.zone == 0, "Play still starts at stage 1")
+	game.next_event = 1e9
+	game._update_event(0.02)
+	check(game.checkpoint == 4, "an early crash keeps the checkpoint")
+	var clear: float = game.world._env.fog_depth_end
+	game.start_event("fog")
+	check(game.world._env.fog_depth_end < clear and game.world._env.fog_depth_end > Rules.SPEED_CAP * Rules.MIN_REACT * 2, "fog hides the distance, not what is near")
+	game._end_event()
+	check(game.world._env.fog_depth_end == clear, "and lifts")
+	game.go_home()
 
 func _fresh_run(game: Node) -> void:
 	game.go_home()
@@ -815,7 +893,8 @@ func _test_warm_up(game: Node, warmed: Dictionary) -> void:
 	game._damage(50)
 	game._on_coin()
 	game.crash()
-	game.world.set_tunnel(Rules.ZONE_LENGTH)
+	game.world.open_tunnel(0.0)
+	game.world.set_tunnel(0.0)
 	for zone in Rules.ZONES.size():
 		game.world.set_zone(zone)
 		for i in 40:
@@ -907,7 +986,7 @@ func _test_chase(game: Node) -> void:
 	check(smooth, "light never jumps")
 	var Stages: GDScript = load("res://scripts/stages.gd")
 	for name: String in Rules.EVENTS:
-		check(name == "bonus" or name in Stages.TABLE, name + " has a stage")
+		check(name == "bonus" or range(1, Stages.TABLE.size() + 1).any(func(n: int) -> bool: return Stages.event(n) == name), name + " has a stage")
 	var clock_fits := true
 	for stage in range(1, 25):
 		var hour: String = Rules.time_of_day((stage - 1) * Rules.STAGE_SECONDS + Stages.EVENT_AT)

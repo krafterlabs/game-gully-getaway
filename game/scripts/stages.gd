@@ -7,15 +7,30 @@ const Rules := preload("res://scripts/rules.gd")
 const CALM_SECONDS := 6.0
 # how far into its stage the event begins
 const EVENT_AT := 20.0
-const TABLE: Array[String] = [
-	"", "festival", "police",
-	"signal", "monsoon", "checkpoint",
-	"vip", "diversion", "portal",
-	"coins", "crossing", "police",
+# stage -> district, traffic added to it, and its new element: the event no earlier stage had
+const TABLE: Array[Array] = [
+	["Neel Bay", [], ""],
+	["Qila Bazaar", ["taxi", "taxi"], "festival"],
+	["Basti", ["bike", "bike"], "police"],
+	["Neel Bay", ["car", "car"], "signal"],
+	["Qila Bazaar", ["rickshaw", "erickshaw"], "monsoon"],
+	["Basti", ["erickshaw", "erickshaw"], "checkpoint"],
+	["Neel Bay", ["car", "taxi"], "vip"],
+	["Qila Bazaar", ["truck", "truck"], "diversion"],
+	["Basti", ["rickshaw", "bike"], "portal"],
+	["Neel Bay", ["bike", "taxi"], "coins"],
+	["Qila Bazaar", ["truck", "car"], "crossing"],
+	["Basti", ["rickshaw", "rickshaw"], "fog"],
 ]
 
+static func district(stage: int) -> String:
+	return TABLE[(stage - 1) % TABLE.size()][0]
+
+static func mix(stage: int) -> Array:
+	return TABLE[(stage - 1) % TABLE.size()][1]
+
 static func event(stage: int) -> String:
-	return TABLE[(stage - 1) % TABLE.size()]
+	return TABLE[(stage - 1) % TABLE.size()][2]
 
 static func is_calm(seconds: float) -> bool:
 	return seconds >= Rules.STAGE_SECONDS and fposmod(seconds, Rules.STAGE_SECONDS) < CALM_SECONDS
