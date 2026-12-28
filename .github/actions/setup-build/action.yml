@@ -1,5 +1,9 @@
 name: setup-build
 description: Java, Godot, its Android templates, the trimmed engine and the Gradle cache, shared by ci and release.
+inputs:
+  cache:
+    description: Set to "false" to build everything from scratch.
+    default: "true"
 runs:
   using: composite
   steps:
@@ -7,7 +11,8 @@ runs:
       with:
         distribution: temurin
         java-version: "17"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.local/bin/godot
@@ -18,7 +23,8 @@ runs:
     - run: sh scripts/setup-godot.sh
       shell: bash
     # compiling the engine takes long, so keep it until its script changes
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/engine
         key: engine-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
