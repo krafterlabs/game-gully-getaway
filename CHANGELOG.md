@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-28
+
+**Uninstall the old version first.** Each release is still signed with a new temporary key, so it will not install over an older version, and uninstalling loses your scores. This is a test build: it has not been tried on a phone.
+
 ### Fixed
 
 - Rocks from the hill road no longer stay on the city street after it ends.
