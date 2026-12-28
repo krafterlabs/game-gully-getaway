@@ -25,7 +25,7 @@ In the city, school buses join the traffic by day and more trucks drive at night
 
 ## A run
 
-Twelve stages of 70 s, then round again (`stages.gd`). Each has a district, a traffic mix added to the district's own, and a new element. Each after the first opens with 6 s of coins; an event starts 20 s in and lasts 11 s (the bonus road 30 s). Police checkpoints and barricade checkpoints fall at night, the VIP convoy by day. A tunnel leads into the next district.
+Twelve stages of 70 s, then round again (`stages.gd`). Each has a district, a traffic mix added to the district's own, and a new element. Each after the first opens with 6 s of coins; an event starts 20 s in and lasts 11 s (the hill road 30 s). Police checkpoints and barricade checkpoints fall at night, the VIP convoy by day. A tunnel leads into the next district.
 
 | Stage | District | Extra traffic | New |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each has a district, a tr
 | 6 | Basti | e-rickshaws | barricade checkpoint |
 | 7 | Neel Bay | cars, taxis | VIP convoy |
 | 8 | Qila Bazaar | trucks | road work |
-| 9 | Basti | rickshaws, bikes | portal to the bonus road |
+| 9 | Basti | rickshaws, bikes | portal to the hill road |
 | 10 | Neel Bay | bikes, taxis | coin festival |
 | 11 | Qila Bazaar | trucks, cars | rail crossing |
 | 12 | Basti | rickshaws | fog |
@@ -48,13 +48,12 @@ Twelve stages of 70 s, then round again (`stages.gd`). Each has a district, a tr
 - At a rail crossing, gates and a goods train shut two lanes: steer into the open one at the edge. A shut gate ends the run; a shield or nitro knocks it aside.
 - At a red light, the green lane pays 10 coins; any other costs 20, from this run only. With no coins to take, the police close in.
 - Rain makes every vehicle skid more.
-- The portal is a ring in one lane: drive through it for the bonus road, which has coins and no traffic.
+- The portal is a ring in one lane: drive through it for the hill road, 30 s with no traffic. Rocks and potholes to dodge; distance and coins count twice in the score.
 - 700 m without a knock earns a shield.
 - Indicators blink on a lane change. The horn sounds by itself at a vehicle ahead in your lane, at most every 4 s.
 - Coins and pothole rims glow at night.
 - One continue per run, for 100 coins. It carries on from where you crashed.
 - Three missions: metres, coins and close shaves. Each pays 50 coins and 50 XP, then asks for more. The pause screen shows them.
-- Portal: leads to the hill road for 30 s. Rocks and potholes, and distance and coins count twice in the score.
 - City levels: drive the level's distance in one run (500 m, then 250 m more each level) for 100 coins and a harder next level.
 - Some vehicles going your way signal and change lane while still far off, only into clear road. Police move towards your lane. More of them as it gets harder.
 - Stages get harder up to stage 9: top speed rises from 24 to 26 m/s, two blocked lanes from 35% to 65% of rows, blockades from 10% to 25%, and the time between rows drops from 1.1 s to 0.9 s, never below the floor below. A lane is always open and there are always 0.9 s to react.
@@ -89,6 +88,7 @@ Home, vehicle card, upgrades, leaderboard (top 10, overall and per vehicle), set
 | Cone | slower for a moment |
 | Pothole | 25 damage, a splash and slower for a moment; it stays in the road. A shield does not cover it; nitro flies over it |
 | Barricade | 40 damage and slower. All but the car can jump it |
+| Rock (hill road) | 40 damage and slower; jump it |
 | Any vehicle or shut gate | the run ends |
 
 Damage is a bar over the vehicle, full at the vehicle's capacity: auto and bike 100, e-rickshaw 125, car 150, plus 10 per Toughness level (`progression.gd`). Ramming a **smaller** vehicle adds 50: bike, then auto and e-rickshaw, then car, then truck. A vehicle your size or bigger ends the run at once. A full bar stops you and you are busted. Damage drains after 6 s without a hit, and each coin repairs 2. From half full the vehicle smokes. Whenever a knock slows you, the police show behind for a moment without catching you.

@@ -60,8 +60,6 @@ const RAM_WEAR := 50
 const FULL := 100
 # traffic by size; anything not listed cannot be rammed
 const SIZE := {"bike": 1, "rickshaw": 2, "erickshaw": 2, "car": 3, "taxi": 3, "police": 3, "vip": 3, "truck": 4, "schoolbus": 4}
-const SOFT: Array[String] = ["cone", "pothole"]
-const BREAKABLE: Array[String] = ["barricade"]
 const RAMP_LENGTH := 4.0
 const DECK_HEIGHT := 1.6
 # how far below the deck a vehicle may be and still be carried up rather than crash

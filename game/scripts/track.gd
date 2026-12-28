@@ -83,6 +83,11 @@ func _remove(node: Node3D, list: Array[Node3D]) -> void:
 	list.erase(node)
 	node.queue_free()
 
+func drop(kind: String) -> void:
+	for node in obstacles.duplicate():
+		if node.get_meta("kind") == kind:
+			_remove(node, obstacles)
+
 func start_event(event: String) -> void:
 	if event == "diversion":
 		closed_lane = 0 if rng.randf() < 0.5 else 2

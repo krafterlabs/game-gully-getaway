@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 
 ## [Unreleased]
 
+### Fixed
+
+- Rocks from the hill road no longer stay on the city street after it ends.
+
 ### Added
 
 - School buses by day and more trucks at night.
