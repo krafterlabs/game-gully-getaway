@@ -44,6 +44,7 @@ const OBSTACLES := {
 	"police": {"half": 1.4, "top": 9.0},
 	"vip": {"half": 1.4, "top": 9.0},
 	"truck": {"half": 1.6, "top": 9.0},
+	"schoolbus": {"half": 1.6, "top": 9.0},
 	"car": {"half": 1.4, "top": 9.0},
 	"rickshaw": {"half": 1.3, "top": 9.0},
 	"erickshaw": {"half": 1.3, "top": 9.0},
@@ -57,7 +58,7 @@ const WEAR := {"cone": 0, "pothole": 25, "barricade": 40, "rock": 40}
 const RAM_WEAR := 50
 const FULL := 100
 # traffic by size; anything not listed cannot be rammed
-const SIZE := {"bike": 1, "rickshaw": 2, "erickshaw": 2, "car": 3, "taxi": 3, "police": 3, "vip": 3, "truck": 4}
+const SIZE := {"bike": 1, "rickshaw": 2, "erickshaw": 2, "car": 3, "taxi": 3, "police": 3, "vip": 3, "truck": 4, "schoolbus": 4}
 const SOFT: Array[String] = ["cone", "pothole"]
 const BREAKABLE: Array[String] = ["barricade"]
 const RAMP_LENGTH := 4.0
@@ -66,7 +67,7 @@ const DECK_HEIGHT := 1.6
 const DECK_REACH := 1.0
 const CARRIER_CHANCE := 0.1
 # anything with wheels: it drives
-const TRAFFIC: Array[String] = ["taxi", "car", "rickshaw", "erickshaw", "bike", "truck", "police"]
+const TRAFFIC: Array[String] = ["taxi", "car", "rickshaw", "erickshaw", "bike", "truck", "schoolbus", "police"]
 # how often a vehicle going your way signals and changes lane, early and at the hardest
 const SWERVE_CHANCE := 0.1
 const HARD_SWERVE_CHANCE := 0.45
@@ -84,6 +85,8 @@ const HARD_TWO_BLOCKED_CHANCE := 0.65
 const COMMON: Array[String] = ["pothole", "pothole", "pothole", "barricade", "truck", "taxi", "car", "rickshaw", "erickshaw", "bike"]
 # In the basti the road is broken and traffic is thin: mostly potholes, small vehicles, rarely two lanes at once.
 const BASTI: Array[String] = ["pothole", "pothole", "pothole", "pothole", "pothole", "pothole", "barricade", "rickshaw", "erickshaw", "bike"]
+# added to the city's traffic at these hours
+const HOUR_TRAFFIC := {"day": ["schoolbus", "schoolbus"], "night": ["truck", "truck", "truck"]}
 
 # What hitting `kind` does to a vehicle of this size: its wear, or FULL when the run ends at once.
 static func wear(kind: String, size: int) -> int:
@@ -122,7 +125,7 @@ static func zone_at(distance: float) -> int:
 	return int(distance / ZONE_LENGTH) % ZONES.size()
 
 # One row: lane -> obstacle kind. At least one lane is always left empty.
-static func make_row(rng: RandomNumberGenerator, event := "", district := "", hard := 0.0) -> Dictionary:
+static func make_row(rng: RandomNumberGenerator, event := "", district := "", hard := 0.0, hour := "") -> Dictionary:
 	var rough := district == "Basti"
 	if event in ["coins", "festival"]:
 		return {}
@@ -145,7 +148,7 @@ static func make_row(rng: RandomNumberGenerator, event := "", district := "", ha
 	if event != "checkpoint" and rng.randf() >= (two / 3.0 if rough else two):
 		others.remove_at(rng.randi_range(0, others.size() - 1))
 	for lane: int in others:
-		var pool: Array[String] = BASTI if rough else COMMON
+		var pool: Array = BASTI if rough else COMMON + HOUR_TRAFFIC.get(hour, [])
 		var kind: String = pool[rng.randi_range(0, pool.size() - 1)]
 		if event == "monsoon" and rng.randf() < 0.7:
 			kind = "pothole"
