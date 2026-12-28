@@ -699,7 +699,7 @@ func _physics_process(delta: float) -> void:
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
 		# the district the row will be met in
 		var coins_only := Stages.is_calm(day_clock)
-		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)], hard)
+		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)], hard, Rules.time_of_day(day_clock))
 		track.next_row += Rules.row_gap(Rules.speed_at(distance, hard), _stats()["pace"], hard)
 		if "carrier" in row.values():
 			track.next_row += Rules.CARRIER_GAP

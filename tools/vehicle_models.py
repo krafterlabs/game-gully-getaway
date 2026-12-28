@@ -391,6 +391,34 @@ def truck(mat):
         kit.wheel(f"wheel_f{side}", x, 0.98, 0.42, 0.28, c["tyre"], c["steel"], c["hub"], 8)
 
 
+def schoolbus(mat):
+    c = palette(mat)
+    paint = mat("f5b301", 0.2, 0.3, kind="paint")
+    trim, glass = c["black"], mat("1d3040", 0.03, 0.85)
+    kit.shell([(-1.55, 0.45), (-1.55, 1.98), (-1.4, 2.1), (0.95, 2.1), (1.12, 1.95), (1.18, 1.3),
+               (1.55, 1.15), (1.55, 0.45)], 1.7, paint, 0.09)
+    # windows down both sides, a rear door and the windscreen
+    for side in (-1, 1):
+        x = side * 0.853
+        for i in range(4):
+            y = -1.35 + i * 0.58
+            kit.panel([(x, y, 1.3), (x, y + 0.45, 1.3), (x, y + 0.45, 1.78), (x, y, 1.78)], glass, 0.012)
+        kit.shell([(-1.5, 1.06), (-1.5, 1.16), (1.45, 1.06), (1.45, 0.96)], 0.012, trim, 0.003).location.x = x
+        kit.shell([(-1.58, 0.72), (-1.58, 0.94), (-1.52, 0.94), (-1.52, 0.72)], 0.18, c["tail"], 0.02).location.x = side * 0.66
+        kit.shell([(1.57, 0.72), (1.57, 0.9), (1.52, 0.9), (1.52, 0.72)], 0.24, c["head"], 0.02).location.x = side * 0.56
+    kit.panel([(-0.36, -1.565, 1.25), (0.36, -1.565, 1.25), (0.36, -1.565, 1.78), (-0.36, -1.565, 1.78)], glass, 0.014)
+    kit.panel([(-0.72, 1.185, 1.34), (0.72, 1.185, 1.34), (0.72, 1.13, 1.88), (-0.72, 1.13, 1.88)], glass, 0.03)
+    kit.text("SCHOOL BUS", 0.17, (0, -1.575, 1.94), trim)
+    kit.text("SCHOOL BUS", 0.17, (0, 1.16, 1.99), trim, facing="front")
+    kit.shell([(-1.6, 0.38), (-1.6, 0.56), (-1.45, 0.56), (-1.45, 0.38)], 1.74, trim, 0.04)
+    kit.shell([(1.6, 0.38), (1.6, 0.56), (1.45, 0.56), (1.45, 0.38)], 1.74, trim, 0.04)
+    plate(c, mat, -1.575, 0.78, "GG 03 SB 1010")
+    plate(c, mat, 1.565, 0.62, "GG 03 SB 1010", facing="front")
+    for x, side in ((-0.8, "l"), (0.8, "r")):
+        kit.wheel(f"wheel_r{side}", x, -0.95, 0.38, 0.26, c["tyre"], c["steel"], c["hub"], 8)
+        kit.wheel(f"wheel_f{side}", x, 0.98, 0.38, 0.26, c["tyre"], c["steel"], c["hub"], 8)
+
+
 def carrier(mat):
     """A car carrier with its ramp down toward the player. Ramp and deck match Rules.RAMP_LENGTH and DECK_HEIGHT."""
     c = palette(mat)
