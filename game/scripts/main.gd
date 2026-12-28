@@ -22,9 +22,6 @@ const BONUS_EVERY := 500.0
 const BONUS_COINS := 20
 const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
-const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Hill road portal: double score!", "bonus": "Hill road! Double score",
-	"crossing": "Train! Take the open lane", "fog": "Fog!"}
 const EVENT_SECONDS := 11.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED }
@@ -911,6 +908,7 @@ func _end_event() -> void:
 		audio.stop("rain")
 	elif event == "bonus":
 		world.set_bonus(false)
+		track.drop("rock")
 	elif event == "fog":
 		world.set_fog(false)
 	event = ""
@@ -926,7 +924,7 @@ func start_event(name: String) -> void:
 	event = name
 	event_left = _event_seconds()
 	track.start_event(name)
-	hud.toast(EVENT_NAMES[name])
+	hud.toast(Hud.EVENT_NAMES[name])
 	audio.play("bell")
 	if name == "bonus":
 		world.set_bonus(true)
@@ -972,7 +970,7 @@ func _on_boost(kind: String) -> void:
 	if kind == "nitro":
 		audio.play("nitro")
 		_shake_left = 0.5
-	hud.toast({"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}[kind])
+	hud.toast(Hud.BOOST_NAMES[kind])
 
 func _on_signal() -> void:
 	var obeyed := lane == track.green_lane

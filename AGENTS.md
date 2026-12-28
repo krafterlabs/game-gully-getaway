@@ -19,7 +19,7 @@ Written once in `.claude/rules/`, with a pointer of the same name in `.cursor/ru
 
 ## Before you finish
 
-Run `sh scripts/ci.sh`.
+Run `sh scripts/test.sh` (needs Godot; after changing assets or switching branches, `godot --headless --path game --import` first) and `sh scripts/ci.sh`.
 
 ## Code map
 

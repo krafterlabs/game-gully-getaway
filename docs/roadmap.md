@@ -76,7 +76,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 - [x] Fine for jumping a red light, from run coins only; with no coins, the police come closer. A shut crossing gate ends the run instead
 - [x] Three missions at a time that every vehicle can finish
 - [x] Tunnels between districts
-- [x] Portals to a 15 s bonus road
+- [x] Portals to a 30 s hill road
 - [x] Events: rain, convoy, checkpoint, road work, festival; never two at once
 - [ ] Done when: the stage table shows something new at least every 90 s, and a tester reaches 10 minutes within five tries
 
@@ -125,7 +125,7 @@ Found by a second agent's review of the code. Each needs a test that fails first
 | --- | --- | --- |
 | Auto | near misses pay double | slowest to reach top speed |
 | E-rickshaw | power-ups last longer | slow |
-| Car | starts shielded, smashes one barricade | cannot jump barricades |
+| Car | fast, starts shielded | cannot jump barricades |
 | Bike | narrow, +1 per coin | skids |
 
 ## Not doing

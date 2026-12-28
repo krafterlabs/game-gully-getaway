@@ -44,7 +44,7 @@ The game sets the speed; you only steer and jump. At a red light, be in the gree
 
 **Score:** metres plus 10 a coin, times a multiplier that grows with perks and stages.
 
-**A long run:** twelve stages with festivals, police checkpoints, rain and a portal to a bonus road, while day turns to night. Three missions, one continue, and a leaderboard per vehicle.
+**A long run:** twelve stages with festivals, police checkpoints, rain and a portal to the hill road, while day turns to night. Three missions, one continue, and a leaderboard per vehicle.
 
 ## Why it is built this way
 

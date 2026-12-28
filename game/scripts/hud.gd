@@ -16,6 +16,7 @@ signal page_pressed(page: String)
 signal back_pressed
 signal switch_pressed(name: String)
 
+const Vehicles := preload("res://scripts/vehicles.gd")
 const I18n := preload("res://scripts/i18n.gd")
 
 const DISPLAY := preload("res://fonts/display.tres")
@@ -31,6 +32,10 @@ const GO := Color("22c36b")
 const MUTED := Color("949bac")
 const WIDTH := 620.0
 const LEVELS := 3
+const BOOST_NAMES := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop"}
+const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
+	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Hill road portal: double score!", "bonus": "Hill road! Double score",
+	"crossing": "Train! Take the open lane", "fog": "Fog!"}
 const WEBSITE := "https://harshitbargujar.in"
 const ICONS := {
 	"gear": preload("res://art/icons/gear.svg"), "trophy": preload("res://art/icons/trophy.svg"),
@@ -173,18 +178,14 @@ func toast(text: String) -> void:
 
 # What is running and how long it has left: one bar each, draining. part is the event's share still to go.
 func set_timers(boosts: Dictionary, event: String, part: float) -> void:
-	var names := {"magnet": "Magnet", "shield": "Shield", "nitro": "Nitro", "double": "Double coins", "autohop": "Auto hop",
-		"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
-		"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint",
-		"portal": "Hill road portal: double score!", "bonus": "Hill road! Double score", "crossing": "Train! Take the open lane", "fog": "Fog!"}
 	var running := {}
 	for kind: String in boosts:
 		_full[kind] = maxf(_full.get(kind, 0.0), boosts[kind])
 		# a shield that lasts until it is hit stays full and shows no seconds
 		var lasting: bool = boosts[kind] > 999.0
-		running[kind] = [tr(names[kind]) + ("" if lasting else "  %d" % ceili(boosts[kind])), 1.0 if lasting else boosts[kind] / _full[kind]]
+		running[kind] = [tr(BOOST_NAMES[kind]) + ("" if lasting else "  %d" % ceili(boosts[kind])), 1.0 if lasting else boosts[kind] / _full[kind]]
 	if event:
-		running[event] = [tr(names[event]), part]
+		running[event] = [tr(EVENT_NAMES[event]), part]
 	for kind: String in _full.keys():
 		if not boosts.has(kind):
 			_full.erase(kind)
@@ -408,7 +409,6 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 	_icon_button("gear", "Settings", _page("settings"), top).name = "Gear"
 
 	# above the name, so it does not hide the vehicle
-	var city: Array = vehicle["city"]
 	if updater:
 		updater.place(_button(updater.label(), updater.tap, _screen, AMBER, "", 30, 72))
 
@@ -420,7 +420,7 @@ func show_home(best: int, coins: int, vehicle: Dictionary) -> void:
 		word.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		word.add_theme_constant_override("outline_size", 12)
 		word.add_theme_color_override("font_outline_color", Color(INK, 0.75))
-	var goal := _outlined(_screen, tr("City level %d: drive %d m") % city, 32, PAPER)
+	var goal := _outlined(_screen, tr("City level %d: drive %d m") % vehicle["city"], 32, PAPER)
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_spacer(_screen)
 
@@ -491,7 +491,7 @@ func _mastery(parent: Node, vehicle: Dictionary) -> void:
 		dot.add_theme_stylebox_override("panel", _style(GO if i < vehicle["level"] else RAISED, 9, 0))
 		dots.add_child(dot)
 	if vehicle["next"]:
-		var from: int = [0, 1500, 5000][vehicle["level"]]
+		var from: int = Vehicles.LEVEL_AT[vehicle["level"] - 1] if vehicle["level"] else 0
 		_bar(parent, float(vehicle["metres"] - from) / (vehicle["next"] - from))
 		_note(parent, tr(vehicle["gain"]) + " " + (tr("in %d m") % (vehicle["next"] - vehicle["metres"])).replace(" m", "\u00a0m"), 22)
 

@@ -1105,8 +1105,10 @@ func _test_chase(game: Node) -> void:
 			check(false, "the hill road keeps a lane open")
 			break
 	check(rocks > 0, "and it has rocks to dodge")
+	game.track._place("rock", Vector3(0, 0, -30), game.track.obstacles)
 	game._end_event()
 	check(not game.world._hills.visible, "then the city comes back")
+	check(not game.track.obstacles.any(func(n: Node3D) -> bool: return n.get_meta("kind") == "rock"), "and no hill rock follows")
 	game.play()
 	game.boosts.clear()
 	game.distance = game.CLEAN_METRES

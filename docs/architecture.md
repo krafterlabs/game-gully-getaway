@@ -38,7 +38,7 @@ See [game design](game-design.md) for the chase and vehicle rules.
 - At load `main.gd` draws one of every material behind a cover, so no shader compiles mid-run. A new world material goes into `warm_up` in `world.gd` or `track.gd`; a test checks it.
 - Target: 60 fps, capped, with vsync. Not measured on a phone yet.
 - Frame budget: under 200 draw calls and 300k triangles on `tests/bench.gd` (189 and 254k on 2026-12-25; checked by hand, not by CI). Scenery casts no shadows, repeated boxes are one mesh, far towers are instanced, models have LODs.
-- `quality.gd` watches the frame rate. After 4 s under 55 fps it lowers the 3D scale to 0.6; after 4 s more it turns shadows off. It never steps back up.
+- `quality.gd` watches the frame rate. Each 4 s under 55 fps takes one more step: bloom off, then 3D scale 0.6, then shadows off. It never steps back up.
 - Rendering is Godot's Compatibility renderer: 3D at 0.75 of the screen resolution with 2x multisampling, 2D screens at full resolution. It has no TAA or FXAA.
 - `tools/make_logo.py` renders the logo hero into `tools/art_src/`; `tools/make_media.py` composes the icons and splash from it.
 - `tools/make_models.py` builds every model in Blender (`modelkit.py` helpers, `vehicle_models.py`, `scenery_models.py`) and path-traces its ambient occlusion into `game/models/ao/`.
