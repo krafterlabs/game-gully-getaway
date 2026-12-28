@@ -17,7 +17,7 @@ Most of it arrived in 0.3.0 ([#8](https://github.com/krafterlabs/game-gully-geta
 - [x] **D3. Protect master.** The `protect-master` ruleset is active. The admin bypass still lets the owner, or a session using the owner's account, merge.
 - [x] **D4. Delete release `v0.2.0`** and its tag.
 - [ ] **D5. Test phone.** Name the low-end phone that frame rate is judged on.
-- [ ] **D6. Survival.** Agree to one continue per run (paid in coins) and stage checkpoints. See step 3. The continue is built; checkpoints are not.
+- [x] **D6. Survival.** One continue per run (paid in coins) and stage checkpoints. See step 3.
 
 ## Left open
 
@@ -67,10 +67,10 @@ Found by a second agent's review of the code. Each needs a test that fails first
 ## Step 3. A 15-minute run
 
 - [x] Stage table: 12 stages of 70 s and their events
-- [ ] Each stage also names its district, traffic mix and new element (districts change by distance)
+- [x] Each stage also names its district, traffic mix and new element
 - [x] A calm stretch with coins after each stage
 - [x] One continue per run (D6)
-- [ ] Checkpoint at each stage
+- [x] Checkpoint at each stage
 - [x] Shields earned by clean driving
 - [x] Crossings: zebra and rail gate, warned early, passed by steering
 - [x] Fine for jumping a red light, from run coins only; with no coins, the police come closer. A shut crossing gate ends the run instead

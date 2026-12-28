@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com) and versions f
 ### Added
 
 - School buses by day and more trucks at night.
+- Start a run at the furthest stage you have reached.
+- Each stage has its own district and traffic mix, and stage 12 brings fog.
 
 ## [0.8.0] - 2026-12-26
 

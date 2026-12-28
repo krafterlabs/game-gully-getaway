@@ -22,10 +22,10 @@ func load_boards(saved: Dictionary) -> void:
 				run["score"] = Progression.score(run["distance"], run.get("coins", 0))
 		board.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["score"] > b["score"])
 
-# levels: the vehicle's perk levels, which with the stage set the score multiplier.
+# levels: the vehicle's perk levels, which with the stages driven set the score multiplier; skipped ones do not count.
 # Returns the 0-based rank on the overall board, or -1 when the run does not make it.
-func add(distance: int, coins: int, date: String, vehicle: String, stage: int, levels := 0) -> int:
-	var score := Progression.score(distance, coins, Progression.tenths(levels, stage))
+func add(distance: int, coins: int, date: String, vehicle: String, stage: int, levels := 0, skipped := 0) -> int:
+	var score := Progression.score(distance, coins, Progression.tenths(levels, stage - skipped))
 	var run := {"score": score, "distance": distance, "coins": coins, "date": date, "vehicle": vehicle, "stage": stage}
 	_insert(vehicle, run)
 	return _insert(ALL, run)

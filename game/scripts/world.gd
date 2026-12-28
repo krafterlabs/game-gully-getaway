@@ -37,7 +37,13 @@ const SUN_ENERGY := 1.15
 # keep equal to bend.gdshader: beyond this the road stops bending, or far towers swing across the view
 const BEND_REACH := 110.0
 
+# how far ahead the tunnel into the next district appears
+const TUNNEL_AHEAD := 115.0
+
 var zone := 0
+# the distance at which the run passes from one district into the next
+var border := 1e9
+var _fogged := false
 var _raining := false
 var _bonus := false
 var _hills := Hills.new()
@@ -327,15 +333,16 @@ func _build_tunnel() -> void:
 			_add_box(tools, Vector3(0.1, 0.18, 2.4), Vector3(side * 5.9, 3.6, z), lamp)
 	_scenery_mesh(_joined(tools), _tunnel)
 
+func open_tunnel(distance: float) -> void:
+	border = distance + TUNNEL_AHEAD
+
 func set_tunnel(distance: float) -> void:
-	# the nearest district border that has not been left behind
-	var border := ceilf((distance - TUNNEL_LENGTH) / Rules.ZONE_LENGTH) * Rules.ZONE_LENGTH
-	var z := distance - maxf(border, Rules.ZONE_LENGTH)
+	var z := distance - border
 	var moved_on := absf(z - _tunnel.position.z) > TUNNEL_LENGTH
 	_tunnel.position.z = z
 	if moved_on:
 		_tunnel.reset_physics_interpolation()
-	_tunnel.visible = _tunnel.position.z > -120.0
+	_tunnel.visible = z > -120.0 and z < TUNNEL_LENGTH
 
 # One slice of road: lane dashes, painted kerb, and things beside it.
 func _fill(slice: Node3D) -> void:
@@ -467,8 +474,6 @@ func set_bonus(on: bool) -> void:
 	# meadow on the hills, street dirt in town
 	for verge in _verges:
 		(verge.mesh as PlaneMesh).material.set_shader_parameter("albedo", Color(0.42, 0.85, 0.34) if on else Color.WHITE)
-	# the peaks stay clear of the haze
-	_env.fog_depth_begin = 130.0 if on else 70.0
 	_apply_light()
 
 func set_time(seconds: float) -> void:
@@ -477,6 +482,10 @@ func set_time(seconds: float) -> void:
 	if light.distance_to(_light) < 0.02 and not (light != _light and (light.x == 0.0 or light.x == 1.0) and light.y < 0.02):
 		return
 	_light = light
+	_apply_light()
+
+func set_fog(on: bool) -> void:
+	_fogged = on
 	_apply_light()
 
 func _apply_light() -> void:
@@ -504,8 +513,13 @@ func _apply_light() -> void:
 	_env.ambient_light_color = Color("e8ddcc").lerp(Color("8290c8"), night)
 	_env.ambient_light_energy = lerpf(0.7, 0.6, night)
 	_env.fog_light_color = Color("8d9bab") if _raining else Color("cfe6fb").lerp(Color("232c52"), night).lerp(Color("f2a878"), dusk)
-	_env.fog_depth_end = 90.0 if _raining else 260.0
-	_env.fog_sky_affect = 0.8 if _raining else 0.0
+	# the peaks stay clear of the haze
+	_env.fog_depth_begin = 20.0 if _fogged else (130.0 if _bonus else 70.0)
+	_env.fog_depth_end = 75.0 if _fogged else (90.0 if _raining else 260.0)
+	_env.fog_sky_affect = 0.8 if _raining or _fogged else 0.0
+	if _fogged:
+		# pale even after dark, or the fog is only more night
+		_env.fog_light_color = Color("c3ccd6").lerp(Color("5d667c"), night)
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("lamp_glow", lerpf(0.35, 1.8, night))
 
@@ -518,16 +532,18 @@ func set_zone(value: int) -> void:
 	zone = value
 	_landmark.visible = not _bonus and Rules.ZONES[value] == "Qila Bazaar"
 
-func reset() -> void:
+func reset(value := 0) -> void:
 	_light = Vector2.ZERO
 	set_bonus(false)
 	set_rain(false)
+	set_fog(false)
+	border = 1e9
 	_travelled = 0.0
 	_was = 0.0
 	if _marks:
 		_marks.position.z = 0.0
 		_marks.reset_physics_interpolation()
-	set_zone(0)
+	set_zone(value)
 	if _tunnel:
 		_tunnel.visible = false
 	for slice in _slices:

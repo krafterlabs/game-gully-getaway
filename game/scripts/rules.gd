@@ -18,9 +18,10 @@ const NITRO := 1.35
 const MIN_REACT := 0.9
 # more room after a car carrier, which is long
 const CARRIER_GAP := 5.0
+# how often a district's gully comes round
 const ZONE_LENGTH := 500.0
 const ZONES: Array[String] = ["Neel Bay", "Qila Bazaar", "Basti"]
-const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion", "festival", "checkpoint", "portal", "bonus", "crossing"]
+const EVENTS: Array[String] = ["monsoon", "coins", "police", "vip", "signal", "diversion", "festival", "checkpoint", "portal", "bonus", "crossing", "fog"]
 const BOOSTS := {"magnet": 8.0, "shield": 15.0, "nitro": 5.0, "double": 10.0, "autohop": 9.0}
 const COMBO_WINDOW := 2.0
 # a stage lasts this long; the run counts them for the board
@@ -121,11 +122,12 @@ static func hardness(stage: int) -> float:
 static func speed_at(distance: float, hard := 0.0) -> float:
 	return minf(START_SPEED + distance * 0.01, MAX_SPEED + EXTRA_SPEED * hard)
 
-static func zone_at(distance: float) -> int:
-	return int(distance / ZONE_LENGTH) % ZONES.size()
+# The road a run would already have driven to reach this stage, at the very slowest.
+static func checkpoint_metres(stage: int) -> float:
+	return (stage - 1) * STAGE_SECONDS * START_SPEED
 
 # One row: lane -> obstacle kind. At least one lane is always left empty.
-static func make_row(rng: RandomNumberGenerator, event := "", district := "", hard := 0.0, hour := "") -> Dictionary:
+static func make_row(rng: RandomNumberGenerator, event := "", district := "", hard := 0.0, hour := "", mix: Array = []) -> Dictionary:
 	var rough := district == "Basti"
 	if event in ["coins", "festival"]:
 		return {}
@@ -148,7 +150,7 @@ static func make_row(rng: RandomNumberGenerator, event := "", district := "", ha
 	if event != "checkpoint" and rng.randf() >= (two / 3.0 if rough else two):
 		others.remove_at(rng.randi_range(0, others.size() - 1))
 	for lane: int in others:
-		var pool: Array = BASTI if rough else COMMON + HOUR_TRAFFIC.get(hour, [])
+		var pool: Array = (BASTI if rough else COMMON + HOUR_TRAFFIC.get(hour, [])) + mix
 		var kind: String = pool[rng.randi_range(0, pool.size() - 1)]
 		if event == "monsoon" and rng.randf() < 0.7:
 			kind = "pothole"

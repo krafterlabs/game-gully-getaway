@@ -24,7 +24,7 @@ const UNTIL_HIT := 1e9
 const SAVE_PATH := "user://save.cfg"
 const EVENT_NAMES := {"monsoon": "Monsoon!", "coins": "Coin festival!", "police": "Police checkpoint", "vip": "VIP convoy",
 	"signal": "Red light! Take the green lane", "diversion": "Road work: lane closed", "festival": "Festival!", "checkpoint": "Barricade checkpoint", "portal": "Hill road portal: double score!", "bonus": "Hill road! Double score",
-	"crossing": "Train! Take the open lane"}
+	"crossing": "Train! Take the open lane", "fog": "Fog!"}
 const EVENT_SECONDS := 11.0
 
 enum State { HOME, RUNNING, PAUSED, CRASHED }
@@ -131,6 +131,9 @@ var event_left := 0.0
 # seconds into the run at which the next stage event starts
 var next_event := Stages.EVENT_AT
 var stage := 1
+# the furthest stage reached (saved), and the one this run started at
+var checkpoint := 1
+var run_stage := 1
 var _clean_from := 0.0
 var safe_left := 0.0
 var _lane_changed_at := -10.0
@@ -168,6 +171,7 @@ func _ready() -> void:
 	_build_police()
 	_set_vehicle(vehicle)
 	hud.play_pressed.connect(play)
+	hud.checkpoint_pressed.connect(func() -> void: play(checkpoint))
 	hud.home_pressed.connect(go_home)
 	hud.pause_pressed.connect(pause)
 	hud.resume_pressed.connect(resume)
@@ -239,6 +243,7 @@ func _load() -> void:
 		upgrades = cfg.get_value("player", "upgrades", upgrades)
 		xp = cfg.get_value("player", "xp", xp)
 		city_level = cfg.get_value("player", "level", city_level)
+		checkpoint = cfg.get_value("player", "checkpoint", checkpoint)
 		# "muted" is the single switch of version 0.1
 		var muted: bool = cfg.get_value("player", "muted", false)
 		audio.music_on = cfg.get_value("player", "music", not muted)
@@ -267,6 +272,7 @@ func _save() -> bool:
 	cfg.set_value("player", "upgrades", upgrades)
 	cfg.set_value("player", "xp", xp)
 	cfg.set_value("player", "level", city_level)
+	cfg.set_value("player", "checkpoint", checkpoint)
 	cfg.set_value("player", "locale", TranslationServer.get_locale().left(2))
 	# written beside the save and swapped in, so a kill mid-write loses nothing
 	var files := DirAccess.open("user://")
@@ -340,7 +346,7 @@ func perk_levels() -> int:
 
 # the score multiplier, in tenths
 func tenths() -> int:
-	return Progression.tenths(perk_levels(), Rules.stage_at(day_clock))
+	return Progression.tenths(perk_levels(), Rules.stage_at(day_clock) - run_stage + 1)
 
 func run_score() -> int:
 	return Progression.score(int(distance + hill_metres), run_coins + hill_coins, tenths())
@@ -389,7 +395,7 @@ func _refresh() -> void:
 				"level": level, "metres": metres, "next": Vehicles.LEVEL_AT[level] if level < Vehicles.LEVEL_AT.size() else 0,
 				"gain": Vehicles.GAIN_TEXT[stats["upgrades"][level]] if level < Vehicles.LEVEL_AT.size() else "",
 				"minus": stats["minus"], "bars": Vehicles.bars(_stats()), "needs": Progression.UNLOCK[vehicle],
-					"driven": lifetime(), "done": missions_done(), "city": [city_level, Progression.level_goal(city_level)]})
+					"driven": lifetime(), "done": missions_done(), "city": [city_level, Progression.level_goal(city_level)], "checkpoint": checkpoint})
 
 # Version, then the date and commit that scripts/build-android.sh wrote.
 func build_name() -> String:
@@ -401,14 +407,16 @@ func next_language() -> void:
 	_save()
 	_refresh()
 
-func _reset() -> void:
+func _reset(from := 1) -> void:
 	_camera.h_offset = 0.0
 	_camera.v_offset = 0.0
 	track.clear()
 	boosts.clear()
-	day_clock = 0.0
-	world.reset()
-	audio.set_night(0.0)
+	run_stage = from
+	day_clock = (from - 1) * Rules.STAGE_SECONDS
+	world.reset(Rules.ZONES.find(Stages.district(from)))
+	world.set_time(day_clock)
+	audio.set_night(Rules.light_at(day_clock).x)
 	audio.stop("rain")
 	lane = 1
 	height = 0.0
@@ -430,8 +438,8 @@ func _reset() -> void:
 	police.visible = false
 	police.position = Vector3(0, 0, POLICE_FAR_Z)
 	event = ""
-	next_event = Stages.EVENT_AT
-	stage = 1
+	next_event = day_clock + Stages.EVENT_AT
+	stage = from
 	_clean_from = 0.0
 	damage = 0.0
 	_shake_left = 0.0
@@ -470,10 +478,10 @@ func go_home() -> void:
 	page = "home"
 	_refresh()
 
-func play() -> void:
+func play(from := 1) -> void:
 	if vehicle not in owned:
 		return
-	_reset()
+	_reset(from)
 	if vehicle == "Car":
 		boosts.start("shield", UNTIL_HIT)
 	for start: Array in [["magnet", Progression.MAGNET_SECONDS], ["nitro", Progression.NITRO_SECONDS]]:
@@ -676,7 +684,8 @@ func _physics_process(delta: float) -> void:
 	var hard := maxf(Rules.hardness(Rules.stage_at(day_clock)), Progression.level_hard(run_level))
 	track.swerve_chance = lerpf(Rules.SWERVE_CHANCE, Rules.HARD_SWERVE_CHANCE, hard)
 	track.player_lane = lane
-	var speed: float = Rules.speed_at(distance, hard) * _stats()["pace"] * chase.pace()
+	var road := distance + Rules.checkpoint_metres(run_stage)
+	var speed: float = Rules.speed_at(road, hard) * _stats()["pace"] * chase.pace()
 	if boosts.has("nitro"):
 		speed *= Rules.NITRO
 	speed = minf(speed, Rules.SPEED_CAP)
@@ -697,10 +706,9 @@ func _physics_process(delta: float) -> void:
 		jump()
 	_drive(delta)
 	if distance + Track.SPAWN_AHEAD >= track.next_row:
-		# the district the row will be met in
 		var coins_only := Stages.is_calm(day_clock)
-		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Rules.ZONES[Rules.zone_at(track.next_row)], hard, Rules.time_of_day(day_clock))
-		track.next_row += Rules.row_gap(Rules.speed_at(distance, hard), _stats()["pace"], hard)
+		var row := track.spawn_row(distance - track.next_row, "coins" if coins_only else event, Stages.district(stage), hard, Rules.time_of_day(day_clock), Stages.mix(stage))
+		track.next_row += Rules.row_gap(Rules.speed_at(road, hard), _stats()["pace"], hard)
 		if "carrier" in row.values():
 			track.next_row += Rules.CARRIER_GAP
 	track.advance(delta, speed, car.position, boosts.has("magnet"), _stats()["width"])
@@ -865,8 +873,8 @@ func _check_rewards() -> void:
 		audio.play("bell")
 
 func _update_zone() -> void:
-	var zone := Rules.zone_at(distance)
-	if zone != world.zone:
+	var zone := Rules.ZONES.find(Stages.district(stage))
+	if zone != world.zone and distance >= world.border:
 		world.set_zone(zone)
 		hud.toast(Rules.ZONES[zone])
 		audio.play("bell")
@@ -876,6 +884,10 @@ func _update_event(delta: float) -> void:
 		stage = Rules.stage_at(day_clock)
 		hud.toast(tr("Stage %d") % stage)
 		audio.play("record")
+		world.open_tunnel(distance)
+		if stage > checkpoint:
+			checkpoint = stage
+			_save()
 	if event:
 		event_left -= delta
 		if event_left <= 0.0:
@@ -899,6 +911,8 @@ func _end_event() -> void:
 		audio.stop("rain")
 	elif event == "bonus":
 		world.set_bonus(false)
+	elif event == "fog":
+		world.set_fog(false)
 	event = ""
 
 func _event_seconds() -> float:
@@ -916,6 +930,8 @@ func start_event(name: String) -> void:
 	audio.play("bell")
 	if name == "bonus":
 		world.set_bonus(true)
+	if name == "fog":
+		world.set_fog(true)
 	if name == "monsoon":
 		world.set_rain(true)
 		audio.play("rain")
@@ -1082,7 +1098,7 @@ func crash(kind := "truck") -> void:
 	var levelled := Vehicles.level(mileage.get(vehicle, 0)) - _level_before
 	var news: String = Vehicles.GAIN_TEXT[_stats()["upgrades"][Vehicles.level(mileage[vehicle]) - 1]] if levelled > 0 else ""
 	hud.show_crash(run_score(), int(distance), tenths(), best, run_coins, run_xp + Progression.xp(int(distance)), last_rank, caught, news,
-		REVIVE_COST if can_revive() else 0)
+		REVIVE_COST if can_revive() else 0, checkpoint)
 
 func can_revive() -> bool:
 	return state == State.CRASHED and not revived and total_coins >= REVIVE_COST
@@ -1142,6 +1158,6 @@ func _record_run() -> bool:
 	xp += Progression.xp(int(distance))
 	var record := run_score() > best
 	best = maxi(best, run_score())
-	last_rank = scores.add(int(distance), run_coins, Time.get_date_string_from_system(), vehicle, Rules.stage_at(day_clock), perk_levels())
+	last_rank = scores.add(int(distance), run_coins, Time.get_date_string_from_system(), vehicle, Rules.stage_at(day_clock), perk_levels(), run_stage - 1)
 	_save()
 	return record

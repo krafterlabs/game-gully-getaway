@@ -39,7 +39,9 @@ func _initialize() -> void:
 	game.next_event = 1e9
 	await drive(110)
 	await shot("mumbai")
-	game.distance = 505.0
+	game.world.reset(1)
+	game.stage = 2
+	game.day_clock = game.Rules.STAGE_SECONDS
 	await drive(150)
 	game.start_event("diversion")
 	await drive(60)
@@ -54,7 +56,9 @@ func _initialize() -> void:
 	await shot("crossing")
 	game.track.clear()
 	game.track.next_row = game.distance + 30.0
-	game.distance = 1005.0
+	game.world.reset(2)
+	game.stage = 3
+	game.day_clock = 2 * game.Rules.STAGE_SECONDS
 	await drive(150)
 	game.start_event("monsoon")
 	await drive(50)
@@ -94,7 +98,7 @@ func _initialize() -> void:
 	for i in 5:
 		await process_frame
 	await shot("pause")
-	game.distance = game.Rules.ZONE_LENGTH - 25.0
+	game.world.open_tunnel(game.distance - game.world.TUNNEL_AHEAD + 25.0)
 	game.resume()
 	for i in 3:
 		await process_frame
